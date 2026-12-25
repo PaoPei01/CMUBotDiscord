@@ -12,6 +12,7 @@ import {
   handleTicketPanelCommand
 } from "./handlers/ticketHandler.js";
 import {
+  handleFacultyCommandAsync,
   handleVerificationComponentSync,
   handleVerificationModalAsync,
   handleVerificationSelectAsync,
@@ -62,6 +63,11 @@ export default {
 
     if (interaction.type === 2 && interaction.data?.name === "verify-panel") {
       return handleVerifyPanelCommand(interaction);
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "faculty") {
+      ctx.waitUntil(handleFacultyCommandAsync(interaction, env));
+      return deferredDiscordResponse(true);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "ticket-panel") {

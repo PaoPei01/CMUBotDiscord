@@ -75,12 +75,21 @@ export default async function TicketsPage() {
                   </td>
                   <td>
                     {ticket.transcript_markdown ? (
-                      <details>
-                        <summary>View Transcript</summary>
-                        <pre style={{ maxWidth: "420px", overflowX: "auto", whiteSpace: "pre-wrap" }}>
-                          {ticket.transcript_markdown}
-                        </pre>
-                      </details>
+                      <div style={{ display: "grid", gap: "6px" }}>
+                        <a
+                          className="button button-secondary"
+                          href={`/api/tickets/${ticket.id}/transcript`}
+                          style={{ fontSize: "12px", padding: "6px 10px" }}
+                        >
+                          Download .md
+                        </a>
+                        <details>
+                          <summary>View Transcript</summary>
+                          <pre style={{ maxWidth: "420px", overflowX: "auto", whiteSpace: "pre-wrap" }}>
+                            {ticket.transcript_markdown}
+                          </pre>
+                        </details>
+                      </div>
                     ) : (
                       <span className="muted">-</span>
                     )}

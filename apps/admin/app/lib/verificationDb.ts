@@ -187,3 +187,10 @@ export async function upsertGuildSettings(input: AdminGuildSettingsRow): Promise
 export async function listTickets(limit = 100): Promise<AdminTicketRow[]> {
   return supabaseRest<AdminTicketRow[]>(`tickets?order=created_at.desc&limit=${limit}`);
 }
+
+export async function getTicketById(id: string): Promise<AdminTicketRow | null> {
+  const rows = await supabaseRest<AdminTicketRow[]>(
+    `tickets?id=eq.${encodeURIComponent(id)}&limit=1`
+  );
+  return rows[0] ?? null;
+}

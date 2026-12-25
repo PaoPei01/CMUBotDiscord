@@ -16,6 +16,7 @@ import {
   getFacultyByCode,
   getGuildSettings,
   getLatestActiveOtp,
+  getVerificationByUser,
   incrementOtpAttempts,
   listFacultiesByCluster,
   MAX_OTP_ATTEMPTS,
@@ -154,6 +155,62 @@ export function handleVerifyPanelCommand(interaction: DiscordInteraction): Respo
     data: buildVerificationPanelPayload(),
     type: 4
   });
+}
+
+export async function handleFacultyCommandAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  const guildId = interaction.guild_id;
+  const userId = getInteractionUserId(interaction);
+
+  if (!guildId || !userId) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "คำสั่งนี้ต้องใช้งานภายในเซิร์ฟเวอร์เท่านั้นครับ" },
+      token: interaction.token
+    });
+    return;
+  }
+
+  const supabase = createSupabaseClient(env);
+
+  try {
+    const verification = await getVerificationByUser(supabase, guildId, userId);
+    if (!verification || verification.status !== "approved" || verification.user_type !== "dek_cmu") {
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          content:
+            "❌ คำสั่งนี้ใช้ได้เฉพาะนักศึกษา มช. (Dek CMU) ที่ยืนยันตัวตนแล้วเท่านั้นครับ กรุณายืนยันตัวตนที่ห้อง #✔-ยืนยันตัวตน ก่อน"
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
+    const currentLabel = verification.faculty_code
+      ? ` (สังกัดปัจจุบัน: **${verification.faculty_code}**)`
+      : "";
+
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        components: [buildClusterSelectRow()],
+        content: `🎓 เลือกกลุ่มสายวิชาด้านล่างเพื่อเปลี่ยนคณะ/สังกัดของคุณ${currentLabel} ระบบจะถอดยศคณะเดิมและมอบยศคณะใหม่ให้อัตโนมัติครับ:`
+      },
+      token: interaction.token
+    });
+  } catch (error) {
+    console.error("Faculty command error", {
+      error: error instanceof Error ? error.message : String(error)
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "เกิดข้อผิดพลาดระหว่างโหลดข้อมูลสังกัด กรุณาลองใหม่อีกครั้งครับ" },
+      token: interaction.token
+    });
+  }
 }
 
 export function handleVerificationComponentSync(interaction: DiscordInteraction): Response | null {
@@ -375,6 +432,25 @@ export async function handleVerificationSelectAsync(
         return;
       }
 
+      const previous = await getVerificationByUser(supabase, guildId, userId);
+      let swappedNote = "";
+      if (
+        previous?.faculty_code &&
+        previous.faculty_code !== faculty.code &&
+        env.DISCORD_BOT_TOKEN
+      ) {
+        const oldFaculty = await getFacultyByCode(supabase, previous.faculty_code);
+        if (oldFaculty?.discord_role_id) {
+          await removeGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: oldFaculty.discord_role_id,
+            userId
+          });
+          swappedNote = ` (ถอดยศเดิม ${oldFaculty.code} แล้ว)`;
+        }
+      }
+
       await updateVerificationFaculty(supabase, guildId, userId, faculty.code);
 
       let roleNote = "";
@@ -385,7 +461,7 @@ export async function handleVerificationSelectAsync(
           roleId: faculty.discord_role_id,
           userId
         });
-        roleNote = " และระบบมอบยศคณะให้เรียบร้อยแล้ว";
+        roleNote = ` และระบบมอบยศคณะให้เรียบร้อยแล้ว${swappedNote}`;
       }
 
       const siteLine = faculty.official_url ? `\n🔗 เว็บไซต์ทางการ: ${faculty.official_url}` : "";

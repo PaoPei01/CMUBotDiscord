@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { requireAdmin } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
+import { SyncEmbeddingsButton } from "./SyncEmbeddingsButton";
 
 type FAQPageProps = {
   searchParams: {
@@ -31,9 +32,12 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
           <h1>FAQ list</h1>
           <p className="muted">Manage verified Q&A records served by the bot.</p>
         </div>
-        <Link className="button" href="/faq/new">
-          New FAQ
-        </Link>
+        <div className="header-list" style={{ alignItems: "flex-start" }}>
+          <SyncEmbeddingsButton />
+          <Link className="button" href="/faq/new">
+            New FAQ
+          </Link>
+        </div>
       </div>
 
       <form className="panel filters">

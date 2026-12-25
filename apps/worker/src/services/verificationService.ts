@@ -191,6 +191,17 @@ export async function findApprovedVerificationByEmailHash(
   return rows[0] ?? null;
 }
 
+export async function getVerificationByUser(
+  supabase: SupabaseFetchClient,
+  guildId: string,
+  discordUserId: string
+): Promise<VerificationRecord | null> {
+  const rows = await supabase.request<VerificationRecord[]>(
+    `verifications?guild_id=eq.${encodeURIComponent(guildId)}&discord_user_id=eq.${encodeURIComponent(discordUserId)}&limit=1`
+  );
+  return rows[0] ?? null;
+}
+
 export async function createOtpRecord(
   supabase: SupabaseFetchClient,
   input: {

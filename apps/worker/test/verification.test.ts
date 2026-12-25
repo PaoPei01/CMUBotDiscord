@@ -1,11 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildClusterSelectRow,
   buildVerificationPanelPayload,
+  handleFacultyCommandAsync,
   handleVerificationComponentSync,
   handleVerifyPanelCommand
 } from "../src/handlers/verificationHandler.js";
+import type { WorkerEnv } from "../src/env.js";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 import {
   generateOtpCode,
   normalizeAndValidateEmail,
@@ -104,5 +110,90 @@ describe("verificationHandler sync responses", () => {
       const body: { type: number } | undefined = await response?.json();
       expect(body?.type).toBe(9);
     }
+  });
+});
+
+describe("handleFacultyCommandAsync", () => {
+  const env: WorkerEnv = {
+    DISCORD_APPLICATION_ID: "app-1",
+    DISCORD_PUBLIC_KEY: "pub-1",
+    SUPABASE_SERVICE_ROLE_KEY: "srk",
+    SUPABASE_URL: "https://example.supabase.co"
+  };
+
+  it("rejects unverified or outsider users", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              discord_user_id: "u1",
+              faculty_code: null,
+              guild_id: "g1",
+              status: "approved",
+              user_type: "outsider"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleFacultyCommandAsync(
+      {
+        application_id: "app-1",
+        guild_id: "g1",
+        id: "i1",
+        member: { user: { id: "u1" } },
+        token: "tok-1",
+        type: 2
+      },
+      env
+    );
+
+    const patchCall = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(patchCall[1].body).toContain("Dek CMU");
+  });
+
+  it("returns the cluster select menu for approved Dek CMU users", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              discord_user_id: "u2",
+              faculty_code: "ENG",
+              guild_id: "g1",
+              status: "approved",
+              user_type: "dek_cmu"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleFacultyCommandAsync(
+      {
+        application_id: "app-1",
+        guild_id: "g1",
+        id: "i2",
+        member: { user: { id: "u2" } },
+        token: "tok-2",
+        type: 2
+      },
+      env
+    );
+
+    const patchCall = fetchMock.mock.calls[1] as [string, RequestInit];
+    const body = typeof patchCall[1].body === "string" ? patchCall[1].body : "";
+    expect(body).toContain("verify:select_cluster");
+    expect(body).toContain("ENG");
   });
 });

@@ -1,4 +1,5 @@
 import { requireAdmin } from "../lib/auth";
+import { getServerPrefs } from "../lib/prefs";
 import { getGuildSettingsById, listFaculties } from "../lib/verificationDb";
 import { YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
 import {
@@ -16,6 +17,7 @@ export default async function SettingsPage({
   searchParams?: { count?: string; error?: string; success?: string };
 }) {
   requireAdmin();
+  const { t } = getServerPrefs();
 
   const [guildSettings, faculties] = await Promise.all([
     getGuildSettingsById(DEFAULT_GUILD_ID),
@@ -26,38 +28,37 @@ export default async function SettingsPage({
     <main className="page">
       <div className="page-header">
         <div>
-          <h1>Guild &amp; Faculty Settings</h1>
-          <p className="muted">
-            Configure Discord Role/Channel IDs for automated verification and map all 29 official CMU
-            academic units.
-          </p>
+          <h1>{t.settings.title}</h1>
+          <p className="muted">{t.settings.subtitle}</p>
         </div>
       </div>
 
       {searchParams?.success === "guild-saved" ? (
-        <div className="message message-success">Guild verification settings saved.</div>
+        <div className="message message-success">{t.settings.successGuildSaved}</div>
       ) : null}
       {searchParams?.success === "faculty-saved" ? (
-        <div className="message message-success">Faculty Discord mapping updated.</div>
+        <div className="message message-success">{t.settings.successFacultySaved}</div>
       ) : null}
       {searchParams?.success === "year-saved" ? (
-        <div className="message message-success">Year-level role mapping &amp; auto-promote settings saved.</div>
+        <div className="message message-success">{t.settings.successYearSaved}</div>
       ) : null}
       {searchParams?.success === "years-promoted" ? (
         <div className="message message-success">
-          Annual year promotion executed: <strong>{searchParams.count ?? "0"}</strong> member(s)
-          promoted.
+          {t.settings.successYearsPromotedPrefix} <strong>{searchParams.count ?? "0"}</strong>{" "}
+          {t.settings.successYearsPromotedSuffix}
         </div>
       ) : null}
       {searchParams?.error ? (
-        <div className="message message-error">Failed to save settings ({searchParams.error}).</div>
+        <div className="message message-error">
+          {t.settings.errorBanner} ({searchParams.error}).
+        </div>
       ) : null}
 
       <section className="panel">
-        <h2>Discord Guild Verification Config</h2>
+        <h2>{t.settings.guildConfigTitle}</h2>
         <form action={saveGuildSettingsAction} className="form-grid">
-          <label>
-            Guild ID
+          <label className="field">
+            {t.settings.guildId}
             <input
               defaultValue={guildSettings?.guild_id ?? DEFAULT_GUILD_ID}
               name="guild_id"
@@ -65,8 +66,8 @@ export default async function SettingsPage({
               type="text"
             />
           </label>
-          <label>
-            Dek CMU Role ID
+          <label className="field">
+            {t.settings.dekCmuRoleId}
             <input
               defaultValue={guildSettings?.dek_cmu_role_id ?? ""}
               name="dek_cmu_role_id"
@@ -74,8 +75,8 @@ export default async function SettingsPage({
               type="text"
             />
           </label>
-          <label>
-            Outsider Role ID
+          <label className="field">
+            {t.settings.outsiderRoleId}
             <input
               defaultValue={guildSettings?.outsider_role_id ?? ""}
               name="outsider_role_id"
@@ -83,8 +84,8 @@ export default async function SettingsPage({
               type="text"
             />
           </label>
-          <label>
-            Unverified Role ID (รอการยืนยันตัวตน)
+          <label className="field">
+            {t.settings.unverifiedRoleId}
             <input
               defaultValue={guildSettings?.unverified_role_id ?? ""}
               name="unverified_role_id"
@@ -92,56 +93,56 @@ export default async function SettingsPage({
               type="text"
             />
           </label>
-          <label>
-            Verify Channel ID (#✔-ยืนยันตัวตน)
+          <label className="field">
+            {t.settings.verifyChannelId}
             <input
               defaultValue={guildSettings?.verify_channel_id ?? ""}
               name="verify_channel_id"
               type="text"
             />
           </label>
-          <label>
-            Special Review Channel ID (#ตรวจสอบการยืนยันตัวตน)
+          <label className="field">
+            {t.settings.verifyReviewChannelId}
             <input
               defaultValue={guildSettings?.verify_review_channel_id ?? ""}
               name="verify_review_channel_id"
               type="text"
             />
           </label>
-          <label>
-            Staff Role ID (for Ticket access &amp; ping)
+          <label className="field">
+            {t.settings.staffRoleId}
             <input
               defaultValue={guildSettings?.staff_role_id ?? ""}
               name="staff_role_id"
               type="text"
             />
           </label>
-          <label>
-            Ticket Category ID (ACTIVE TICKETS)
+          <label className="field">
+            {t.settings.ticketCategoryId}
             <input
               defaultValue={guildSettings?.ticket_category_id ?? ""}
               name="ticket_category_id"
               type="text"
             />
           </label>
-          <label>
-            Ticket Log Channel ID (#ประวัติการรายงาน)
+          <label className="field">
+            {t.settings.ticketLogChannelId}
             <input
               defaultValue={guildSettings?.ticket_log_channel_id ?? ""}
               name="ticket_log_channel_id"
               type="text"
             />
           </label>
-          <label>
-            PM2.5 Daily Report Channel ID (#ค่าฝุ่นที่มช)
+          <label className="field">
+            {t.settings.pm25ChannelId}
             <input
               defaultValue={guildSettings?.pm25_channel_id ?? ""}
               name="pm25_channel_id"
               type="text"
             />
           </label>
-          <label>
-            PM2.5 Alert Threshold (µg/m³)
+          <label className="field">
+            {t.settings.pm25AlertThreshold}
             <input
               defaultValue={guildSettings?.pm25_alert_threshold ?? 38}
               min={1}
@@ -149,8 +150,8 @@ export default async function SettingsPage({
               type="number"
             />
           </label>
-          <label>
-            Temp Voice Category ID (VOICE CREATOR)
+          <label className="field">
+            {t.settings.tempVoiceCategoryId}
             <input
               defaultValue={guildSettings?.temp_voice_category_id ?? ""}
               name="temp_voice_category_id"
@@ -158,8 +159,8 @@ export default async function SettingsPage({
               type="text"
             />
           </label>
-          <label>
-            Temp Voice General Creator Channel ID (➕ สร้างห้องคุยทั่วไป)
+          <label className="field">
+            {t.settings.tempVoiceGeneralId}
             <input
               defaultValue={guildSettings?.temp_voice_creator_channel_id ?? ""}
               name="temp_voice_creator_channel_id"
@@ -167,8 +168,8 @@ export default async function SettingsPage({
               type="text"
             />
           </label>
-          <label>
-            Temp Voice Study Creator Channel ID (➕ สร้างห้องอ่านหนังสือ (Study))
+          <label className="field">
+            {t.settings.tempVoiceStudyId}
             <input
               defaultValue={guildSettings?.temp_voice_study_channel_id ?? ""}
               name="temp_voice_study_channel_id"
@@ -176,25 +177,25 @@ export default async function SettingsPage({
               type="text"
             />
           </label>
-          <label>
-            Allowed Email Domains (comma-separated)
+          <label className="field field-full">
+            {t.settings.allowedDomains}
             <input
               defaultValue={(guildSettings?.allowed_email_domains ?? ["cmu.ac.th"]).join(", ")}
               name="allowed_email_domains"
               type="text"
             />
           </label>
-          <label>
+          <label className="checkbox-row field-full">
             <input
               defaultChecked={guildSettings?.outsider_auto_approve ?? true}
               name="outsider_auto_approve"
               type="checkbox"
-            />{" "}
-            Auto-approve Outsiders (100% automated, no admin wait)
+            />
+            <span>{t.settings.outsiderAutoApprove}</span>
           </label>
-          <div>
+          <div className="field-full">
             <button className="button" type="submit">
-              Save Guild Settings
+              {t.settings.saveGuildBtn}
             </button>
           </div>
         </form>
@@ -202,20 +203,18 @@ export default async function SettingsPage({
 
       <section className="panel">
         <div className="section-heading">
-          <h2>Year-Level Roles &amp; Auto-Promote</h2>
+          <h2>{t.settings.yearTitle}</h2>
         </div>
         <p className="muted">
-          Map Discord Role IDs for student year levels (used by <code>/year</code>, post-verification
-          selection, and the annual auto-promote cron). Standard majors auto-promote up to Year 4;
-          ARCH up to Year 5; MED/DENT/RX/VET up to Year 6 before transitioning to Alumni.{" "}
+          {t.settings.yearDesc}{" "}
           {guildSettings?.last_year_promoted_academic_year
-            ? `Last promoted academic year: BE ${guildSettings.last_year_promoted_academic_year}.`
-            : "Not auto-promoted yet."}
+            ? `${t.settings.lastPromotedPrefix} ${guildSettings.last_year_promoted_academic_year}.`
+            : t.settings.notPromotedYet}
         </p>
         <form action={saveYearSettingsAction} className="form-grid">
           <input name="guild_id" type="hidden" value={guildSettings?.guild_id ?? DEFAULT_GUILD_ID} />
           {YEAR_LEVEL_OPTIONS.map((option) => (
-            <label key={option.code}>
+            <label className="field" key={option.code}>
               {option.label} ({option.code}) Role ID
               <input
                 defaultValue={guildSettings?.year_role_ids?.[option.code] ?? ""}
@@ -225,8 +224,8 @@ export default async function SettingsPage({
               />
             </label>
           ))}
-          <label>
-            Auto-Promote Month (1–12, default 6 = June)
+          <label className="field">
+            {t.settings.autoPromoteMonth}
             <input
               defaultValue={guildSettings?.year_auto_promote_month ?? 6}
               max={12}
@@ -235,31 +234,31 @@ export default async function SettingsPage({
               type="number"
             />
           </label>
-          <label>
+          <label className="checkbox-row field-full">
             <input
               defaultChecked={guildSettings?.year_auto_promote_enabled ?? true}
               name="year_auto_promote_enabled"
               type="checkbox"
-            />{" "}
-            Enable annual auto-promotion (Cloudflare Worker cron)
+            />
+            <span>{t.settings.autoPromoteEnabled}</span>
           </label>
-          <div>
+          <div className="field-full">
             <button className="button" type="submit">
-              Save Year-Level Settings
+              {t.settings.saveYearBtn}
             </button>
           </div>
         </form>
 
-        <hr style={{ margin: "1.5rem 0", borderColor: "var(--border, #e5e7eb)" }} />
-        <form action={runYearPromotionNowAction} className="form-grid">
+        <hr />
+        <form action={runYearPromotionNowAction} className="field">
           <input name="guild_id" type="hidden" value={guildSettings?.guild_id ?? DEFAULT_GUILD_ID} />
-          <label>
-            <input name="confirm_promote" required type="checkbox" /> I confirm I want to promote
-            all eligible approved Dek CMU students up one year level right now (e.g. ปี 1 → ปี 2).
+          <label className="checkbox-row">
+            <input name="confirm_promote" required type="checkbox" />
+            <span>{t.settings.bulkPromoteCheckbox}</span>
           </label>
-          <div>
+          <div className="actions">
             <button className="button button-secondary" type="submit">
-              Promote Years Now (Manual Run)
+              {t.settings.bulkPromoteSubmit}
             </button>
           </div>
         </form>
@@ -267,62 +266,64 @@ export default async function SettingsPage({
 
       <section className="panel">
         <div className="section-heading">
-          <h2>CMU Official Faculties, Colleges &amp; Institutes ({faculties.length})</h2>
+          <h2>
+            {t.settings.facultyTitle} ({faculties.length})
+          </h2>
         </div>
         <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th>Name (TH / EN)</th>
-              <th>Cluster</th>
-              <th>Discord Role ID / Channel ID / Official Website</th>
-            </tr>
-          </thead>
-          <tbody>
-            {faculties.map((faculty) => (
-              <tr key={faculty.code}>
-                <td>
-                  <code>{faculty.code}</code>
-                </td>
-                <td>
-                  <strong>{faculty.name_th}</strong>
-                  <div className="muted">{faculty.name_en}</div>
-                </td>
-                <td>{faculty.cluster}</td>
-                <td>
-                  <form action={saveFacultyMappingAction} className="faculty-inline-form">
-                    <input name="code" type="hidden" value={faculty.code} />
-                    <input
-                      aria-label={`${faculty.code} Discord Role ID`}
-                      defaultValue={faculty.discord_role_id ?? ""}
-                      name="discord_role_id"
-                      placeholder="Role ID"
-                      type="text"
-                    />
-                    <input
-                      aria-label={`${faculty.code} Discord Channel ID`}
-                      defaultValue={faculty.discord_channel_id ?? ""}
-                      name="discord_channel_id"
-                      placeholder="Channel ID"
-                      type="text"
-                    />
-                    <input
-                      aria-label={`${faculty.code} Official URL`}
-                      defaultValue={faculty.official_url ?? ""}
-                      name="official_url"
-                      placeholder="https://..."
-                      type="url"
-                    />
-                    <button className="button button-secondary" type="submit">
-                      Save
-                    </button>
-                  </form>
-                </td>
+          <table>
+            <thead>
+              <tr>
+                <th>{t.settings.facultyCode}</th>
+                <th>{t.settings.facultyName}</th>
+                <th>{t.settings.facultyCluster}</th>
+                <th>{t.settings.facultyMappingHeader}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {faculties.map((faculty) => (
+                <tr key={faculty.code}>
+                  <td>
+                    <code>{faculty.code}</code>
+                  </td>
+                  <td>
+                    <strong>{faculty.name_th}</strong>
+                    <div className="muted">{faculty.name_en}</div>
+                  </td>
+                  <td>{faculty.cluster}</td>
+                  <td>
+                    <form action={saveFacultyMappingAction} className="faculty-inline-form">
+                      <input name="code" type="hidden" value={faculty.code} />
+                      <input
+                        aria-label={`${faculty.code} Discord Role ID`}
+                        defaultValue={faculty.discord_role_id ?? ""}
+                        name="discord_role_id"
+                        placeholder="Role ID"
+                        type="text"
+                      />
+                      <input
+                        aria-label={`${faculty.code} Discord Channel ID`}
+                        defaultValue={faculty.discord_channel_id ?? ""}
+                        name="discord_channel_id"
+                        placeholder="Channel ID"
+                        type="text"
+                      />
+                      <input
+                        aria-label={`${faculty.code} Official URL`}
+                        defaultValue={faculty.official_url ?? ""}
+                        name="official_url"
+                        placeholder="https://..."
+                        type="url"
+                      />
+                      <button className="button button-secondary" type="submit">
+                        {t.common.save}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
     </main>

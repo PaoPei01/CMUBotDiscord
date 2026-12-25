@@ -1,19 +1,20 @@
 import Link from "next/link";
 
 import { requireAdmin } from "../lib/auth";
-import { getYearLevelLabel, YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
+import { getServerPrefs } from "../lib/prefs";
 import { listFaculties, listVerifications } from "../lib/verificationDb";
+import { getYearLevelLabel, YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
 import {
   bulkRevokeApprovedAction,
   decideVerificationAction,
   revokeVerificationAction
 } from "./actions";
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null, locale: string): string {
   if (!value) {
     return "-";
   }
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString(locale);
 }
 
 export default async function VerificationsPage({
@@ -29,6 +30,8 @@ export default async function VerificationsPage({
   };
 }) {
   requireAdmin();
+  const { lang, t } = getServerPrefs();
+  const locale = lang === "th" ? "th-TH" : "en-US";
 
   const [allRows, faculties] = await Promise.all([listVerifications(200), listFaculties()]);
   const query = (searchParams?.q ?? "").trim().toLowerCase();
@@ -48,7 +51,9 @@ export default async function VerificationsPage({
     );
   });
 
-  const approvedCmu = allRows.filter((r) => r.status === "approved" && r.user_type === "dek_cmu").length;
+  const approvedCmu = allRows.filter(
+    (r) => r.status === "approved" && r.user_type === "dek_cmu"
+  ).length;
   const approvedOutsider = allRows.filter(
     (r) => r.status === "approved" && r.user_type === "outsider"
   ).length;
@@ -58,10 +63,8 @@ export default async function VerificationsPage({
     <main className="page">
       <div className="page-header">
         <div>
-          <h1>Verifications</h1>
-          <p className="muted">
-            Automated @cmu.ac.th OTP, Outsider auto-verification, and manual special-case review queue.
-          </p>
+          <h1>{t.verifications.title}</h1>
+          <p className="muted">{t.verifications.subtitle}</p>
         </div>
       </div>
 
@@ -73,46 +76,42 @@ export default async function VerificationsPage({
         >
           {searchParams.success === "bulk-revoked" ? (
             <>
-              Bulk reset completed: <strong>{searchParams.count ?? "0"}</strong> approved
-              verification(s) revoked, roles stripped, and email hashes cleared for re-verification.
+              {t.verifications.bulkSuccessPrefix} <strong>{searchParams.count ?? "0"}</strong>{" "}
+              {t.verifications.bulkSuccessSuffix}
             </>
           ) : (
             <>
-              Verification status updated to <strong>{searchParams.success}</strong>.
+              {t.verifications.statusUpdatedPrefix} <strong>{searchParams.success}</strong>.
               {searchParams.roleSync === "synced"
                 ? searchParams.success === "revoked"
-                  ? " Discord roles were revoked and email hash cleared for re-verification."
-                  : " Discord roles were granted automatically."
+                  ? ` ${t.verifications.roleSyncRevoked}`
+                  : ` ${t.verifications.roleSyncGranted}`
                 : null}
             </>
           )}
-          {searchParams.roleSync === "skipped"
-            ? " Note: Discord role sync skipped (check DISCORD_BOT_TOKEN on Vercel)."
-            : null}
-          {searchParams.roleSync === "failed"
-            ? " Warning: Discord role sync failed — please check bot token/role hierarchy."
-            : null}
+          {searchParams.roleSync === "skipped" ? ` ${t.verifications.roleSyncSkipped}` : null}
+          {searchParams.roleSync === "failed" ? ` ${t.verifications.roleSyncFailed}` : null}
         </div>
       ) : null}
       {searchParams?.error ? (
         <div className="message message-error">
-          Invalid verification action request ({searchParams.error}).
+          {t.verifications.errorInvalid} ({searchParams.error}).
         </div>
       ) : null}
 
       <form className="panel filters">
         <label className="field">
-          Search
+          {t.common.search}
           <input
             defaultValue={searchParams?.q ?? ""}
             name="q"
-            placeholder="Nickname, Discord ID, or Faculty code"
+            placeholder={t.verifications.searchPlaceholder}
           />
         </label>
         <label className="field">
-          Status
+          {t.common.status}
           <select defaultValue={searchParams?.status ?? ""} name="status">
-            <option value="">All statuses</option>
+            <option value="">{t.common.allStatuses}</option>
             <option value="approved">approved</option>
             <option value="pending">pending</option>
             <option value="rejected">rejected</option>
@@ -120,41 +119,49 @@ export default async function VerificationsPage({
         </label>
         <div className="actions">
           <button className="button" type="submit">
-            Filter
+            {t.common.filter}
           </button>
           <Link className="button button-secondary" href="/verifications">
-            Reset
+            {t.common.reset}
           </Link>
         </div>
       </form>
 
       <section className="panel section-gap">
         <div className="section-heading">
-          <h2>Summary (Showing {rows.length} of {allRows.length})</h2>
+          <h2>
+            {t.verifications.summaryTitle} ({rows.length} / {allRows.length})
+          </h2>
           <div className="header-list">
-            <span className="header-chip">Dek CMU: {approvedCmu}</span>
-            <span className="header-chip">Outsider: {approvedOutsider}</span>
-            <span className="header-chip">Pending Special: {pendingCount}</span>
+            <span className="header-chip">
+              {t.verifications.summaryDekCmu}: {approvedCmu}
+            </span>
+            <span className="header-chip">
+              {t.verifications.summaryOutsider}: {approvedOutsider}
+            </span>
+            <span className="header-chip">
+              {t.verifications.summaryPending}: {pendingCount}
+            </span>
           </div>
         </div>
 
         {rows.length === 0 ? (
-          <p className="muted">No verification records match your filter.</p>
+          <p className="muted">{t.verifications.empty}</p>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Discord User ID</th>
-                  <th>Nickname</th>
-                  <th>Type</th>
-                  <th>Faculty</th>
-                  <th>Year</th>
-                  <th>Method</th>
-                  <th>Status</th>
-                  <th>Notes</th>
-                  <th>Verified At</th>
-                  <th>Actions</th>
+                  <th>{t.verifications.colUserId}</th>
+                  <th>{t.verifications.colNickname}</th>
+                  <th>{t.verifications.colType}</th>
+                  <th>{t.verifications.colFaculty}</th>
+                  <th>{t.verifications.colYear}</th>
+                  <th>{t.verifications.colMethod}</th>
+                  <th>{t.verifications.colStatus}</th>
+                  <th>{t.verifications.colNotes}</th>
+                  <th>{t.verifications.colVerifiedAt}</th>
+                  <th>{t.verifications.colActions}</th>
                 </tr>
               </thead>
               <tbody>
@@ -172,19 +179,19 @@ export default async function VerificationsPage({
                       <span className={`status status-${row.status}`}>{row.status}</span>
                     </td>
                     <td>{row.source_note ?? row.review_note ?? "-"}</td>
-                    <td>{formatDate(row.verified_at)}</td>
+                    <td>{formatDate(row.verified_at, locale)}</td>
                     <td>
                       {row.status === "pending" ? (
                         <div className="review-actions">
-                          <form action={decideVerificationAction} className="faculty-inline-form">
+                          <form action={decideVerificationAction} className="approve-inline-form">
                             <input name="id" type="hidden" value={row.id} />
                             <input name="decision" type="hidden" value="approved" />
                             <select
-                              aria-label="Faculty"
+                              aria-label={t.verifications.colFaculty}
                               defaultValue={row.faculty_code ?? ""}
                               name="facultyCode"
                             >
-                              <option value="">No faculty</option>
+                              <option value="">{t.verifications.noFaculty}</option>
                               {faculties.map((faculty) => (
                                 <option key={faculty.code} value={faculty.code}>
                                   {faculty.code}
@@ -192,11 +199,11 @@ export default async function VerificationsPage({
                               ))}
                             </select>
                             <select
-                              aria-label="Year level"
+                              aria-label={t.verifications.colYear}
                               defaultValue={row.year_level ?? ""}
                               name="yearLevel"
                             >
-                              <option value="">No year</option>
+                              <option value="">{t.verifications.noYear}</option>
                               {YEAR_LEVEL_OPTIONS.map((option) => (
                                 <option key={option.code} value={option.code}>
                                   {option.label}
@@ -204,14 +211,14 @@ export default async function VerificationsPage({
                               ))}
                             </select>
                             <button className="button" type="submit">
-                              Approve
+                              {t.verifications.approve}
                             </button>
                           </form>
                           <form action={decideVerificationAction}>
                             <input name="id" type="hidden" value={row.id} />
                             <input name="decision" type="hidden" value="rejected" />
                             <button className="button button-secondary" type="submit">
-                              Reject
+                              {t.verifications.reject}
                             </button>
                           </form>
                         </div>
@@ -219,7 +226,7 @@ export default async function VerificationsPage({
                         <form action={revokeVerificationAction}>
                           <input name="id" type="hidden" value={row.id} />
                           <button className="button button-secondary" type="submit">
-                            Revoke
+                            {t.verifications.revoke}
                           </button>
                         </form>
                       ) : (
@@ -236,23 +243,19 @@ export default async function VerificationsPage({
 
       <section className="panel section-gap">
         <div className="section-heading">
-          <h2>Bulk Reset Approved Verifications</h2>
+          <h2>{t.verifications.bulkTitle}</h2>
         </div>
         <p className="muted">
-          Revokes all currently approved records in the database ({approvedCmu + approvedOutsider}{" "}
-          member(s)), removes Dek CMU / Outsider / Faculty / Year roles in Discord, adds the
-          unverified role back, and clears email hashes + year levels so members can re-verify from
-          scratch. For legacy members who were never recorded in this database, run{" "}
-          <code>corepack pnpm reset:verifications -- --all</code> from CLI.
+          {t.verifications.bulkDesc} ({approvedCmu + approvedOutsider})
         </p>
-        <form action={bulkRevokeApprovedAction} className="form-grid">
-          <label>
-            <input name="confirm_bulk_revoke" required type="checkbox" /> I confirm I want to revoke
-            all approved verifications and strip their verification roles in Discord.
+        <form action={bulkRevokeApprovedAction} className="field">
+          <label className="checkbox-row">
+            <input name="confirm_bulk_revoke" required type="checkbox" />
+            <span>{t.verifications.bulkCheckbox}</span>
           </label>
-          <div>
+          <div className="actions">
             <button className="button button-secondary" type="submit">
-              Bulk Reset All Approved Verifications
+              {t.verifications.bulkSubmit}
             </button>
           </div>
         </form>

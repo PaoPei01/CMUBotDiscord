@@ -1,26 +1,28 @@
 import { faqCsvHeaders } from "@campus-qa/database";
 
 import { requireAdmin } from "../lib/auth";
+import { getServerPrefs } from "../lib/prefs";
 import { CsvImportForm } from "./CsvImportForm";
 import { SourceImportForm } from "./SourceImportForm";
 
 export default function ImportPage() {
   requireAdmin();
+  const { t } = getServerPrefs();
 
   return (
     <main className="page">
       <div className="page-header">
         <div>
-          <h1>Import</h1>
-          <p className="muted">Create draft FAQs from sources or import prepared verified FAQ rows.</p>
+          <h1>{t.import.title}</h1>
+          <p className="muted">{t.import.subtitle}</p>
         </div>
       </div>
 
       <section className="section-gap">
         <div className="section-heading">
           <div>
-            <h2>AI Source Import</h2>
-            <p className="muted">Upload a source or provide a URL to generate draft FAQs for review.</p>
+            <h2>{t.import.aiTitle}</h2>
+            <p className="muted">{t.import.aiDesc}</p>
           </div>
         </div>
         <SourceImportForm />
@@ -29,8 +31,8 @@ export default function ImportPage() {
       <section className="section-gap">
         <div className="section-heading">
           <div>
-            <h2>FAQ CSV Import</h2>
-            <p className="muted">Upload prepared verified FAQ rows into Supabase.</p>
+            <h2>{t.import.csvTitle}</h2>
+            <p className="muted">{t.import.csvDesc}</p>
           </div>
         </div>
         <CsvImportForm requiredHeaders={[...faqCsvHeaders]} />

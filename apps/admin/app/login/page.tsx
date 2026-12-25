@@ -1,3 +1,4 @@
+import { getServerPrefs } from "../lib/prefs";
 import { loginAction } from "./actions";
 
 export default function LoginPage({
@@ -5,34 +6,35 @@ export default function LoginPage({
 }: {
   searchParams: { error?: string };
 }) {
+  const { t } = getServerPrefs();
+
   return (
     <main className="login-shell">
       <div className="panel login-card">
         <div aria-hidden="true" className="login-badge">
           🐘
         </div>
-        <h1>Hello CMU Admin</h1>
+        <h1>{t.login.title}</h1>
         <p className="muted" style={{ marginBottom: 22 }}>
-          Sign in with your administrator password to manage verifications, tickets, and verified
-          FAQs.
+          {t.login.subtitle}
         </p>
         {searchParams.error ? (
-          <p className="message message-error">Invalid admin password.</p>
+          <p className="message message-error">{t.login.invalidPassword}</p>
         ) : null}
         <form action={loginAction} className="field">
           <label className="field">
-            Admin Password
+            {t.login.passwordLabel}
             <input
               autoComplete="current-password"
               name="password"
-              placeholder="Enter ADMIN_PASSWORD"
+              placeholder={t.login.passwordPlaceholder}
               required
               type="password"
             />
           </label>
           <div className="actions">
             <button className="button" type="submit">
-              Sign In
+              {t.login.submit}
             </button>
           </div>
         </form>

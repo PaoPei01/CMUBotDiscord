@@ -2,10 +2,12 @@ import Link from "next/link";
 
 import { requireAdmin } from "./lib/auth";
 import { getAdminDatabase } from "./lib/database";
+import { getServerPrefs } from "./lib/prefs";
 import { listTickets, listVerifications } from "./lib/verificationDb";
 
 export default async function DashboardPage() {
   requireAdmin();
+  const { t } = getServerPrefs();
 
   const database = getAdminDatabase();
   const [activeFaqs, logs, verifications, tickets] = await Promise.all([
@@ -26,76 +28,79 @@ export default async function DashboardPage() {
     <main className="page">
       <div className="page-header">
         <div>
-          <h1>Hello CMU Admin Dashboard</h1>
-          <p className="muted">
-            Overview of verified FAQs, automated member verifications, support tickets, and Q&amp;A
-            logs.
-          </p>
+          <h1>{t.dashboard.title}</h1>
+          <p className="muted">{t.dashboard.subtitle}</p>
         </div>
         <div className="header-list">
           <Link className="button" href="/faq/new">
-            + New FAQ
+            {t.dashboard.newFaq}
           </Link>
           <Link className="button button-secondary" href="/settings">
-            Settings
+            {t.dashboard.settingsBtn}
           </Link>
         </div>
       </div>
 
       <section className="stat-grid">
         <Link className="panel stat-card" href="/faq">
-          <div className="stat-label">Active FAQs</div>
+          <div className="stat-label">{t.dashboard.activeFaqsLabel}</div>
           <div className="stat-value">{activeFaqs.length}</div>
-          <div className="muted">Manage Q&amp;A &amp; sync embeddings →</div>
+          <div className="muted">{t.dashboard.activeFaqsDesc}</div>
         </Link>
 
         <Link className="panel stat-card" href="/verifications?status=pending">
-          <div className="stat-label">Pending Verifications</div>
+          <div className="stat-label">{t.dashboard.pendingVerificationsLabel}</div>
           <div className="stat-value">{pendingVerifications.length}</div>
-          <div className="muted">Approved Dek CMU: {approvedCmu} →</div>
+          <div className="muted">
+            {t.dashboard.approvedDekCmu}: {approvedCmu} →
+          </div>
         </Link>
 
         <Link className="panel stat-card" href="/tickets">
-          <div className="stat-label">Open Tickets</div>
+          <div className="stat-label">{t.dashboard.openTicketsLabel}</div>
           <div className="stat-value">{openTickets.length}</div>
-          <div className="muted">Total tickets: {tickets.length} →</div>
+          <div className="muted">
+            {t.dashboard.totalTickets}: {tickets.length} →
+          </div>
         </Link>
 
         <Link className="panel stat-card" href="/logs">
-          <div className="stat-label">Unanswered Questions</div>
+          <div className="stat-label">{t.dashboard.unansweredLabel}</div>
           <div className="stat-value">{unansweredLogs.length}</div>
-          <div className="muted">Total recent logs: {logs.length} →</div>
+          <div className="muted">
+            {t.dashboard.totalLogs}: {logs.length} →
+          </div>
         </Link>
       </section>
 
       <section className="panel section-gap">
         <div className="section-heading">
-          <h2>Quick Navigation</h2>
+          <h2>{t.dashboard.quickNavTitle}</h2>
         </div>
-        <div className="actions" style={{ flexWrap: "wrap", marginTop: 0 }}>
+        <div className="actions" style={{ marginTop: 0 }}>
           <Link className="button button-secondary" href="/faq">
-            FAQs ({activeFaqs.length})
+            {t.dashboard.quickFaqs} ({activeFaqs.length})
           </Link>
           <Link className="button button-secondary" href="/import">
-            Import CSV/PDF
+            {t.dashboard.quickImport}
           </Link>
           <Link className="button button-secondary" href="/drafts">
-            Drafts
+            {t.dashboard.quickDrafts}
           </Link>
           <Link className="button button-secondary" href="/verifications">
-            Verifications ({verifications.length})
+            {t.dashboard.quickVerifications} ({verifications.length})
           </Link>
           <Link className="button button-secondary" href="/tickets">
-            Tickets ({tickets.length})
+            {t.dashboard.quickTickets} ({tickets.length})
           </Link>
           <Link className="button button-secondary" href="/logs">
-            Question Logs ({logs.length})
+            {t.dashboard.quickLogs} ({logs.length})
           </Link>
           <Link className="button button-secondary" href="/missing">
-            Missing Answers
+            {t.dashboard.quickMissing}
           </Link>
           <Link className="button button-secondary" href="/settings">
-            Guild &amp; Year Settings
+            {t.dashboard.quickSettings}
           </Link>
         </div>
       </section>

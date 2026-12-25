@@ -1,84 +1,189 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
+import {
+  getDictionary,
+  LANG_COOKIE,
+  THEME_COOKIE,
+  type AdminLang,
+  type AdminTheme
+} from "../lib/i18n";
 import { logoutAction } from "../login/actions";
 
-const NAV_GROUPS: Array<{ items: Array<{ href: string; label: string }>; label: string }> = [
-  {
-    items: [{ href: "/", label: "Overview" }],
-    label: "Home"
-  },
-  {
-    items: [
-      { href: "/faq", label: "FAQs" },
-      { href: "/import", label: "Import" },
-      { href: "/drafts", label: "Drafts" },
-      { href: "/logs", label: "Logs" },
-      { href: "/missing", label: "Missing" }
-    ],
-    label: "Knowledge"
-  },
-  {
-    items: [
-      { href: "/verifications", label: "Verifications" },
-      { href: "/tickets", label: "Tickets" }
-    ],
-    label: "Community"
-  },
-  {
-    items: [
-      { href: "/insights", label: "Insights" },
-      { href: "/freshness", label: "Freshness" },
-      { href: "/reviews", label: "Reviews" },
-      { href: "/settings", label: "Settings" }
-    ],
-    label: "System"
-  }
-];
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-export function AdminHeader() {
+function writeCookie(name: string, value: string): void {
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
+}
+
+type AdminHeaderProps = {
+  initialLang: AdminLang;
+  initialTheme: AdminTheme;
+};
+
+export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [lang, setLang] = useState<AdminLang>(initialLang);
+  const [theme, setTheme] = useState<AdminTheme>(initialTheme);
+
+  useEffect(() => {
+    setLang(initialLang);
+  }, [initialLang]);
+
+  useEffect(() => {
+    setTheme(initialTheme);
+  }, [initialTheme]);
+
+  const t = getDictionary(lang);
   const isLogin = pathname === "/login";
 
+  function handleLangChange(nextLang: AdminLang) {
+    if (nextLang === lang) {
+      return;
+    }
+    setLang(nextLang);
+    writeCookie(LANG_COOKIE, nextLang);
+    document.documentElement.lang = nextLang;
+    router.refresh();
+  }
+
+  function handleThemeToggle() {
+    const nextTheme: AdminTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    writeCookie(THEME_COOKIE, nextTheme);
+    document.documentElement.setAttribute("data-theme", nextTheme);
+  }
+
+  const navGroups: Array<{ items: Array<{ href: string; label: string }>; label: string }> = [
+    {
+      items: [{ href: "/", label: t.nav.overview }],
+      label: t.nav.groupHome
+    },
+    {
+      items: [
+        { href: "/faq", label: t.nav.faqs },
+        { href: "/import", label: t.nav.import },
+        { href: "/drafts", label: t.nav.drafts },
+        { href: "/logs", label: t.nav.logs },
+        { href: "/missing", label: t.nav.missing }
+      ],
+      label: t.nav.groupKnowledge
+    },
+    {
+      items: [
+        { href: "/verifications", label: t.nav.verifications },
+        { href: "/tickets", label: t.nav.tickets }
+      ],
+      label: t.nav.groupCommunity
+    },
+    {
+      items: [
+        { href: "/insights", label: t.nav.insights },
+        { href: "/freshness", label: t.nav.freshness },
+        { href: "/reviews", label: t.nav.reviews },
+        { href: "/settings", label: t.nav.settings }
+      ],
+      label: t.nav.groupSystem
+    }
+  ];
+
+  const controls = (
+    <div className="pref-controls">
+      <div aria-label={t.nav.langToggleAria} className="segmented-control" role="group">
+        <button
+          aria-pressed={lang === "th"}
+          className={`seg-btn${lang === "th" ? " seg-btn-active" : ""}`}
+          onClick={() => handleLangChange("th")}
+          type="button"
+        >
+          TH
+        </button>
+        <button
+          aria-pressed={lang === "en"}
+          className={`seg-btn${lang === "en" ? " seg-btn-active" : ""}`}
+          onClick={() => handleLangChange("en")}
+          type="button"
+        >
+          EN
+        </button>
+      </div>
+      <button
+        aria-label={theme === "dark" ? t.nav.themeToLight : t.nav.themeToDark}
+        className="icon-pill-btn"
+        onClick={handleThemeToggle}
+        title={theme === "dark" ? t.nav.themeToLight : t.nav.themeToDark}
+        type="button"
+      >
+        <span aria-hidden="true">{theme === "dark" ? "☀️" : "🌙"}</span>
+      </button>
+    </div>
+  );
+
+  if (isLogin) {
+    return (
+      <header className="login-topbar">
+        <Link className="brand" href="/login">
+          <span aria-hidden="true" className="brand-dot" />
+          {t.nav.brand}
+        </Link>
+        {controls}
+      </header>
+    );
+  }
+
   return (
-    <header className="app-header">
-      <Link className="brand" href="/">
-        <span aria-hidden="true" className="brand-dot" />
-        Hello CMU Admin
-      </Link>
-      {isLogin ? null : (
-        <div className="header-right">
-          <nav aria-label="Admin navigation">
-            {NAV_GROUPS.map((group, groupIndex) => (
-              <div className="nav-group" key={group.label}>
-                {groupIndex > 0 ? <span aria-hidden="true" className="nav-divider" /> : null}
-                {group.items.map((item) => {
-                  const isActive =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  return (
-                    <Link
-                      className={`nav-link${isActive ? " nav-link-active" : ""}`}
-                      href={item.href}
-                      key={item.href}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+    <aside className="app-sidebar">
+      <div className="sidebar-top">
+        <Link className="brand" href="/">
+          <span aria-hidden="true" className="brand-dot" />
+          <span>{t.nav.brand}</span>
+        </Link>
+        <div className="mobile-header-actions">
+          {controls}
           <form action={logoutAction}>
-            <button className="button button-secondary logout-button" type="submit">
-              Logout
+            <button className="button button-secondary logout-button-compact" type="submit">
+              {t.nav.logout}
             </button>
           </form>
         </div>
-      )}
-    </header>
+      </div>
+
+      <nav aria-label="Admin navigation" className="sidebar-nav">
+        {navGroups.map((group) => (
+          <div className="nav-group" key={group.label}>
+            <div className="nav-group-label">{group.label}</div>
+            {group.items.map((item) => {
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  aria-current={isActive ? "page" : undefined}
+                  className={`nav-link${isActive ? " nav-link-active" : ""}`}
+                  href={item.href}
+                  key={item.href}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      <div className="sidebar-footer">
+        {controls}
+        <form action={logoutAction} className="logout-form">
+          <button className="button button-secondary logout-button" type="submit">
+            {t.nav.logout}
+          </button>
+        </form>
+      </div>
+    </aside>
   );
 }

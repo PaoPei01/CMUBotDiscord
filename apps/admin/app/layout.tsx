@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { AdminHeader } from "./components/AdminHeader";
+import { getServerPrefs } from "./lib/prefs";
 import "./styles.css";
 
 export const metadata: Metadata = {
@@ -10,11 +11,15 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const { lang, theme } = getServerPrefs();
+
   return (
-    <html lang="en">
+    <html data-theme={theme} lang={lang}>
       <body>
-        <AdminHeader />
-        {children}
+        <div className="app-shell">
+          <AdminHeader initialLang={lang} initialTheme={theme} />
+          <div className="app-content">{children}</div>
+        </div>
       </body>
     </html>
   );

@@ -103,7 +103,7 @@ describe("composeWorkerAnswer", () => {
     expect(aiProvider.generateAnswer).toHaveBeenCalledWith({
       contexts: [
         {
-          content: "Explicit verified context",
+          content: "Detailed verified answer\n\nอ้างอิง: Explicit verified context",
           sourceName: "Verified Source",
           sourceUrl: "https://example.edu",
           title: "Verified question"

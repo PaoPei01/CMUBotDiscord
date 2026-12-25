@@ -430,11 +430,6 @@ export async function searchKnowledge(
     return toResult(searchRpcRowToFaq(aliasMatch), "alias", 90, "Alias match");
   }
 
-  const keywordMatch = await searchRpc(client, "search_active_faq_keyword", cleanedQuestion);
-  if (keywordMatch) {
-    return toResult(searchRpcRowToFaq(keywordMatch), "keyword", 80, "Keyword match");
-  }
-
   const fullTextMatch = await fullTextRpc(client, cleanedQuestion);
   if (fullTextMatch) {
     const confidence = Math.min(85, Math.max(70, Math.round(70 + fullTextMatch.rank * 100)));
@@ -446,9 +441,16 @@ export async function searchKnowledge(
     );
   }
 
+  // Prefer semantic vector search BEFORE broad single-keyword matching so queries like
+  // "รถม่วงสาย 5 ผ่านคณะไหนบ้าง" match the Line 4-6 FAQ rather than a generic "รถม่วง" keyword.
   const vectorMatch = await vectorSearch(client, cleanedQuestion, embeddingOptions);
   if (vectorMatch) {
     return vectorMatch;
+  }
+
+  const keywordMatch = await searchRpc(client, "search_active_faq_keyword", cleanedQuestion);
+  if (keywordMatch) {
+    return toResult(searchRpcRowToFaq(keywordMatch), "keyword", 80, "Keyword match");
   }
 
   const { aliases, faqs, keywords } = await loadFuzzyFallbackData(client).catch(() => ({

@@ -14,9 +14,16 @@ export type WorkerAIComposition = {
 };
 
 function buildContexts(result: KnowledgeSearchResult): AIContext[] {
-  const content = result.sourceQuote ?? result.answerFull ?? result.answerShort;
+  const parts = [
+    result.answerFull ?? result.answerShort,
+    result.sourceQuote ? `อ้างอิง: ${result.sourceQuote}` : null
+  ]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part && part.length > 0));
 
-  if (!content?.trim() || !result.faqId) {
+  const content = parts.join("\n\n");
+
+  if (!content || !result.faqId) {
     return [];
   }
 

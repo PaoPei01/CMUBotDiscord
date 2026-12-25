@@ -197,6 +197,7 @@ describe("worker searchKnowledge", () => {
     expect(testClient.calls).toEqual([
       "rpc/search_active_faq_exact",
       "rpc/search_active_faq_alias",
+      "rpc/search_active_faqs_full_text",
       "rpc/search_active_faq_keyword"
     ]);
   });

@@ -117,18 +117,28 @@ export async function getFacultyByCode(code: string): Promise<AdminFacultyRow | 
 }
 
 export async function updateVerificationDecision(input: {
+  facultyCode?: string | null;
   id: string;
   reviewNote?: string | null;
   status: "approved" | "rejected";
+  yearLevel?: string | null;
 }): Promise<void> {
+  const payload: Record<string, unknown> = {
+    review_note: input.reviewNote ?? null,
+    reviewed_by: "admin-web",
+    status: input.status,
+    updated_at: new Date().toISOString(),
+    verified_at: input.status === "approved" ? new Date().toISOString() : null
+  };
+  if (input.facultyCode !== undefined && input.facultyCode !== null && input.facultyCode !== "") {
+    payload.faculty_code = input.facultyCode;
+  }
+  if (input.yearLevel !== undefined && input.yearLevel !== null && input.yearLevel !== "") {
+    payload.year_level = input.yearLevel;
+  }
+
   await supabaseRest(`verifications?id=eq.${encodeURIComponent(input.id)}`, {
-    body: JSON.stringify({
-      review_note: input.reviewNote ?? null,
-      reviewed_by: "admin-web",
-      status: input.status,
-      updated_at: new Date().toISOString(),
-      verified_at: input.status === "approved" ? new Date().toISOString() : null
-    }),
+    body: JSON.stringify(payload),
     headers: { Prefer: "return=minimal" },
     method: "PATCH"
   });

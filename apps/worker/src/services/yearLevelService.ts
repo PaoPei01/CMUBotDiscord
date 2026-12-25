@@ -130,6 +130,110 @@ export function getCurrentAcademicYearBE(now: Date = new Date(), promoteMonth = 
   return month >= promoteMonth ? beYear : beYear - 1;
 }
 
+export const CMU_FACULTY_ID_MAP: Readonly<Record<string, string>> = {
+  "01": "HU",
+  "02": "EDU",
+  "03": "FA",
+  "04": "SOC",
+  "05": "SCI",
+  "06": "ENG",
+  "07": "MED",
+  "08": "AGRO",
+  "09": "DENT",
+  "10": "RX",
+  "11": "AMS",
+  "12": "NU",
+  "13": "AGRO-IND",
+  "14": "VET",
+  "15": "CMUBS",
+  "16": "ECON",
+  "17": "ARCH",
+  "18": "MASSCOMM",
+  "19": "POL",
+  "20": "LW",
+  "21": "CAMT",
+  "22": "PH",
+  "23": "CMU-SM",
+  "24": "ICDI",
+  "25": "SPP",
+  "26": "BMEI",
+  "27": "RIHES",
+  "28": "MIDS"
+};
+
+export type ParsedCmuPrefixResult =
+  | { empty: true; ok: true }
+  | {
+      empty: false;
+      entryYearBE: number;
+      facultyCode: string | null;
+      ok: true;
+      yearLevel: YearLevelCode;
+    }
+  | { ok: false; reason: string };
+
+export function parseCmuStudentPrefix(
+  rawInput: string,
+  now: Date = new Date(),
+  promoteMonth = 6
+): ParsedCmuPrefixResult {
+  const cleaned = rawInput.replace(/[\s-]+/gu, "");
+  if (!cleaned) {
+    return { empty: true, ok: true };
+  }
+
+  if (/^\d{6,}$/u.test(cleaned)) {
+    return {
+      ok: false,
+      reason:
+        "เพื่อความเป็นส่วนตัว (PDPA) กรุณากรอกเฉพาะ 5 หลักแรกเท่านั้น ห้ามกรอกรหัส 9 หลักเต็มครับ (เช่น 67061 หรือเว้นว่างไว้เพื่อเลือกเอง)"
+    };
+  }
+
+  if (!/^\d{5}$/u.test(cleaned)) {
+    return {
+      ok: false,
+      reason:
+        "รูปแบบรหัส 5 หลักแรกไม่ถูกต้อง กรุณากรอกตัวเลข 5 หลัก (เช่น 67061) หรือเว้นว่างไว้เพื่อเลือกคณะและชั้นปีเองครับ"
+    };
+  }
+
+  const entryYearBE = 2500 + Number.parseInt(cleaned.slice(0, 2), 10);
+  const currentAcademicYear = getCurrentAcademicYearBE(now, promoteMonth);
+  if (entryYearBE < 2507 || entryYearBE > currentAcademicYear + 1) {
+    return {
+      ok: false,
+      reason: `ปีที่เข้าศึกษา (${entryYearBE}) ไม่อยู่ในช่วงที่ถูกต้องของ มช. กรุณาตรวจสอบ 2 หลักแรกหรือเว้นว่างไว้เพื่อเลือกเองครับ`
+    };
+  }
+
+  const facultyCode = CMU_FACULTY_ID_MAP[cleaned.slice(2, 4)] ?? null;
+  const levelDigit = cleaned.slice(4, 5);
+  let yearLevel: YearLevelCode;
+
+  if (levelDigit === "2" || levelDigit === "3" || levelDigit === "4" || levelDigit === "5") {
+    yearLevel = "grad";
+  } else {
+    const diff = currentAcademicYear - entryYearBE + 1;
+    const maxYear = getMaxBachelorYear(facultyCode);
+    if (diff <= 1) {
+      yearLevel = "y1";
+    } else if (diff <= maxYear) {
+      yearLevel = `y${diff}` as YearLevelCode;
+    } else {
+      yearLevel = "alumni";
+    }
+  }
+
+  return {
+    empty: false,
+    entryYearBE,
+    facultyCode,
+    ok: true,
+    yearLevel
+  };
+}
+
 export async function runAnnualYearPromotionCron(
   env: WorkerEnv,
   now: Date = new Date()

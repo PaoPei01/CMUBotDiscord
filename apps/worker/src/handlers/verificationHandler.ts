@@ -16,6 +16,7 @@ import {
   getFacultyByCode,
   getGuildSettings,
   getLatestActiveOtp,
+  getOtpCooldownRemainingSeconds,
   getVerificationByUser,
   incrementOtpAttempts,
   listFacultiesByCluster,
@@ -32,6 +33,7 @@ import {
 import {
   getYearLevelLabel,
   isValidYearLevel,
+  parseCmuStudentPrefix,
   YEAR_LEVEL_OPTIONS
 } from "../services/yearLevelService.js";
 
@@ -102,18 +104,23 @@ export function buildVerificationPanelPayload(): {
           "ระบบยืนยันตัวตนอัตโนมัติของ **Hello CMU (Unofficial)** ใช้เวลาไม่ถึง 1 นาที ไม่ต้องรอแอดมินอนุมัติ เลือกปุ่มที่ตรงกับสถานะของคุณด้านล่างได้เลยครับ:",
         fields: [
           {
-            name: "1️⃣ นักศึกษา มช. (`Dek CMU`)",
+            name: "1️⃣ นักศึกษา มช. / ศิษย์เก่าที่มีเมล มช. (`Dek CMU`)",
             value:
-              "ใช้อีเมล `@cmu.ac.th` รับรหัส OTP 6 หลัก → ยืนยันเสร็จระบบแจกยศ `Dek CMU` + ให้เลือกคณะทันที (ระบบเก็บเฉพาะค่า Hash ไม่เก็บอีเมลจริง)"
+              "ใช้อีเมล `@cmu.ac.th` รับรหัส OTP 6 หลัก (กรอกรหัส นศ. **5 หลักแรก** แบบไม่บังคับเพื่อให้ระบบเลือกคณะและชั้นปีให้อัตโนมัติ) — ศิษย์เก่าที่ยังมีเมล มช. กดปุ่มนี้แล้วเลือก `🏛️ ศิษย์เก่า มช.` ได้เลย"
           },
           {
             name: "2️⃣ บุคคลภายนอก / เฟรชชี่ที่ยังไม่มีเมล มช.",
             value:
-              "กรอกชื่อเล่นและยอมรับกฎ → ระบบแจกยศ `Outsider` ทันที (เฟรชชี่สามารถกดปุ่ม 1 อัปเกรดเป็น `Dek CMU` เองได้ทุกเมื่อที่ได้เมล มช.)"
+              "กรอกชื่อเล่นและพิมพ์ยอมรับกฎ → ระบบแจกยศ `Outsider` ทันที (เฟรชชี่อัปเกรดเป็น `Dek CMU` เองได้ทุกเมื่อหลังได้รับอีเมล มช.)"
           },
           {
-            name: "3️⃣ เคสพิเศษ / ศิษย์เก่า / อีเมลมีปัญหา",
-            value: "ส่งข้อมูลให้ทีมงานช่วยตรวจสอบเฉพาะกรณีที่ไม่สามารถใช้ปุ่ม 1 หรือ 2 ได้"
+            name: "3️⃣ เคสพิเศษ / ศิษย์เก่าที่ไม่มีเมล มช.",
+            value: "ส่งข้อมูลให้ทีมงานช่วยตรวจสอบเฉพาะกรณีที่ไม่มีอีเมล `@cmu.ac.th` หรือติดปัญหา OTP"
+          },
+          {
+            name: "🔒 ความเป็นส่วนตัว (PDPA)",
+            value:
+              "ระบบเก็บเฉพาะค่า Hash ของอีเมล (**ไม่เก็บอีเมลจริง และไม่เก็บรหัสนักศึกษา 9 หลัก**) และสามารถแจ้งแอดมินขอถอน/ลบข้อมูลได้ทุกเมื่อครับ"
           }
         ],
         title: "💜 ยืนยันตัวตนเข้าใช้งาน Hello CMU"
@@ -328,6 +335,21 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
             }
           ],
           type: 1
+        },
+        {
+          components: [
+            {
+              custom_id: "student_prefix",
+              label: "รหัส นศ. 5 หลักแรก (ไม่บังคับ — ห้ามใส่ 9 หลัก)",
+              max_length: 12,
+              min_length: 0,
+              placeholder: "เช่น 67061 (เว้นว่างไว้เพื่อเลือกคณะและชั้นปีเองได้)",
+              required: false,
+              style: 1,
+              type: 4
+            }
+          ],
+          type: 1
         }
       ],
       customId: "verify:modal_cmu_email",
@@ -335,7 +357,10 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
     });
   }
 
-  if (customId === "verify:open_otp_modal") {
+  if (customId === "verify:open_otp_modal" || customId.startsWith("verify:open_otp_modal:")) {
+    const suffix = customId.startsWith("verify:open_otp_modal:")
+      ? customId.slice("verify:open_otp_modal".length)
+      : "";
     return modalDiscordResponse({
       components: [
         {
@@ -354,7 +379,7 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
           type: 1
         }
       ],
-      customId: "verify:modal_cmu_otp",
+      customId: `verify:modal_cmu_otp${suffix}`,
       title: "กรอกรหัส OTP ยืนยันตัวตน มช."
     });
   }
@@ -381,12 +406,27 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
           components: [
             {
               custom_id: "source_note",
-              label: "รู้จักเซิร์ฟเวอร์จากไหน + ยอมรับกฎหรือไม่",
+              label: "รู้จักเซิร์ฟเวอร์จากไหน (เช่น เฟรชชี่รอเมล)",
               max_length: 200,
               min_length: 2,
-              placeholder: "เช่น เพื่อนชวน / เป็นว่าที่เฟรชชี่ มช. ยอมรับกฎครับ",
+              placeholder: "เช่น เพื่อนชวน / เป็นว่าที่เฟรชชี่ มช.",
               required: true,
               style: 2,
+              type: 4
+            }
+          ],
+          type: 1
+        },
+        {
+          components: [
+            {
+              custom_id: "rule_confirm",
+              label: "พิมพ์คำว่า ยอมรับ เพื่อยืนยันการทำตามกฎ",
+              max_length: 30,
+              min_length: 2,
+              placeholder: "ยอมรับ",
+              required: true,
+              style: 1,
               type: 4
             }
           ],
@@ -405,10 +445,25 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
           components: [
             {
               custom_id: "nickname",
-              label: "ชื่อเล่น / คณะ / รหัสปี",
-              max_length: 80,
+              label: "ชื่อเล่นของคุณ",
+              max_length: 50,
+              min_length: 1,
+              placeholder: "เช่น บอส",
+              required: true,
+              style: 1,
+              type: 4
+            }
+          ],
+          type: 1
+        },
+        {
+          components: [
+            {
+              custom_id: "profile_hint",
+              label: "สถานะ + คณะ + ปีที่เข้า (เช่น ศิษย์เก่า วิศวะ 62)",
+              max_length: 100,
               min_length: 2,
-              placeholder: "เช่น บอส วิศวะ 64 (ศิษย์เก่า)",
+              placeholder: "เช่น ศิษย์เก่า วิศวะ 62 / นักศึกษาใหม่ ยังไม่ได้รับเมล",
               required: true,
               style: 1,
               type: 4
@@ -420,7 +475,7 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
           components: [
             {
               custom_id: "reason",
-              label: "รายละเอียดปัญหาหรือเหตุผลที่ขอตรวจโดยแอดมิน",
+              label: "เหตุผล/ปัญหา (ห้ามส่งเลขบัตร ปชช./รหัส 9 หลัก)",
               max_length: 400,
               min_length: 5,
               placeholder: "เช่น อีเมล มช. หมดอายุหลังจบการศึกษา / ไม่ได้รับรหัส OTP",
@@ -659,6 +714,22 @@ export async function handleVerificationModalAsync(
     if (customId === "verify:modal_cmu_email") {
       const rawEmail = getModalValue(interaction, "email");
       const nickname = getModalValue(interaction, "nickname");
+      const rawPrefix = getModalValue(interaction, "student_prefix");
+
+      const parsedPrefix = parseCmuStudentPrefix(
+        rawPrefix,
+        new Date(),
+        settings?.year_auto_promote_month ?? 6
+      );
+      if (!parsedPrefix.ok) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: { content: `❌ ${parsedPrefix.reason}` },
+          token: interaction.token
+        });
+        return;
+      }
+
       const validated = normalizeAndValidateEmail(
         rawEmail,
         settings?.allowed_email_domains ?? ["cmu.ac.th"]
@@ -682,11 +753,44 @@ export async function handleVerificationModalAsync(
           applicationId: interaction.application_id,
           payload: {
             content:
-              "❌ อีเมลนี้ถูกใช้ยืนยันตัวตนกับบัญชี Discord อื่นไปแล้ว หากคุณเปลี่ยนบัญชีกรุณากดปุ่ม **เคสพิเศษ / อีเมลมีปัญหา** เพื่อให้แอดมินช่วยตรวจสอบครับ"
+              "❌ อีเมลนี้ถูกใช้ยืนยันตัวตนกับบัญชี Discord อื่นไปแล้ว หากคุณเปลี่ยนบัญชีกรุณากดปุ่ม **เคสพิเศษ / ศิษย์เก่าที่ไม่มีเมล มช.** เพื่อให้แอดมินช่วยตรวจสอบครับ"
           },
           token: interaction.token
         });
         return;
+      }
+
+      const hintSuffix = parsedPrefix.empty
+        ? ""
+        : `:${parsedPrefix.facultyCode ?? "-"}:${parsedPrefix.yearLevel}`;
+      const otpButtonCustomId = `verify:open_otp_modal${hintSuffix}`;
+
+      const activeOtp = await getLatestActiveOtp(supabase, guildId, userId);
+      if (activeOtp && new Date(activeOtp.expires_at).getTime() > Date.now()) {
+        const remainingSeconds = getOtpCooldownRemainingSeconds(activeOtp.created_at);
+        if (remainingSeconds > 0) {
+          await editOriginalInteractionResponse({
+            applicationId: interaction.application_id,
+            payload: {
+              components: [
+                {
+                  components: [
+                    {
+                      custom_id: otpButtonCustomId,
+                      label: "🔐 กรอกรหัส OTP 6 หลัก",
+                      style: 3,
+                      type: 2
+                    }
+                  ],
+                  type: 1
+                }
+              ],
+              content: `⏳ คุณเพิ่งขอรหัส OTP ไป กรุณารออีก **${remainingSeconds} วินาที** ก่อนขอรหัสใหม่ (หรือกดปุ่มด้านล่างเพื่อกรอกรหัสที่ส่งไปในอีเมลแล้วครับ)`
+            },
+            token: interaction.token
+          });
+          return;
+        }
       }
 
       if (!env.RESEND_API_KEY || !env.VERIFICATION_FROM_EMAIL) {
@@ -722,6 +826,10 @@ export async function handleVerificationModalAsync(
         to: validated.email
       });
 
+      const autoHintLine = parsedPrefix.empty
+        ? ""
+        : `\n✨ *หลังยืนยัน OTP ระบบจะตั้งค่า${parsedPrefix.facultyCode ? `คณะ **${parsedPrefix.facultyCode}** + ` : ""}ชั้นปี **${getYearLevelLabel(parsedPrefix.yearLevel)}** ให้อัตโนมัติ (แก้เองได้ภายหลังด้วย \`/faculty\` และ \`/year\`)*`;
+
       await editOriginalInteractionResponse({
         applicationId: interaction.application_id,
         payload: {
@@ -729,7 +837,7 @@ export async function handleVerificationModalAsync(
             {
               components: [
                 {
-                  custom_id: "verify:open_otp_modal",
+                  custom_id: otpButtonCustomId,
                   label: "🔐 กรอกรหัส OTP 6 หลัก",
                   style: 3,
                   type: 2
@@ -738,16 +846,20 @@ export async function handleVerificationModalAsync(
               type: 1
             }
           ],
-          content: `📧 ส่งรหัส OTP 6 หลักไปที่ **${validated.email}** เรียบร้อยแล้ว! (หมดอายุใน ${OTP_EXPIRY_MINUTES} นาที)\nเช็กกล่องจดหมาย (หรือ Junk/Spam) แล้วกดปุ่มสีเขียวด้านล่างเพื่อกรอกรหัสได้เลยครับ`
+          content: `📧 ส่งรหัส OTP 6 หลักไปที่ **${validated.email}** เรียบร้อยแล้ว! (หมดอายุใน ${OTP_EXPIRY_MINUTES} นาที)${autoHintLine}\nเช็กกล่องจดหมาย (หรือ Junk/Spam) แล้วกดปุ่มสีเขียวด้านล่างเพื่อกรอกรหัสได้เลยครับ`
         },
         token: interaction.token
       });
       return;
     }
 
-    if (customId === "verify:modal_cmu_otp") {
+    if (customId === "verify:modal_cmu_otp" || customId.startsWith("verify:modal_cmu_otp:")) {
       const otpInput = getModalValue(interaction, "otp").replace(/\s+/gu, "");
       const latestOtp = await getLatestActiveOtp(supabase, guildId, userId);
+
+      const parts = customId.split(":");
+      const rawHintFaculty = parts[2] && parts[2] !== "-" ? parts[2] : null;
+      const rawHintYear = parts[3] && parts[3] !== "-" ? parts[3] : null;
 
       if (!latestOtp) {
         await editOriginalInteractionResponse({
@@ -799,15 +911,21 @@ export async function handleVerificationModalAsync(
       }
 
       await consumeOtpRecord(supabase, latestOtp.id);
+
+      const validFaculty = rawHintFaculty ? await getFacultyByCode(supabase, rawHintFaculty) : null;
+      const validYearLevel = rawHintYear && isValidYearLevel(rawHintYear) ? rawHintYear : null;
+
       await upsertVerification(supabase, {
         discordUserId: userId,
         emailHash: latestOtp.email_hash,
+        facultyCode: validFaculty?.code ?? undefined,
         guildId,
         method: "cmu_otp",
         nickname: latestOtp.nickname,
         status: "approved",
         userType: "dek_cmu",
-        verifiedAt: new Date().toISOString()
+        verifiedAt: new Date().toISOString(),
+        yearLevel: validYearLevel ?? undefined
       });
 
       if (env.DISCORD_BOT_TOKEN && settings) {
@@ -835,6 +953,47 @@ export async function handleVerificationModalAsync(
             userId
           });
         }
+        if (validFaculty?.discord_role_id) {
+          await addGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: validFaculty.discord_role_id,
+            userId
+          });
+        }
+        const yearRoleId = validYearLevel ? settings.year_role_ids?.[validYearLevel] : undefined;
+        if (yearRoleId) {
+          await addGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: yearRoleId,
+            userId
+          });
+        }
+      }
+
+      if (validFaculty && validYearLevel) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            components: [],
+            content: `🎉 **ยืนยันตัวตน Dek CMU สำเร็จแล้ว!**\nระบบมอบยศให้ครบอัตโนมัติเรียบร้อย:\n• คณะ: **${validFaculty.name_th} (${validFaculty.code})**\n• ชั้นปี: **${getYearLevelLabel(validYearLevel)}**\n\n💡 หากข้อมูลไม่ตรง (เช่น ย้ายคณะ/ซิ่ว) สามารถเปลี่ยนเองได้ทุกเมื่อด้วย \`/faculty\` และ \`/year\` ครับ 💜🐘`
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      if (validFaculty) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            components: [buildYearSelectRow()],
+            content: `🎉 **ยืนยันตัวตน Dek CMU สำเร็จแล้ว!**\nระบบบันทึกคณะ **${validFaculty.name_th} (${validFaculty.code})** ให้เรียบร้อย\nขั้นตอนสุดท้าย: เลือกชั้นปีของคุณด้านล่างได้เลยครับ 👇`
+          },
+          token: interaction.token
+        });
+        return;
       }
 
       await editOriginalInteractionResponse({
@@ -852,6 +1011,19 @@ export async function handleVerificationModalAsync(
     if (customId === "verify:modal_outsider") {
       const nickname = getModalValue(interaction, "nickname");
       const sourceNote = getModalValue(interaction, "source_note");
+      const ruleConfirm = getModalValue(interaction, "rule_confirm");
+
+      if (!ruleConfirm.includes("ยอมรับ") && !ruleConfirm.toLowerCase().includes("accept")) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: "❌ กรุณาพิมพ์คำว่า **ยอมรับ** ในช่องยืนยันการทำตามกฎก่อนเข้าใช้งานครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
       const autoApprove = settings?.outsider_auto_approve ?? true;
 
       await upsertVerification(supabase, {
@@ -859,7 +1031,7 @@ export async function handleVerificationModalAsync(
         guildId,
         method: autoApprove ? "outsider_auto" : "manual_admin",
         nickname,
-        sourceNote,
+        sourceNote: `${sourceNote} [ยอมรับกฎ]`,
         status: autoApprove ? "approved" : "pending",
         userType: "outsider",
         verifiedAt: autoApprove ? new Date().toISOString() : null
@@ -898,14 +1070,16 @@ export async function handleVerificationModalAsync(
 
     if (customId === "verify:modal_special") {
       const nickname = getModalValue(interaction, "nickname");
+      const profileHint = getModalValue(interaction, "profile_hint");
       const reason = getModalValue(interaction, "reason");
+      const combinedNote = `${profileHint} | ${reason}`;
 
       await upsertVerification(supabase, {
         discordUserId: userId,
         guildId,
         method: "manual_admin",
         nickname,
-        sourceNote: reason,
+        sourceNote: combinedNote,
         status: "pending",
         userType: "dek_cmu",
         verifiedAt: null
@@ -921,10 +1095,11 @@ export async function handleVerificationModalAsync(
                 color: 0xf59e0b,
                 fields: [
                   { inline: true, name: "ผู้ใช้", value: `<@${userId}> (\`${userId}\`)` },
-                  { inline: true, name: "ชื่อเล่น / คณะ / ปี", value: nickname },
+                  { inline: true, name: "ชื่อเล่น", value: nickname },
+                  { name: "สถานะ / คณะ / ปีที่เข้า", value: profileHint },
                   { name: "รายละเอียด / เหตุผล", value: reason }
                 ],
-                title: "🛠️ คำขอยืนยันตัวตนเคสพิเศษ (รอแอดมินตรวจ)"
+                title: "🛠️ คำขอยืนยันตัวตนเคสพิเศษ / ศิษย์เก่า (รอแอดมินตรวจ)"
               }
             ]
           }

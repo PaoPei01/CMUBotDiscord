@@ -62,6 +62,20 @@ export type VerificationRecord = {
 
 export const MAX_OTP_ATTEMPTS = 5;
 export const OTP_EXPIRY_MINUTES = 10;
+export const OTP_COOLDOWN_SECONDS = 60;
+
+export function getOtpCooldownRemainingSeconds(
+  createdAtIso: string,
+  nowMs: number = Date.now()
+): number {
+  const createdMs = new Date(createdAtIso).getTime();
+  if (!Number.isFinite(createdMs)) {
+    return 0;
+  }
+  const elapsedMs = nowMs - createdMs;
+  const remainingMs = OTP_COOLDOWN_SECONDS * 1000 - elapsedMs;
+  return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+}
 
 export function normalizeAndValidateEmail(
   rawEmail: string,
@@ -281,6 +295,7 @@ export async function upsertVerification(
     status: "pending" | "approved" | "rejected";
     userType: "dek_cmu" | "outsider";
     verifiedAt?: string | null;
+    yearLevel?: string | null;
   }
 ): Promise<void> {
   const payload: Record<string, unknown> = {
@@ -304,6 +319,9 @@ export async function upsertVerification(
   }
   if (input.verifiedAt !== undefined) {
     payload.verified_at = input.verifiedAt;
+  }
+  if (input.yearLevel !== undefined) {
+    payload.year_level = input.yearLevel;
   }
 
   await supabase.request("verifications?on_conflict=guild_id,discord_user_id", {

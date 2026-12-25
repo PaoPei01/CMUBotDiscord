@@ -1,8 +1,8 @@
 import Link from "next/link";
 
 import { requireAdmin } from "../lib/auth";
-import { getYearLevelLabel } from "../lib/yearLevels";
-import { listVerifications } from "../lib/verificationDb";
+import { getYearLevelLabel, YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
+import { listFaculties, listVerifications } from "../lib/verificationDb";
 import {
   bulkRevokeApprovedAction,
   decideVerificationAction,
@@ -30,7 +30,7 @@ export default async function VerificationsPage({
 }) {
   requireAdmin();
 
-  const allRows = await listVerifications(200);
+  const [allRows, faculties] = await Promise.all([listVerifications(200), listFaculties()]);
   const query = (searchParams?.q ?? "").trim().toLowerCase();
   const statusFilter = (searchParams?.status ?? "").trim().toLowerCase();
 
@@ -176,9 +176,33 @@ export default async function VerificationsPage({
                     <td>
                       {row.status === "pending" ? (
                         <div className="review-actions">
-                          <form action={decideVerificationAction}>
+                          <form action={decideVerificationAction} className="faculty-inline-form">
                             <input name="id" type="hidden" value={row.id} />
                             <input name="decision" type="hidden" value="approved" />
+                            <select
+                              aria-label="Faculty"
+                              defaultValue={row.faculty_code ?? ""}
+                              name="facultyCode"
+                            >
+                              <option value="">No faculty</option>
+                              {faculties.map((faculty) => (
+                                <option key={faculty.code} value={faculty.code}>
+                                  {faculty.code}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              aria-label="Year level"
+                              defaultValue={row.year_level ?? ""}
+                              name="yearLevel"
+                            >
+                              <option value="">No year</option>
+                              {YEAR_LEVEL_OPTIONS.map((option) => (
+                                <option key={option.code} value={option.code}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
                             <button className="button" type="submit">
                               Approve
                             </button>

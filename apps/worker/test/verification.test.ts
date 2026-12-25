@@ -6,6 +6,7 @@ import {
   buildYearSelectRow,
   handleFacultyCommandAsync,
   handleVerificationComponentSync,
+  handleVerificationModalAsync,
   handleVerificationSelectAsync,
   handleVerifyPanelCommand,
   handleYearCommandAsync
@@ -17,6 +18,7 @@ afterEach(() => {
 });
 import {
   generateOtpCode,
+  getOtpCooldownRemainingSeconds,
   normalizeAndValidateEmail,
   sha256Hex
 } from "../src/services/verificationService.js";
@@ -57,12 +59,19 @@ describe("verificationService helpers", () => {
     expect(h1).toBe(h2);
     expect(h1).not.toBe(h3);
   });
+
+  it("computes remaining OTP cooldown seconds accurately", () => {
+    const now = Date.parse("2026-12-25T12:01:00Z");
+    expect(getOtpCooldownRemainingSeconds("2026-12-25T12:00:35Z", now)).toBe(35);
+    expect(getOtpCooldownRemainingSeconds("2026-12-25T11:59:59Z", now)).toBe(0);
+  });
 });
 
 describe("verificationHandler sync responses", () => {
-  it("builds a 3-button Hybrid verification panel and 3-cluster select menu", () => {
+  it("builds a 3-button Hybrid verification panel with PDPA notice and 3-cluster select menu", () => {
     const panel = buildVerificationPanelPayload();
     expect(panel.components[0]?.components).toHaveLength(3);
+    expect(panel.embeds[0]?.fields.some((field) => field.name.includes("PDPA"))).toBe(true);
 
     const clusterRow = buildClusterSelectRow();
     const select = clusterRow.components[0];
@@ -106,6 +115,7 @@ describe("verificationHandler sync responses", () => {
     for (const customId of [
       "verify:start_cmu",
       "verify:open_otp_modal",
+      "verify:open_otp_modal:ENG:y3",
       "verify:start_outsider",
       "verify:start_special"
     ]) {
@@ -117,8 +127,18 @@ describe("verificationHandler sync responses", () => {
         type: 3
       });
       expect(response).not.toBeNull();
-      const body: { type: number } | undefined = await response?.json();
+      const body: { data?: { components?: Array<{ components: Array<{ custom_id: string }> }>; custom_id?: string }; type: number } | undefined =
+        await response?.json();
       expect(body?.type).toBe(9);
+      if (customId === "verify:start_cmu") {
+        expect(body?.data?.components?.some((r) => r.components[0]?.custom_id === "student_prefix")).toBe(true);
+      }
+      if (customId === "verify:open_otp_modal:ENG:y3") {
+        expect(body?.data?.custom_id).toBe("verify:modal_cmu_otp:ENG:y3");
+      }
+      if (customId === "verify:start_outsider") {
+        expect(body?.data?.components?.some((r) => r.components[0]?.custom_id === "rule_confirm")).toBe(true);
+      }
     }
   });
 });
@@ -350,5 +370,106 @@ describe("handleYearCommandAsync and verify:select_year", () => {
     expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/u2/roles/r-y1"))).toBe(true);
     expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u2/roles/r-y2"))).toBe(true);
     expect(calls.some((c) => c.method === "PATCH" && c.url.includes("verifications") && c.body.includes('"y2"'))).toBe(true);
+  });
+
+  it("auto-assigns Dek CMU + faculty + year roles when OTP modal includes prefix hints", async () => {
+    const otpCode = "123456";
+    const otpHash = await sha256Hex(otpCode, "g1");
+    const fetchMock = vi
+      .fn()
+      // 1. getGuildSettings
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              dek_cmu_role_id: "r-dek",
+              guild_id: "g1",
+              outsider_role_id: "r-out",
+              unverified_role_id: "r-unv",
+              year_role_ids: { y2: "r-y2" }
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 2. getLatestActiveOtp
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              attempts: 0,
+              consumed_at: null,
+              created_at: new Date().toISOString(),
+              discord_user_id: "u9",
+              email_hash: "eh-9",
+              expires_at: new Date(Date.now() + 600_000).toISOString(),
+              guild_id: "g1",
+              id: "otp-9",
+              nickname: "Mint",
+              otp_hash: otpHash
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 3. consumeOtpRecord
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      // 4. getFacultyByCode("ENG")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              code: "ENG",
+              discord_role_id: "r-eng",
+              name_en: "Faculty of Engineering",
+              name_th: "คณะวิศวกรรมศาสตร์"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 5+ upsert, role calls, response edit
+      .mockResolvedValue(new Response(null, { status: 204 }));
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleVerificationModalAsync(
+      {
+        application_id: "app-1",
+        data: {
+          components: [{ components: [{ custom_id: "otp", type: 4, value: otpCode }], type: 1 }],
+          custom_id: "verify:modal_cmu_otp:ENG:y2"
+        },
+        guild_id: "g1",
+        id: "m1",
+        member: { user: { id: "u9" } },
+        token: "tok-9",
+        type: 5
+      },
+      env
+    );
+
+    const calls = fetchMock.mock.calls.map((call) => {
+      const init = call[1] as RequestInit | undefined;
+      return {
+        body: typeof init?.body === "string" ? init.body : "",
+        method: init?.method ?? "GET",
+        url: String(call[0])
+      };
+    });
+
+    expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u9/roles/r-dek"))).toBe(true);
+    expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u9/roles/r-eng"))).toBe(true);
+    expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u9/roles/r-y2"))).toBe(true);
+    expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/u9/roles/r-unv"))).toBe(true);
+    expect(
+      calls.some(
+        (c) =>
+          c.method === "POST" &&
+          c.url.includes("verifications?on_conflict") &&
+          c.body.includes('"faculty_code":"ENG"') &&
+          c.body.includes('"year_level":"y2"')
+      )
+    ).toBe(true);
   });
 });

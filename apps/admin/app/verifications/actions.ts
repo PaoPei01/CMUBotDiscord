@@ -25,31 +25,41 @@ export async function decideVerificationAction(formData: FormData) {
   const id = readField(formData, "id");
   const decision = readField(formData, "decision");
   const reviewNote = readField(formData, "reviewNote") || null;
+  const facultyCode = readField(formData, "facultyCode") || null;
+  const yearLevel = readField(formData, "yearLevel") || null;
 
   if (!id || (decision !== "approved" && decision !== "rejected")) {
     redirect("/verifications?error=invalid");
   }
 
   await updateVerificationDecision({
+    facultyCode: decision === "approved" ? facultyCode : null,
     id,
     reviewNote,
-    status: decision
+    status: decision,
+    yearLevel: decision === "approved" ? yearLevel : null
   });
 
   let roleSyncParam = "";
   if (decision === "approved") {
     const verification = await getVerificationById(id);
     if (verification) {
+      const resolvedFacultyCode = facultyCode ?? verification.faculty_code;
+      const resolvedYearLevel = yearLevel ?? verification.year_level;
       const [settings, faculty] = await Promise.all([
         getGuildSettingsById(verification.guild_id),
-        verification.faculty_code ? getFacultyByCode(verification.faculty_code) : Promise.resolve(null)
+        resolvedFacultyCode ? getFacultyByCode(resolvedFacultyCode) : Promise.resolve(null)
       ]);
+      const yearRoleId = resolvedYearLevel
+        ? settings?.year_role_ids?.[resolvedYearLevel] ?? null
+        : null;
       const syncResult = await grantVerificationRoles({
         facultyRoleId: faculty?.discord_role_id ?? null,
         guildId: verification.guild_id,
         settings,
         userId: verification.discord_user_id,
-        userType: verification.user_type
+        userType: verification.user_type,
+        yearRoleId
       });
       roleSyncParam = `&roleSync=${syncResult.status}`;
     }

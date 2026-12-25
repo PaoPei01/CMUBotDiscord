@@ -57,7 +57,8 @@ export async function grantVerificationRoles({
   guildId,
   settings,
   userId,
-  userType
+  userType,
+  yearRoleId
 }: {
   facultyRoleId: string | null;
   guildId: string;
@@ -68,6 +69,7 @@ export async function grantVerificationRoles({
   } | null;
   userId: string;
   userType: "dek_cmu" | "outsider";
+  yearRoleId?: string | null;
 }): Promise<{ note: string; status: "synced" | "skipped" | "failed" }> {
   const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
   if (!botToken) {
@@ -90,6 +92,9 @@ export async function grantVerificationRoles({
       }
       if (facultyRoleId) {
         await addRole({ botToken, guildId, roleId: facultyRoleId, userId });
+      }
+      if (yearRoleId) {
+        await addRole({ botToken, guildId, roleId: yearRoleId, userId });
       }
       if (settings.outsider_role_id) {
         await removeRole({ botToken, guildId, roleId: settings.outsider_role_id, userId });

@@ -5,6 +5,7 @@ import {
   getCurrentAcademicYearBE,
   getMaxBachelorYear,
   getNextYearLevel,
+  parseCmuStudentPrefix,
   runAnnualYearPromotionCron
 } from "../src/services/yearLevelService.js";
 
@@ -40,6 +41,50 @@ describe("yearLevelService helpers", () => {
     expect(getNextYearLevel("grad", "ENG")).toBeNull();
     expect(getNextYearLevel("alumni", "MED")).toBeNull();
     expect(getNextYearLevel(null, "ENG")).toBeNull();
+  });
+
+  it("parses PDPA-safe 5-digit CMU student prefixes and rejects 9-digit full IDs", () => {
+    // Dec 2026 -> Academic Year BE 2569
+    const dec2026 = new Date("2026-12-25T12:00:00Z");
+
+    expect(parseCmuStudentPrefix("   ", dec2026)).toEqual({ empty: true, ok: true });
+    expect(parseCmuStudentPrefix("67061", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2567,
+      facultyCode: "ENG",
+      ok: true,
+      yearLevel: "y3"
+    });
+    expect(parseCmuStudentPrefix("65071", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2565,
+      facultyCode: "MED",
+      ok: true,
+      yearLevel: "y5"
+    });
+    expect(parseCmuStudentPrefix("67063", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2567,
+      facultyCode: "ENG",
+      ok: true,
+      yearLevel: "grad"
+    });
+    expect(parseCmuStudentPrefix("60011", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2560,
+      facultyCode: "HU",
+      ok: true,
+      yearLevel: "alumni"
+    });
+
+    const fullId = parseCmuStudentPrefix("670610001", dec2026);
+    expect(fullId.ok).toBe(false);
+    if (!fullId.ok) {
+      expect(fullId.reason).toContain("PDPA");
+    }
+
+    const malformed = parseCmuStudentPrefix("67abc", dec2026);
+    expect(malformed.ok).toBe(false);
   });
 });
 

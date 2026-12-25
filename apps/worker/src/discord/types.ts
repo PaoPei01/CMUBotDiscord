@@ -54,6 +54,9 @@ export type DiscordEmbed = {
   color?: number;
   description?: string;
   fields: DiscordEmbedField[];
+  footer?: {
+    text: string;
+  };
 };
 
 export type DiscordButtonComponent = {

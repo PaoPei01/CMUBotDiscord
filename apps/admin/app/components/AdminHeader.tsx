@@ -5,19 +5,37 @@ import { usePathname } from "next/navigation";
 
 import { logoutAction } from "../login/actions";
 
-const NAV_ITEMS = [
-  { href: "/faq", label: "FAQs" },
-  { href: "/faq/new", label: "New FAQ" },
-  { href: "/import", label: "Import" },
-  { href: "/drafts", label: "Drafts" },
-  { href: "/reviews", label: "Reviews" },
-  { href: "/insights", label: "Insights" },
-  { href: "/freshness", label: "Freshness" },
-  { href: "/verifications", label: "Verifications" },
-  { href: "/tickets", label: "Tickets" },
-  { href: "/settings", label: "Settings" },
-  { href: "/logs", label: "Logs" },
-  { href: "/missing", label: "Missing" }
+const NAV_GROUPS: Array<{ items: Array<{ href: string; label: string }>; label: string }> = [
+  {
+    items: [{ href: "/", label: "Overview" }],
+    label: "Home"
+  },
+  {
+    items: [
+      { href: "/faq", label: "FAQs" },
+      { href: "/import", label: "Import" },
+      { href: "/drafts", label: "Drafts" },
+      { href: "/logs", label: "Logs" },
+      { href: "/missing", label: "Missing" }
+    ],
+    label: "Knowledge"
+  },
+  {
+    items: [
+      { href: "/verifications", label: "Verifications" },
+      { href: "/tickets", label: "Tickets" }
+    ],
+    label: "Community"
+  },
+  {
+    items: [
+      { href: "/insights", label: "Insights" },
+      { href: "/freshness", label: "Freshness" },
+      { href: "/reviews", label: "Reviews" },
+      { href: "/settings", label: "Settings" }
+    ],
+    label: "System"
+  }
 ];
 
 export function AdminHeader() {
@@ -26,26 +44,32 @@ export function AdminHeader() {
 
   return (
     <header className="app-header">
-      <Link className="brand" href="/faq">
+      <Link className="brand" href="/">
         Hello CMU Admin
       </Link>
       {isLogin ? null : (
         <div className="header-right">
-          <nav>
-            {NAV_ITEMS.map((item) => {
-              const isActive =
-                pathname === item.href ||
-                (item.href !== "/faq" && pathname.startsWith(`${item.href}/`));
-              return (
-                <Link
-                  className={`nav-link${isActive ? " nav-link-active" : ""}`}
-                  href={item.href}
-                  key={item.href}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+          <nav aria-label="Admin navigation">
+            {NAV_GROUPS.map((group, groupIndex) => (
+              <div className="nav-group" key={group.label}>
+                {groupIndex > 0 ? <span aria-hidden="true" className="nav-divider" /> : null}
+                {group.items.map((item) => {
+                  const isActive =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  return (
+                    <Link
+                      className={`nav-link${isActive ? " nav-link-active" : ""}`}
+                      href={item.href}
+                      key={item.href}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
           <form action={logoutAction}>
             <button className="button button-secondary logout-button" type="submit">

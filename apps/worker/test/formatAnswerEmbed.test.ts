@@ -36,21 +36,24 @@ describe("formatAnswerEmbed", () => {
     });
 
     expect(embed.title).toBe("คำตอบ");
+    expect(embed.color).toBe(0x1f8b4c);
     expect(embed.description).toContain("ต้องเป็นรูปถ่ายสีหน้าตรงเต็มหน้า ครับ");
-    expect(embed.description).toContain("สามารถกดปุ่ม feedback");
+    expect(embed.footer?.text).toContain("กดปุ่ม 👍/👎 ด้านล่าง");
+    expect(embed.fields.find((f) => f.name === "แหล่งข้อมูล")?.inline).toBe(true);
     expect(JSON.stringify(embed)).toContain("ประกาศมหาวิทยาลัย.pdf");
     expect(JSON.stringify(embed)).not.toContain("ความมั่นใจ");
     expect(JSON.stringify(embed)).not.toContain("สถานะข้อมูล");
     expect(JSON.stringify(embed)).not.toContain("medium");
   });
 
-  it("shows a low-confidence note for closest matches", () => {
+  it("shows a low-confidence note and amber color for closest matches", () => {
     const embed = formatAnswerEmbed({
       answer: "น่าจะใช้รูปถ่ายหน้าตรง",
       result: searchResult({ confidence: 65, method: "fuzzy" }),
       sourceNames: ["ประกาศมหาวิทยาลัย.pdf"]
     });
 
+    expect(embed.color).toBe(0xf59e0b);
     expect(embed.description).toContain(
       "พบข้อมูลที่ใกล้เคียงที่สุด อาจต้องตรวจสอบเพิ่มเติม"
     );

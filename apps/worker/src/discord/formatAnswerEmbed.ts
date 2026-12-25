@@ -3,6 +3,10 @@ import type { DiscordEmbed, DiscordEmbedField } from "./types.js";
 
 const EXPIRED_WARNING =
   "ข้อมูลนี้อาจพ้นช่วงเวลาที่กำหนดแล้ว กรุณาตรวจสอบประกาศล่าสุดจากแหล่งข้อมูลโดยตรง";
+const FEEDBACK_FOOTER_TEXT =
+  "หากข้อมูลนี้ไม่ตรงกับประกาศล่าสุด กดปุ่ม 👍/👎 ด้านล่างเพื่อให้ทีมตรวจสอบต่อได้ครับ";
+const COLOR_HIGH_CONFIDENCE = 0x1f8b4c;
+const COLOR_CAUTION = 0xf59e0b;
 
 function truncate(value: string, maxLength = 1024): string {
   return value.length <= maxLength ? value : `${value.slice(0, maxLength - 1)}…`;
@@ -30,6 +34,10 @@ function isExpired(validUntil: string | null): boolean {
   return validUntil ? new Date(validUntil).getTime() < Date.now() : false;
 }
 
+function isMediumConfidence(confidence: number): boolean {
+  return confidence >= 60 && confidence < 75;
+}
+
 function formatAnswerText(answer: string, result: KnowledgeSearchResult): string {
   const trimmedAnswer = answer.trim();
 
@@ -41,12 +49,11 @@ function formatAnswerText(answer: string, result: KnowledgeSearchResult): string
     ? trimmedAnswer
     : `${trimmedAnswer} ครับ`;
 
-  const confidenceNote =
-    result.confidence >= 60 && result.confidence < 75
-      ? "พบข้อมูลที่ใกล้เคียงที่สุด อาจต้องตรวจสอบเพิ่มเติม\n\n"
-      : "";
+  const confidenceNote = isMediumConfidence(result.confidence)
+    ? "⚠️ พบข้อมูลที่ใกล้เคียงที่สุด อาจต้องตรวจสอบเพิ่มเติม\n\n"
+    : "";
 
-  return `${confidenceNote}${politeAnswer}\n\nหากข้อมูลนี้ไม่ตรงกับประกาศล่าสุด สามารถกดปุ่ม feedback ด้านล่างเพื่อให้ทีมตรวจสอบต่อได้ครับ`;
+  return `${confidenceNote}${politeAnswer}`;
 }
 
 export function formatAnswerEmbed({
@@ -73,42 +80,50 @@ export function formatAnswerEmbed({
 
     fields.push({
       name: "ข้อมูลที่เกี่ยวข้อง",
-      value: truncate(scope.join("\n"))
+      value: truncate(scope.join(" • "))
     });
   }
 
-  fields.push(
-    {
-      name: "แหล่งข้อมูล",
-      value: truncate(sourceValue)
-    }
-  );
+  fields.push({
+    inline: true,
+    name: "แหล่งข้อมูล",
+    value: truncate(sourceValue)
+  });
 
   if (result.sourcePage) {
     fields.push({
+      inline: true,
       name: "หน้า/หัวข้ออ้างอิง",
       value: truncate(result.sourcePage)
     });
   }
 
-  fields.push(
-    {
-      name: "ตรวจสอบล่าสุด",
-      value: formatDate(result.lastVerifiedAt)
-    }
-  );
+  fields.push({
+    inline: true,
+    name: "ตรวจสอบล่าสุด",
+    value: formatDate(result.lastVerifiedAt)
+  });
 
-  if (isExpired(result.validUntil)) {
+  const expired = isExpired(result.validUntil);
+  if (expired) {
     fields.push({
-      name: "คำเตือน",
+      name: "⚠️ คำเตือน",
       value: EXPIRED_WARNING
     });
   }
 
+  const color =
+    expired || isMediumConfidence(result.confidence)
+      ? COLOR_CAUTION
+      : COLOR_HIGH_CONFIDENCE;
+
   return {
-    color: 0x1f8b4c,
+    color,
     description: truncate(formatAnswerText(answer, result), 4096),
     fields,
+    footer: {
+      text: FEEDBACK_FOOTER_TEXT
+    },
     title: "คำตอบ"
   };
 }

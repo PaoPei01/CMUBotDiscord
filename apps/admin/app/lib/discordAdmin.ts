@@ -1,5 +1,118 @@
 const DISCORD_API_BASE = "https://discord.com/api/v10";
 
+export type DiscordUserProfile = {
+  displayName: string | null;
+  id: string;
+  username: string;
+};
+
+type DiscordMemberResponse = {
+  nick?: string | null;
+  user?: {
+    global_name?: string | null;
+    id: string;
+    username: string;
+  };
+};
+
+type DiscordUserResponse = {
+  global_name?: string | null;
+  id: string;
+  username: string;
+};
+
+async function fetchSingleDiscordProfile(
+  botToken: string,
+  userId: string,
+  guildId?: string
+): Promise<DiscordUserProfile | null> {
+  const headers = {
+    Authorization: `Bot ${botToken}`
+  };
+
+  if (guildId) {
+    try {
+      const response = await fetch(
+        `${DISCORD_API_BASE}/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}`,
+        {
+          headers,
+          next: { revalidate: 300 },
+          signal: AbortSignal.timeout(3500)
+        }
+      );
+
+      if (response.ok) {
+        const data = (await response.json()) as DiscordMemberResponse;
+        if (data.user?.username) {
+          return {
+            displayName: data.nick ?? data.user.global_name ?? null,
+            id: userId,
+            username: data.user.username
+          };
+        }
+      }
+    } catch {
+      // Fall back to global user lookup below.
+    }
+  }
+
+  try {
+    const response = await fetch(`${DISCORD_API_BASE}/users/${encodeURIComponent(userId)}`, {
+      headers,
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(3500)
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = (await response.json()) as DiscordUserResponse;
+    if (!data.username) {
+      return null;
+    }
+
+    return {
+      displayName: data.global_name ?? null,
+      id: userId,
+      username: data.username
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchDiscordUserProfiles(
+  userIds: string[],
+  guildId?: string
+): Promise<Map<string, DiscordUserProfile>> {
+  const result = new Map<string, DiscordUserProfile>();
+  const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
+  if (!botToken) {
+    return result;
+  }
+
+  const uniqueIds = Array.from(
+    new Set(userIds.map((id) => id.trim()).filter((id) => id.length > 0))
+  ).slice(0, 40);
+
+  const chunkSize = 8;
+  for (let index = 0; index < uniqueIds.length; index += chunkSize) {
+    const chunk = uniqueIds.slice(index, index + chunkSize);
+    const profiles = await Promise.all(
+      chunk.map((userId) => fetchSingleDiscordProfile(botToken, userId, guildId))
+    );
+
+    for (const profile of profiles) {
+      if (profile) {
+        result.set(profile.id, profile);
+      }
+    }
+  }
+
+  return result;
+}
+
 async function addRole({
   botToken,
   guildId,

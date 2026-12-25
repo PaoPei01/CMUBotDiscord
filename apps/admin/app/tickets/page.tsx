@@ -1,4 +1,5 @@
 import { requireAdmin } from "../lib/auth";
+import { fetchDiscordUserProfiles, type DiscordUserProfile } from "../lib/discordAdmin";
 import { getServerPrefs } from "../lib/prefs";
 import { listTickets } from "../lib/verificationDb";
 
@@ -9,12 +10,40 @@ function formatDate(value: string | null, locale: string): string {
   return new Date(value).toLocaleString(locale);
 }
 
+function renderDiscordUser(userId: string, profile: DiscordUserProfile | undefined) {
+  if (!profile) {
+    return <code>{userId}</code>;
+  }
+
+  return (
+    <div className="discord-user-cell">
+      <span className="discord-display-name">
+        {profile.displayName ?? `@${profile.username}`}
+      </span>
+      {profile.displayName && profile.displayName !== profile.username ? (
+        <span className="discord-handle">@{profile.username}</span>
+      ) : null}
+      <code className="user-id-code">{userId}</code>
+    </div>
+  );
+}
+
 export default async function TicketsPage() {
   requireAdmin();
   const { lang, t } = getServerPrefs();
   const locale = lang === "th" ? "th-TH" : "en-US";
 
   const tickets = await listTickets(100);
+  const userIds: string[] = [];
+  for (const ticket of tickets) {
+    userIds.push(ticket.opener_id);
+    if (ticket.claimed_by) {
+      userIds.push(ticket.claimed_by);
+    }
+  }
+  const guildId = tickets[0]?.guild_id ?? process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
+  const profileMap = await fetchDiscordUserProfiles(userIds, guildId);
+
   const openCount = tickets.filter((item) => item.status === "open").length;
   const closedCount = tickets.filter((item) => item.status === "closed").length;
 
@@ -65,10 +94,12 @@ export default async function TicketsPage() {
                     </td>
                     <td>{ticket.category}</td>
                     <td>{ticket.subject}</td>
+                    <td>{renderDiscordUser(ticket.opener_id, profileMap.get(ticket.opener_id))}</td>
                     <td>
-                      <code>{ticket.opener_id}</code>
+                      {ticket.claimed_by
+                        ? renderDiscordUser(ticket.claimed_by, profileMap.get(ticket.claimed_by))
+                        : "-"}
                     </td>
-                    <td>{ticket.claimed_by ? <code>{ticket.claimed_by}</code> : "-"}</td>
                     <td>
                       <span className={`status status-${ticket.status}`}>
                         {ticket.status === "open" ? t.tickets.openLabel : t.tickets.closedLabel}

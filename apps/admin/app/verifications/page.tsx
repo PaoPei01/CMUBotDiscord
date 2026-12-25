@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requireAdmin } from "../lib/auth";
+import { fetchDiscordUserProfiles } from "../lib/discordAdmin";
 import { getServerPrefs } from "../lib/prefs";
 import { listFaculties, listVerifications } from "../lib/verificationDb";
 import { getYearLevelLabel, YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
@@ -34,6 +35,13 @@ export default async function VerificationsPage({
   const locale = lang === "th" ? "th-TH" : "en-US";
 
   const [allRows, faculties] = await Promise.all([listVerifications(200), listFaculties()]);
+  const facultyByCode = new Map(faculties.map((faculty) => [faculty.code, faculty]));
+  const guildId = allRows[0]?.guild_id ?? process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
+  const profileMap = await fetchDiscordUserProfiles(
+    allRows.map((row) => row.discord_user_id),
+    guildId
+  );
+
   const query = (searchParams?.q ?? "").trim().toLowerCase();
   const statusFilter = (searchParams?.status ?? "").trim().toLowerCase();
 
@@ -44,10 +52,17 @@ export default async function VerificationsPage({
     if (!query) {
       return true;
     }
+    const faculty = row.faculty_code ? facultyByCode.get(row.faculty_code) : undefined;
+    const profile = profileMap.get(row.discord_user_id);
+
     return (
       row.nickname.toLowerCase().includes(query) ||
       row.discord_user_id.toLowerCase().includes(query) ||
-      (row.faculty_code ?? "").toLowerCase().includes(query)
+      (row.faculty_code ?? "").toLowerCase().includes(query) ||
+      (faculty?.name_th ?? "").toLowerCase().includes(query) ||
+      (faculty?.name_en ?? "").toLowerCase().includes(query) ||
+      (profile?.username ?? "").toLowerCase().includes(query) ||
+      (profile?.displayName ?? "").toLowerCase().includes(query)
     );
   });
 
@@ -165,76 +180,106 @@ export default async function VerificationsPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td>
-                      <code>{row.discord_user_id}</code>
-                    </td>
-                    <td>{row.nickname}</td>
-                    <td>{row.user_type}</td>
-                    <td>{row.faculty_code ?? "-"}</td>
-                    <td>{getYearLevelLabel(row.year_level)}</td>
-                    <td>{row.method}</td>
-                    <td>
-                      <span className={`status status-${row.status}`}>{row.status}</span>
-                    </td>
-                    <td>{row.source_note ?? row.review_note ?? "-"}</td>
-                    <td>{formatDate(row.verified_at, locale)}</td>
-                    <td>
-                      {row.status === "pending" ? (
-                        <div className="review-actions">
-                          <form action={decideVerificationAction} className="approve-inline-form">
+                {rows.map((row) => {
+                  const profile = profileMap.get(row.discord_user_id);
+                  const faculty = row.faculty_code
+                    ? facultyByCode.get(row.faculty_code)
+                    : undefined;
+
+                  return (
+                    <tr key={row.id}>
+                      <td>
+                        {profile ? (
+                          <div className="discord-user-cell">
+                            <span className="discord-display-name">
+                              {profile.displayName ?? `@${profile.username}`}
+                            </span>
+                            {profile.displayName && profile.displayName !== profile.username ? (
+                              <span className="discord-handle">@{profile.username}</span>
+                            ) : null}
+                            <code className="user-id-code">{row.discord_user_id}</code>
+                          </div>
+                        ) : (
+                          <code>{row.discord_user_id}</code>
+                        )}
+                      </td>
+                      <td>{row.nickname}</td>
+                      <td>{row.user_type}</td>
+                      <td>
+                        {faculty ? (
+                          <div className="faculty-cell">
+                            <div>{lang === "th" ? faculty.name_th : faculty.name_en}</div>
+                            <div className="faculty-cell-code">{faculty.code}</div>
+                          </div>
+                        ) : row.faculty_code ? (
+                          row.faculty_code
+                        ) : (
+                          "-"
+                        )}
+                      </td>
+                      <td>{getYearLevelLabel(row.year_level)}</td>
+                      <td>{row.method}</td>
+                      <td>
+                        <span className={`status status-${row.status}`}>{row.status}</span>
+                      </td>
+                      <td>{row.source_note ?? row.review_note ?? "-"}</td>
+                      <td>{formatDate(row.verified_at, locale)}</td>
+                      <td>
+                        {row.status === "pending" ? (
+                          <div className="review-actions">
+                            <form action={decideVerificationAction} className="approve-inline-form">
+                              <input name="id" type="hidden" value={row.id} />
+                              <input name="decision" type="hidden" value="approved" />
+                              <select
+                                aria-label={t.verifications.colFaculty}
+                                defaultValue={row.faculty_code ?? ""}
+                                name="facultyCode"
+                              >
+                                <option value="">{t.verifications.noFaculty}</option>
+                                {faculties.map((item) => (
+                                  <option key={item.code} value={item.code}>
+                                    {lang === "th" ? item.name_th : item.name_en} ({item.code})
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                aria-label={t.verifications.colYear}
+                                defaultValue={row.year_level ?? ""}
+                                name="yearLevel"
+                              >
+                                <option value="">{t.verifications.noYear}</option>
+                                {YEAR_LEVEL_OPTIONS.map((option) => (
+                                  <option key={option.code} value={option.code}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <button className="button" type="submit">
+                                {t.verifications.approve}
+                              </button>
+                            </form>
+                            <form action={decideVerificationAction}>
+                              <input name="id" type="hidden" value={row.id} />
+                              <input name="decision" type="hidden" value="rejected" />
+                              <button className="button button-secondary" type="submit">
+                                {t.verifications.reject}
+                              </button>
+                            </form>
+                          </div>
+                        ) : row.status === "approved" ? (
+                          <form action={revokeVerificationAction}>
                             <input name="id" type="hidden" value={row.id} />
-                            <input name="decision" type="hidden" value="approved" />
-                            <select
-                              aria-label={t.verifications.colFaculty}
-                              defaultValue={row.faculty_code ?? ""}
-                              name="facultyCode"
-                            >
-                              <option value="">{t.verifications.noFaculty}</option>
-                              {faculties.map((faculty) => (
-                                <option key={faculty.code} value={faculty.code}>
-                                  {faculty.code}
-                                </option>
-                              ))}
-                            </select>
-                            <select
-                              aria-label={t.verifications.colYear}
-                              defaultValue={row.year_level ?? ""}
-                              name="yearLevel"
-                            >
-                              <option value="">{t.verifications.noYear}</option>
-                              {YEAR_LEVEL_OPTIONS.map((option) => (
-                                <option key={option.code} value={option.code}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
-                            <button className="button" type="submit">
-                              {t.verifications.approve}
-                            </button>
-                          </form>
-                          <form action={decideVerificationAction}>
-                            <input name="id" type="hidden" value={row.id} />
-                            <input name="decision" type="hidden" value="rejected" />
                             <button className="button button-secondary" type="submit">
-                              {t.verifications.reject}
+                              {t.verifications.revoke}
                             </button>
                           </form>
-                        </div>
-                      ) : row.status === "approved" ? (
-                        <form action={revokeVerificationAction}>
-                          <input name="id" type="hidden" value={row.id} />
-                          <button className="button button-secondary" type="submit">
-                            {t.verifications.revoke}
-                          </button>
-                        </form>
-                      ) : (
-                        <span className="muted">-</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                        ) : (
+                          <span className="muted">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

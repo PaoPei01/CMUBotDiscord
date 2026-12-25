@@ -18,7 +18,9 @@ afterEach(() => {
 });
 import {
   generateOtpCode,
+  getEffectiveEmailDomainRules,
   getOtpCooldownRemainingSeconds,
+  matchEmailDomainRule,
   normalizeAndValidateEmail,
   sha256Hex
 } from "../src/services/verificationService.js";
@@ -484,6 +486,125 @@ describe("handleYearCommandAsync and verify:select_year", () => {
           c.url.includes("verifications?on_conflict") &&
           c.body.includes('"faculty_code":"ENG"') &&
           c.body.includes('"year_level":"y2"')
+      )
+    ).toBe(true);
+  });
+
+  it("matches custom email domain rules and grants partner university role (e.g. Dek CU)", async () => {
+    const rules = getEffectiveEmailDomainRules({
+      allowed_email_domains: ["cmu.ac.th"],
+      dek_cmu_role_id: "r-dek-cmu",
+      email_domain_rules: [
+        {
+          allow_faculty_selection: true,
+          domain: "cmu.ac.th",
+          enabled: true,
+          label: "Dek CMU",
+          role_id: "r-dek-cmu"
+        },
+        {
+          allow_faculty_selection: false,
+          domain: "chula.ac.th",
+          enabled: true,
+          label: "Dek CU",
+          role_id: "r-dek-cu"
+        },
+        {
+          allow_faculty_selection: false,
+          domain: "ku.th",
+          enabled: false,
+          label: "Dek KU",
+          role_id: "r-dek-ku"
+        }
+      ]
+    });
+
+    expect(matchEmailDomainRule("690610661@cmu.ac.th", rules)?.label).toBe("Dek CMU");
+    expect(matchEmailDomainRule("student@student.chula.ac.th", rules)?.label).toBe("Dek CU");
+    expect(matchEmailDomainRule("student@ku.th", rules, true)).toBeNull();
+
+    const otpCode = "654321";
+    const otpHash = await sha256Hex(otpCode, "g1");
+    const fetchMock = vi
+      .fn()
+      // 1. getGuildSettings
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              allowed_email_domains: ["cmu.ac.th", "chula.ac.th"],
+              dek_cmu_role_id: "r-dek-cmu",
+              email_domain_rules: rules,
+              guild_id: "g1",
+              outsider_role_id: "r-out",
+              unverified_role_id: "r-unv"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 2. getLatestActiveOtp
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              attempts: 0,
+              created_at: new Date().toISOString(),
+              discord_user_id: "u-cu",
+              email_hash: "hash-cu",
+              expires_at: new Date(Date.now() + 60_000).toISOString(),
+              guild_id: "g1",
+              id: "otp-cu",
+              nickname: "ChulaFriend",
+              otp_hash: otpHash
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleVerificationModalAsync(
+      {
+        application_id: "app-1",
+        data: {
+          components: [{ components: [{ custom_id: "otp", type: 4, value: otpCode }], type: 1 }],
+          custom_id: "verify:modal_cmu_otp:-:-:chula.ac.th"
+        },
+        guild_id: "g1",
+        id: "m-cu",
+        member: { user: { id: "u-cu" } },
+        token: "tok-cu",
+        type: 5
+      },
+      env
+    );
+
+    const calls = fetchMock.mock.calls.map((call) => {
+      const init = call[1] as RequestInit | undefined;
+      return {
+        body: typeof init?.body === "string" ? init.body : "",
+        method: init?.method ?? "GET",
+        url: String(call[0])
+      };
+    });
+
+    expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u-cu/roles/r-dek-cu"))).toBe(
+      true
+    );
+    expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u-cu/roles/r-dek-cmu"))).toBe(
+      false
+    );
+    expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/u-cu/roles/r-unv"))).toBe(
+      true
+    );
+    expect(
+      calls.some(
+        (c) =>
+          c.method === "POST" &&
+          c.url.includes("verifications?on_conflict") &&
+          c.body.includes('"email_domain":"chula.ac.th"')
       )
     ).toBe(true);
   });

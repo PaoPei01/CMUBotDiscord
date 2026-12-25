@@ -200,6 +200,21 @@ export type AdminDictionary = {
     bulkPromoteCheckbox: string;
     bulkPromoteSubmit: string;
     dekCmuRoleId: string;
+    domainAddBtn: string;
+    domainAddTitle: string;
+    domainAllowFaculty: string;
+    domainColActions: string;
+    domainColDomain: string;
+    domainColFaculty: string;
+    domainColLabel: string;
+    domainColRoleId: string;
+    domainColStatus: string;
+    domainDeleteBtn: string;
+    domainDesc: string;
+    domainEnabled: string;
+    domainMigrationNotice: string;
+    domainStandby: string;
+    domainTitle: string;
     errorBanner: string;
     facultyCluster: string;
     facultyCode: string;
@@ -218,6 +233,8 @@ export type AdminDictionary = {
     saveYearBtn: string;
     staffRoleId: string;
     subtitle: string;
+    successDomainDeleted: string;
+    successDomainSaved: string;
     successFacultySaved: string;
     successGuildSaved: string;
     successYearSaved: string;
@@ -536,6 +553,23 @@ const TH_DICT: AdminDictionary = {
     bulkPromoteCheckbox: "ฉันยืนยันที่จะเลื่อนชั้นปีให้นักศึกษา มช. ที่อนุมัติแล้วทุกคนขึ้น 1 ชั้นปีตอนนี้",
     bulkPromoteSubmit: "เลื่อนชั้นปีทันที (Manual Run)",
     dekCmuRoleId: "Dek CMU Role ID",
+    domainAddBtn: "+ เพิ่มโดเมน",
+    domainAddTitle: "เพิ่มโดเมนมหาวิทยาลัย / องค์กรพาร์ทเนอร์ใหม่",
+    domainAllowFaculty: "เลือกคณะ/ชั้นปี มช.",
+    domainColActions: "จัดการ",
+    domainColDomain: "โดเมนอีเมล",
+    domainColFaculty: "คณะ/ชั้นปี มช.",
+    domainColLabel: "ชื่อเรียก / ยศ",
+    domainColRoleId: "Discord Role ID",
+    domainColStatus: "สถานะ",
+    domainDeleteBtn: "ลบ",
+    domainDesc:
+      "กำหนดยศแยกตามโดเมนอีเมล (เช่น @cmu.ac.th → Dek CMU, @chula.ac.th → Dek CU) สามารถเพิ่มเตรียมไว้แบบ Standby แล้วค่อยเปิดใช้งานภายหลังได้ทุกเมื่อ",
+    domainEnabled: "เปิดใช้งาน",
+    domainMigrationNotice:
+      "หมายเหตุ: กรุณารันไฟล์ migration 20261226000000_add_email_domain_rules.sql ใน Supabase SQL Editor ก่อนบันทึกการตั้งค่าโดเมนแบบกำหนดเอง",
+    domainStandby: "Standby (ยังไม่เปิด)",
+    domainTitle: "โดเมนอีเมลและมหาวิทยาลัยพาร์ทเนอร์",
     errorBanner: "บันทึกการตั้งค่าไม่สำเร็จ",
     facultyCluster: "กลุ่มสายวิชา",
     facultyCode: "รหัส",
@@ -554,6 +588,8 @@ const TH_DICT: AdminDictionary = {
     saveYearBtn: "บันทึกการตั้งค่าชั้นปี",
     staffRoleId: "Staff Role ID (สำหรับเข้าถึงและแจ้งเตือนตั๋ว)",
     subtitle: "ตั้งค่า Role / Channel ID สำหรับระบบยืนยันตัวตนอัตโนมัติ และเชื่อมโยงทั้ง 29 คณะ/สถาบันของ มช.",
+    successDomainDeleted: "ลบโดเมนอีเมลเรียบร้อยแล้ว",
+    successDomainSaved: "บันทึกการตั้งค่าโดเมนอีเมลและยศพาร์ทเนอร์เรียบร้อยแล้ว",
     successFacultySaved: "อัปเดตการเชื่อมโยงคณะเรียบร้อยแล้ว",
     successGuildSaved: "บันทึกการตั้งค่าการยืนยันตัวตนเรียบร้อยแล้ว",
     successYearSaved: "บันทึกการตั้งค่ายศชั้นปีและการเลื่อนชั้นปีอัตโนมัติเรียบร้อยแล้ว",
@@ -879,6 +915,23 @@ const EN_DICT: AdminDictionary = {
       "I confirm I want to promote all eligible approved Dek CMU students up one year level right now (e.g. Year 1 → Year 2).",
     bulkPromoteSubmit: "Promote Years Now (Manual Run)",
     dekCmuRoleId: "Dek CMU Role ID",
+    domainAddBtn: "+ Add Domain",
+    domainAddTitle: "Add Partner University / Organization Domain",
+    domainAllowFaculty: "CMU Faculty/Year",
+    domainColActions: "Actions",
+    domainColDomain: "Email Domain",
+    domainColFaculty: "CMU Faculty/Year",
+    domainColLabel: "Role Label",
+    domainColRoleId: "Discord Role ID",
+    domainColStatus: "Status",
+    domainDeleteBtn: "Delete",
+    domainDesc:
+      "Map specific email domains to custom Discord roles (e.g., @cmu.ac.th → Dek CMU, @chula.ac.th → Dek CU). Pre-configure future partners on Standby and enable anytime.",
+    domainEnabled: "Enabled",
+    domainMigrationNotice:
+      "Note: Please run migration 20261226000000_add_email_domain_rules.sql in Supabase SQL Editor before saving custom domain rules.",
+    domainStandby: "Standby",
+    domainTitle: "Email Domains & Partner Universities",
     errorBanner: "Failed to save settings",
     facultyCluster: "Cluster",
     facultyCode: "Code",
@@ -898,6 +951,8 @@ const EN_DICT: AdminDictionary = {
     staffRoleId: "Staff Role ID (for Ticket access & ping)",
     subtitle:
       "Configure Discord Role/Channel IDs for automated verification and map all 29 official CMU academic units.",
+    successDomainDeleted: "Email domain rule deleted.",
+    successDomainSaved: "Email domain & partner role rule saved.",
     successFacultySaved: "Faculty Discord mapping updated.",
     successGuildSaved: "Guild verification settings saved.",
     successYearSaved: "Year-level role mapping & auto-promote settings saved.",

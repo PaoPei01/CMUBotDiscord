@@ -1,9 +1,15 @@
 import { requireAdmin } from "../lib/auth";
 import { getServerPrefs } from "../lib/prefs";
-import { getGuildSettingsById, listFaculties } from "../lib/verificationDb";
+import {
+  type AdminEmailDomainRule,
+  getGuildSettingsById,
+  listFaculties
+} from "../lib/verificationDb";
 import { YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
 import {
+  deleteEmailDomainRuleAction,
   runYearPromotionNowAction,
+  saveEmailDomainRuleAction,
   saveFacultyMappingAction,
   saveGuildSettingsAction,
   saveYearSettingsAction
@@ -24,6 +30,27 @@ export default async function SettingsPage({
     listFaculties()
   ]);
 
+  const hasDomainRulesColumn = Array.isArray(guildSettings?.email_domain_rules);
+  const domainRules: AdminEmailDomainRule[] =
+    hasDomainRulesColumn && (guildSettings?.email_domain_rules?.length ?? 0) > 0
+      ? guildSettings?.email_domain_rules ?? []
+      : [
+          {
+            allow_faculty_selection: true,
+            domain: "cmu.ac.th",
+            enabled: true,
+            label: "Dek CMU",
+            role_id: guildSettings?.dek_cmu_role_id ?? null
+          },
+          {
+            allow_faculty_selection: false,
+            domain: "chula.ac.th",
+            enabled: false,
+            label: "Dek CU",
+            role_id: null
+          }
+        ];
+
   return (
     <main className="page">
       <div className="page-header">
@@ -35,6 +62,12 @@ export default async function SettingsPage({
 
       {searchParams?.success === "guild-saved" ? (
         <div className="message message-success">{t.settings.successGuildSaved}</div>
+      ) : null}
+      {searchParams?.success === "domain-saved" ? (
+        <div className="message message-success">{t.settings.successDomainSaved}</div>
+      ) : null}
+      {searchParams?.success === "domain-deleted" ? (
+        <div className="message message-success">{t.settings.successDomainDeleted}</div>
       ) : null}
       {searchParams?.success === "faculty-saved" ? (
         <div className="message message-success">{t.settings.successFacultySaved}</div>
@@ -196,6 +229,143 @@ export default async function SettingsPage({
           <div className="field-full">
             <button className="button" type="submit">
               {t.settings.saveGuildBtn}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="panel">
+        <div className="section-heading">
+          <h2>{t.settings.domainTitle}</h2>
+        </div>
+        <p className="muted">{t.settings.domainDesc}</p>
+        {!hasDomainRulesColumn ? (
+          <div className="message message-error">{t.settings.domainMigrationNotice}</div>
+        ) : null}
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t.settings.domainColDomain}</th>
+                <th>{t.settings.domainColStatus}</th>
+                <th>
+                  {t.settings.domainColLabel} / {t.settings.domainColRoleId} /{" "}
+                  {t.settings.domainColActions}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {domainRules.map((rule) => (
+                <tr key={rule.domain}>
+                  <td>
+                    <code>@{rule.domain}</code>
+                  </td>
+                  <td>
+                    <span className={`status ${rule.enabled ? "status-active" : "status-pending"}`}>
+                      {rule.enabled ? t.settings.domainEnabled : t.settings.domainStandby}
+                    </span>
+                  </td>
+                  <td>
+                    <div style={{ alignItems: "center", display: "flex", gap: 8 }}>
+                      <form action={saveEmailDomainRuleAction} className="domain-rule-form">
+                        <input
+                          name="guild_id"
+                          type="hidden"
+                          value={guildSettings?.guild_id ?? DEFAULT_GUILD_ID}
+                        />
+                        <input name="original_domain" type="hidden" value={rule.domain} />
+                        <input
+                          aria-label={t.settings.domainColDomain}
+                          defaultValue={rule.domain}
+                          name="domain"
+                          placeholder="chula.ac.th"
+                          required
+                          type="text"
+                        />
+                        <input
+                          aria-label={t.settings.domainColLabel}
+                          defaultValue={rule.label}
+                          name="label"
+                          placeholder="Dek CU"
+                          required
+                          type="text"
+                        />
+                        <input
+                          aria-label={t.settings.domainColRoleId}
+                          defaultValue={rule.role_id ?? ""}
+                          name="role_id"
+                          placeholder="Discord Role ID"
+                          type="text"
+                        />
+                        <label className="domain-rule-checks">
+                          <input
+                            defaultChecked={rule.allow_faculty_selection}
+                            name="allow_faculty_selection"
+                            type="checkbox"
+                          />
+                          <span>{t.settings.domainAllowFaculty}</span>
+                        </label>
+                        <label className="domain-rule-checks">
+                          <input defaultChecked={rule.enabled} name="enabled" type="checkbox" />
+                          <span>{t.settings.domainEnabled}</span>
+                        </label>
+                        <button className="button button-secondary" type="submit">
+                          {t.common.save}
+                        </button>
+                      </form>
+                      {rule.domain !== "cmu.ac.th" ? (
+                        <form action={deleteEmailDomainRuleAction}>
+                          <input
+                            name="guild_id"
+                            type="hidden"
+                            value={guildSettings?.guild_id ?? DEFAULT_GUILD_ID}
+                          />
+                          <input name="domain" type="hidden" value={rule.domain} />
+                          <button className="button button-secondary" type="submit">
+                            {t.settings.domainDeleteBtn}
+                          </button>
+                        </form>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <hr />
+        <h3 style={{ fontSize: 15, margin: "0 0 12px" }}>{t.settings.domainAddTitle}</h3>
+        <form action={saveEmailDomainRuleAction} className="form-grid">
+          <input
+            name="guild_id"
+            type="hidden"
+            value={guildSettings?.guild_id ?? DEFAULT_GUILD_ID}
+          />
+          <label className="field">
+            {t.settings.domainColDomain}
+            <input name="domain" placeholder="ku.th / mahidol.ac.th" required type="text" />
+          </label>
+          <label className="field">
+            {t.settings.domainColLabel}
+            <input name="label" placeholder="Dek KU / Dek MU" required type="text" />
+          </label>
+          <label className="field">
+            {t.settings.domainColRoleId}
+            <input name="role_id" placeholder="Discord Role ID (optional)" type="text" />
+          </label>
+          <label className="checkbox-row field-full">
+            <input name="allow_faculty_selection" type="checkbox" />
+            <span>{t.settings.domainAllowFaculty}</span>
+          </label>
+          <label className="checkbox-row field-full">
+            <input name="enabled" type="checkbox" />
+            <span>{t.settings.domainEnabled}</span>
+          </label>
+          <div className="field-full">
+            <button className="button" type="submit">
+              {t.settings.domainAddBtn}
             </button>
           </div>
         </form>

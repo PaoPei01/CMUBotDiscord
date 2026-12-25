@@ -6,10 +6,12 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "../lib/auth";
 import { swapYearRoleInDiscord } from "../lib/discordAdmin";
 import {
+  type AdminEmailDomainRule,
   getGuildSettingsById,
   listApprovedVerifications,
   setLastYearPromotedAcademicYear,
   updateFacultyMapping,
+  updateGuildEmailDomainRules,
   updateGuildYearSettings,
   updateVerificationYearLevelAdmin,
   upsertGuildSettings
@@ -167,4 +169,128 @@ export async function runYearPromotionNowAction(formData: FormData) {
   revalidatePath("/settings");
   revalidatePath("/verifications");
   redirect(`/settings?success=years-promoted&count=${promotedCount}`);
+}
+
+function buildDefaultDomainRules(dekCmuRoleId: string | null): AdminEmailDomainRule[] {
+  return [
+    {
+      allow_faculty_selection: true,
+      domain: "cmu.ac.th",
+      enabled: true,
+      label: "Dek CMU",
+      role_id: dekCmuRoleId
+    },
+    {
+      allow_faculty_selection: false,
+      domain: "chula.ac.th",
+      enabled: false,
+      label: "Dek CU",
+      role_id: null
+    }
+  ];
+}
+
+function normalizeDomainInput(raw: string): string {
+  return raw.trim().toLowerCase().replace(/^@+/u, "");
+}
+
+export async function saveEmailDomainRuleAction(formData: FormData) {
+  requireAdmin();
+
+  const guildId = readField(formData, "guild_id");
+  const originalDomain = normalizeDomainInput(readField(formData, "original_domain"));
+  const domain = normalizeDomainInput(readField(formData, "domain"));
+  const label = readField(formData, "label");
+  const roleId = optionalField(formData, "role_id");
+  const allowFaculty = readField(formData, "allow_faculty_selection") === "on";
+  const enabled = readField(formData, "enabled") === "on";
+
+  if (!guildId || !domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/u.test(domain)) {
+    redirect("/settings?error=invalid-domain");
+  }
+
+  const settings = await getGuildSettingsById(guildId);
+  const existingRules: AdminEmailDomainRule[] =
+    Array.isArray(settings?.email_domain_rules) && settings.email_domain_rules.length > 0
+      ? [...settings.email_domain_rules]
+      : buildDefaultDomainRules(settings?.dek_cmu_role_id ?? null);
+
+  const nextRule: AdminEmailDomainRule = {
+    allow_faculty_selection: allowFaculty,
+    domain,
+    enabled,
+    label: label || domain,
+    role_id: roleId
+  };
+
+  const targetKey = originalDomain || domain;
+  const existingIndex = existingRules.findIndex(
+    (rule) => normalizeDomainInput(rule.domain) === targetKey
+  );
+
+  if (existingIndex >= 0) {
+    existingRules[existingIndex] = nextRule;
+  } else {
+    existingRules.push(nextRule);
+  }
+
+  // Deduplicate by domain preserving latest edit
+  const deduped: AdminEmailDomainRule[] = [];
+  const seen = new Set<string>();
+  for (const rule of existingRules) {
+    const key = normalizeDomainInput(rule.domain);
+    if (!key || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    deduped.push({ ...rule, domain: key });
+  }
+
+  const enabledDomains = deduped.filter((rule) => rule.enabled).map((rule) => rule.domain);
+
+  try {
+    await updateGuildEmailDomainRules({
+      allowed_email_domains: enabledDomains.length > 0 ? enabledDomains : ["cmu.ac.th"],
+      email_domain_rules: deduped,
+      guild_id: guildId
+    });
+  } catch {
+    redirect("/settings?error=domain-migration-required");
+  }
+
+  revalidatePath("/settings");
+  redirect("/settings?success=domain-saved");
+}
+
+export async function deleteEmailDomainRuleAction(formData: FormData) {
+  requireAdmin();
+
+  const guildId = readField(formData, "guild_id");
+  const domain = normalizeDomainInput(readField(formData, "domain"));
+
+  if (!guildId || !domain) {
+    redirect("/settings?error=invalid-domain");
+  }
+
+  const settings = await getGuildSettingsById(guildId);
+  const existingRules: AdminEmailDomainRule[] =
+    Array.isArray(settings?.email_domain_rules) && settings.email_domain_rules.length > 0
+      ? settings.email_domain_rules
+      : buildDefaultDomainRules(settings?.dek_cmu_role_id ?? null);
+
+  const filtered = existingRules.filter((rule) => normalizeDomainInput(rule.domain) !== domain);
+  const enabledDomains = filtered.filter((rule) => rule.enabled).map((rule) => rule.domain);
+
+  try {
+    await updateGuildEmailDomainRules({
+      allowed_email_domains: enabledDomains.length > 0 ? enabledDomains : ["cmu.ac.th"],
+      email_domain_rules: filtered,
+      guild_id: guildId
+    });
+  } catch {
+    redirect("/settings?error=domain-migration-required");
+  }
+
+  revalidatePath("/settings");
+  redirect("/settings?success=domain-deleted");
 }

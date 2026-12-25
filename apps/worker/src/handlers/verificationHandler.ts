@@ -13,6 +13,7 @@ import {
   type FacultyCluster,
   findApprovedVerificationByEmailHash,
   generateOtpCode,
+  getEffectiveEmailDomainRules,
   getFacultyByCode,
   getGuildSettings,
   getLatestActiveOtp,
@@ -20,6 +21,7 @@ import {
   getVerificationByUser,
   incrementOtpAttempts,
   listFacultiesByCluster,
+  matchEmailDomainRule,
   MAX_OTP_ATTEMPTS,
   normalizeAndValidateEmail,
   OTP_EXPIRY_MINUTES,
@@ -728,9 +730,14 @@ export async function handleVerificationModalAsync(
         return;
       }
 
+      const effectiveRules = getEffectiveEmailDomainRules(settings);
+      const enabledDomains = effectiveRules
+        .filter((rule) => rule.enabled)
+        .map((rule) => rule.domain);
+
       const validated = normalizeAndValidateEmail(
         rawEmail,
-        settings?.allowed_email_domains ?? ["cmu.ac.th"]
+        enabledDomains.length > 0 ? enabledDomains : (settings?.allowed_email_domains ?? ["cmu.ac.th"])
       );
 
       if (!validated.ok) {
@@ -742,9 +749,15 @@ export async function handleVerificationModalAsync(
         return;
       }
 
-      const effectivePrefix = parsedPrefix.empty
-        ? extractCmuPrefixFromEmail(validated.email, now, promoteMonth)
-        : parsedPrefix;
+      const matchedRule = matchEmailDomainRule(validated.email, effectiveRules, true);
+      const allowFacultySelection = matchedRule ? matchedRule.allow_faculty_selection : true;
+      const matchedDomain = matchedRule?.domain ?? "cmu.ac.th";
+
+      const effectivePrefix = !allowFacultySelection
+        ? ({ empty: true, ok: true } as const)
+        : parsedPrefix.empty
+          ? extractCmuPrefixFromEmail(validated.email, now, promoteMonth)
+          : parsedPrefix;
 
       const salt = env.VERIFICATION_HASH_SALT ?? guildId;
       const emailHash = await sha256Hex(validated.email, salt);
@@ -762,9 +775,10 @@ export async function handleVerificationModalAsync(
         return;
       }
 
-      const hintSuffix = effectivePrefix.empty
-        ? ""
-        : `:${effectivePrefix.facultyCode ?? "-"}:${effectivePrefix.yearLevel}`;
+      const hintFaculty = effectivePrefix.empty ? "-" : (effectivePrefix.facultyCode ?? "-");
+      const hintYear = effectivePrefix.empty ? "-" : effectivePrefix.yearLevel;
+      const safeDomainHint = matchedDomain.slice(0, 50);
+      const hintSuffix = `:${hintFaculty}:${hintYear}:${safeDomainHint}`;
       const otpButtonCustomId = `verify:open_otp_modal${hintSuffix}`;
 
       const activeOtp = await getLatestActiveOtp(supabase, guildId, userId);
@@ -862,6 +876,7 @@ export async function handleVerificationModalAsync(
       const parts = customId.split(":");
       const rawHintFaculty = parts[2] && parts[2] !== "-" ? parts[2] : null;
       const rawHintYear = parts[3] && parts[3] !== "-" ? parts[3] : null;
+      const rawHintDomain = parts[4] && parts[4] !== "-" ? parts[4].toLowerCase() : null;
 
       if (!latestOtp) {
         await editOriginalInteractionResponse({
@@ -914,28 +929,44 @@ export async function handleVerificationModalAsync(
 
       await consumeOtpRecord(supabase, latestOtp.id);
 
-      const validFaculty = rawHintFaculty ? await getFacultyByCode(supabase, rawHintFaculty) : null;
-      const validYearLevel = rawHintYear && isValidYearLevel(rawHintYear) ? rawHintYear : null;
+      const effectiveRules = getEffectiveEmailDomainRules(settings);
+      const matchedRule = rawHintDomain
+        ? effectiveRules.find((rule) => rule.domain === rawHintDomain) ?? null
+        : effectiveRules.find((rule) => rule.domain === "cmu.ac.th") ?? null;
+      const isFacultyEligible = matchedRule ? matchedRule.allow_faculty_selection : true;
+      const roleLabel = matchedRule?.label ?? "Dek CMU";
+      const resolvedDomain = matchedRule?.domain ?? rawHintDomain ?? "cmu.ac.th";
+      const supportsEmailDomainColumn = Array.isArray(settings?.email_domain_rules);
+
+      const validFaculty =
+        isFacultyEligible && rawHintFaculty ? await getFacultyByCode(supabase, rawHintFaculty) : null;
+      const validYearLevel =
+        isFacultyEligible && rawHintYear && isValidYearLevel(rawHintYear) ? rawHintYear : null;
 
       await upsertVerification(supabase, {
         discordUserId: userId,
+        emailDomain: supportsEmailDomainColumn ? resolvedDomain : undefined,
         emailHash: latestOtp.email_hash,
         facultyCode: validFaculty?.code ?? undefined,
         guildId,
         method: "cmu_otp",
         nickname: latestOtp.nickname,
         status: "approved",
-        userType: "dek_cmu",
+        userType: isFacultyEligible ? "dek_cmu" : "outsider",
         verifiedAt: new Date().toISOString(),
         yearLevel: validYearLevel ?? undefined
       });
 
       if (env.DISCORD_BOT_TOKEN && settings) {
-        if (settings.dek_cmu_role_id) {
+        const primaryRoleId =
+          matchedRule?.role_id ??
+          (isFacultyEligible ? settings.dek_cmu_role_id : settings.outsider_role_id);
+
+        if (primaryRoleId) {
           await addGuildMemberRole({
             botToken: env.DISCORD_BOT_TOKEN,
             guildId,
-            roleId: settings.dek_cmu_role_id,
+            roleId: primaryRoleId,
             userId
           });
         }
@@ -947,7 +978,7 @@ export async function handleVerificationModalAsync(
             userId
           });
         }
-        if (settings.outsider_role_id) {
+        if (settings.outsider_role_id && settings.outsider_role_id !== primaryRoleId) {
           await removeGuildMemberRole({
             botToken: env.DISCORD_BOT_TOKEN,
             guildId,
@@ -955,7 +986,7 @@ export async function handleVerificationModalAsync(
             userId
           });
         }
-        if (validFaculty?.discord_role_id) {
+        if (isFacultyEligible && validFaculty?.discord_role_id) {
           await addGuildMemberRole({
             botToken: env.DISCORD_BOT_TOKEN,
             guildId,
@@ -963,7 +994,8 @@ export async function handleVerificationModalAsync(
             userId
           });
         }
-        const yearRoleId = validYearLevel ? settings.year_role_ids?.[validYearLevel] : undefined;
+        const yearRoleId =
+          isFacultyEligible && validYearLevel ? settings.year_role_ids?.[validYearLevel] : undefined;
         if (yearRoleId) {
           await addGuildMemberRole({
             botToken: env.DISCORD_BOT_TOKEN,
@@ -974,12 +1006,24 @@ export async function handleVerificationModalAsync(
         }
       }
 
+      if (!isFacultyEligible) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            components: [],
+            content: `🎉 **ยืนยันตัวตน ${roleLabel} (@${resolvedDomain}) สำเร็จแล้ว!**\nระบบมอบยศให้เรียบร้อย ยินดีต้อนรับสู่ Hello CMU ครับ 💜🐘`
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
       if (validFaculty && validYearLevel) {
         await editOriginalInteractionResponse({
           applicationId: interaction.application_id,
           payload: {
             components: [],
-            content: `🎉 **ยืนยันตัวตน Dek CMU สำเร็จแล้ว!**\nระบบมอบยศให้ครบอัตโนมัติเรียบร้อย:\n• คณะ: **${validFaculty.name_th} (${validFaculty.code})**\n• ชั้นปี: **${getYearLevelLabel(validYearLevel)}**\n\n💡 หากข้อมูลไม่ตรง (เช่น ย้ายคณะ/ซิ่ว) สามารถเปลี่ยนเองได้ทุกเมื่อด้วย \`/faculty\` และ \`/year\` ครับ 💜🐘`
+            content: `🎉 **ยืนยันตัวตน ${roleLabel} สำเร็จแล้ว!**\nระบบมอบยศให้ครบอัตโนมัติเรียบร้อย:\n• คณะ: **${validFaculty.name_th} (${validFaculty.code})**\n• ชั้นปี: **${getYearLevelLabel(validYearLevel)}**\n\n💡 หากข้อมูลไม่ตรง (เช่น ย้ายคณะ/ซิ่ว) สามารถเปลี่ยนเองได้ทุกเมื่อด้วย \`/faculty\` และ \`/year\` ครับ 💜🐘`
           },
           token: interaction.token
         });
@@ -991,7 +1035,7 @@ export async function handleVerificationModalAsync(
           applicationId: interaction.application_id,
           payload: {
             components: [buildYearSelectRow()],
-            content: `🎉 **ยืนยันตัวตน Dek CMU สำเร็จแล้ว!**\nระบบบันทึกคณะ **${validFaculty.name_th} (${validFaculty.code})** ให้เรียบร้อย\nขั้นตอนสุดท้าย: เลือกชั้นปีของคุณด้านล่างได้เลยครับ 👇`
+            content: `🎉 **ยืนยันตัวตน ${roleLabel} สำเร็จแล้ว!**\nระบบบันทึกคณะ **${validFaculty.name_th} (${validFaculty.code})** ให้เรียบร้อย\nขั้นตอนสุดท้าย: เลือกชั้นปีของคุณด้านล่างได้เลยครับ 👇`
           },
           token: interaction.token
         });
@@ -1002,8 +1046,7 @@ export async function handleVerificationModalAsync(
         applicationId: interaction.application_id,
         payload: {
           components: [buildClusterSelectRow()],
-          content:
-            "🎉 **ยืนยันตัวตน Dek CMU สำเร็จแล้ว!** ระบบมอบยศให้เรียบร้อย\nขั้นตอนสุดท้าย: เลือกกลุ่มสายวิชาด้านล่างเพื่อรับยศคณะของคุณได้เลยครับ 👇"
+          content: `🎉 **ยืนยันตัวตน ${roleLabel} สำเร็จแล้ว!** ระบบมอบยศให้เรียบร้อย\nขั้นตอนสุดท้าย: เลือกกลุ่มสายวิชาด้านล่างเพื่อรับยศคณะของคุณได้เลยครับ 👇`
         },
         token: interaction.token
       });

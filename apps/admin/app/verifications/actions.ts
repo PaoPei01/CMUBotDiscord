@@ -90,8 +90,12 @@ export async function revokeVerificationAction(formData: FormData) {
   const yearRoleId = verification.year_level
     ? settings?.year_role_ids?.[verification.year_level] ?? null
     : null;
+  const extraRoleIds = (settings?.email_domain_rules ?? [])
+    .map((rule) => rule.role_id)
+    .filter((roleId): roleId is string => Boolean(roleId));
 
   const syncResult = await revokeVerificationRoles({
+    extraRoleIds,
     facultyRoleId: faculty?.discord_role_id ?? null,
     guildId: verification.guild_id,
     settings,
@@ -133,7 +137,11 @@ export async function bulkRevokeApprovedAction(formData: FormData) {
     }
 
     const yearRoleId = row.year_level ? settings?.year_role_ids?.[row.year_level] ?? null : null;
+    const extraRoleIds = (settings?.email_domain_rules ?? [])
+      .map((rule) => rule.role_id)
+      .filter((roleId): roleId is string => Boolean(roleId));
     const syncResult = await revokeVerificationRoles({
+      extraRoleIds,
       facultyRoleId: faculty?.discord_role_id ?? null,
       guildId: row.guild_id,
       settings,

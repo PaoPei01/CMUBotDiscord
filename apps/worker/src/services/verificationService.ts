@@ -2,9 +2,18 @@ import type { SupabaseFetchClient } from "./supabaseClient.js";
 
 export type FacultyCluster = "health" | "sci_tech" | "hum_soc";
 
+export type EmailDomainRule = {
+  allow_faculty_selection: boolean;
+  domain: string;
+  enabled: boolean;
+  label: string;
+  role_id: string | null;
+};
+
 export type GuildVerificationSettings = {
   allowed_email_domains: string[];
   dek_cmu_role_id: string | null;
+  email_domain_rules?: EmailDomainRule[] | null;
   guild_id: string;
   last_year_promoted_academic_year?: number | null;
   outsider_auto_approve: boolean;
@@ -48,6 +57,7 @@ export type VerificationOtpRecord = {
 
 export type VerificationRecord = {
   discord_user_id: string;
+  email_domain?: string | null;
   email_hash: string | null;
   faculty_code: string | null;
   guild_id: string;
@@ -75,6 +85,61 @@ export function getOtpCooldownRemainingSeconds(
   const elapsedMs = nowMs - createdMs;
   const remainingMs = OTP_COOLDOWN_SECONDS * 1000 - elapsedMs;
   return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+}
+
+export function getEffectiveEmailDomainRules(
+  settings: Pick<GuildVerificationSettings, "allowed_email_domains" | "dek_cmu_role_id" | "email_domain_rules"> | null
+): EmailDomainRule[] {
+  const configured = settings?.email_domain_rules;
+  if (Array.isArray(configured) && configured.length > 0) {
+    return configured
+      .map((rule) => ({
+        allow_faculty_selection: Boolean(rule.allow_faculty_selection),
+        domain: rule.domain.trim().toLowerCase().replace(/^@+/u, ""),
+        enabled: rule.enabled !== false,
+        label: rule.label.trim() || rule.domain.trim(),
+        role_id: rule.role_id?.trim() ? rule.role_id.trim() : null
+      }))
+      .filter((rule) => rule.domain.length > 0);
+  }
+
+  const domains =
+    settings?.allowed_email_domains && settings.allowed_email_domains.length > 0
+      ? settings.allowed_email_domains
+      : ["cmu.ac.th"];
+
+  return domains
+    .map((raw) => raw.trim().toLowerCase().replace(/^@+/u, ""))
+    .filter(Boolean)
+    .map((domain) => ({
+      allow_faculty_selection: domain === "cmu.ac.th" || domain.endsWith(".cmu.ac.th"),
+      domain,
+      enabled: true,
+      label: domain === "cmu.ac.th" ? "Dek CMU" : domain,
+      role_id: domain === "cmu.ac.th" ? (settings?.dek_cmu_role_id ?? null) : null
+    }));
+}
+
+export function matchEmailDomainRule(
+  email: string,
+  rules: EmailDomainRule[],
+  onlyEnabled = true
+): EmailDomainRule | null {
+  const atIndex = email.lastIndexOf("@");
+  if (atIndex < 0) {
+    return null;
+  }
+  const domain = email.slice(atIndex + 1).trim().toLowerCase();
+  if (!domain) {
+    return null;
+  }
+
+  const candidates = rules
+    .filter((rule) => (!onlyEnabled || rule.enabled) && rule.domain.length > 0)
+    .filter((rule) => domain === rule.domain || domain.endsWith(`.${rule.domain}`))
+    .sort((a, b) => b.domain.length - a.domain.length);
+
+  return candidates[0] ?? null;
 }
 
 export function normalizeAndValidateEmail(
@@ -286,6 +351,7 @@ export async function upsertVerification(
   supabase: SupabaseFetchClient,
   input: {
     discordUserId: string;
+    emailDomain?: string | null;
     emailHash?: string | null;
     facultyCode?: string | null;
     guildId: string;
@@ -308,6 +374,9 @@ export async function upsertVerification(
     user_type: input.userType
   };
 
+  if (input.emailDomain !== undefined) {
+    payload.email_domain = input.emailDomain;
+  }
   if (input.emailHash !== undefined) {
     payload.email_hash = input.emailHash;
   }

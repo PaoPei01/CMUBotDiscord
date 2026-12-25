@@ -1,6 +1,15 @@
+export type AdminEmailDomainRule = {
+  allow_faculty_selection: boolean;
+  domain: string;
+  enabled: boolean;
+  label: string;
+  role_id: string | null;
+};
+
 export type AdminVerificationRow = {
   created_at: string;
   discord_user_id: string;
+  email_domain?: string | null;
   faculty_code: string | null;
   guild_id: string;
   id: string;
@@ -30,6 +39,7 @@ export type AdminFacultyRow = {
 export type AdminGuildSettingsRow = {
   allowed_email_domains: string[];
   dek_cmu_role_id: string | null;
+  email_domain_rules?: AdminEmailDomainRule[] | null;
   guild_id: string;
   last_year_promoted_academic_year?: number | null;
   outsider_auto_approve: boolean;
@@ -233,6 +243,22 @@ export async function updateGuildYearSettings(input: {
       year_auto_promote_enabled: input.year_auto_promote_enabled,
       year_auto_promote_month: input.year_auto_promote_month,
       year_role_ids: input.year_role_ids
+    }),
+    headers: { Prefer: "return=minimal" },
+    method: "PATCH"
+  });
+}
+
+export async function updateGuildEmailDomainRules(input: {
+  allowed_email_domains: string[];
+  email_domain_rules: AdminEmailDomainRule[];
+  guild_id: string;
+}): Promise<void> {
+  await supabaseRest(`guild_settings?guild_id=eq.${encodeURIComponent(input.guild_id)}`, {
+    body: JSON.stringify({
+      allowed_email_domains: input.allowed_email_domains,
+      email_domain_rules: input.email_domain_rules,
+      updated_at: new Date().toISOString()
     }),
     headers: { Prefer: "return=minimal" },
     method: "PATCH"

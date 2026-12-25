@@ -230,12 +230,14 @@ export async function grantVerificationRoles({
 }
 
 export async function revokeVerificationRoles({
+  extraRoleIds,
   facultyRoleId,
   guildId,
   settings,
   userId,
   yearRoleId
 }: {
+  extraRoleIds?: string[];
   facultyRoleId: string | null;
   guildId: string;
   settings: {
@@ -272,6 +274,11 @@ export async function revokeVerificationRoles({
     }
     if (yearRoleId) {
       await removeRole({ botToken, guildId, roleId: yearRoleId, userId });
+    }
+    for (const extraRoleId of extraRoleIds ?? []) {
+      if (extraRoleId) {
+        await removeRole({ botToken, guildId, roleId: extraRoleId, userId });
+      }
     }
     if (settings.unverified_role_id) {
       await addRole({ botToken, guildId, roleId: settings.unverified_role_id, userId });

@@ -867,6 +867,25 @@ tbody tr:last-child td {
   padding: 9px 16px;
 }
 
+.domain-rule-form {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(145px, 1fr) minmax(120px, 0.9fr) minmax(175px, 1.2fr) auto auto auto;
+  min-width: 720px;
+}
+
+.domain-rule-form .button {
+  padding: 8px 14px;
+}
+
+.domain-rule-checks {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 /* Ticket Transcript Box */
 .transcript-details summary {
   color: var(--accent-text);

@@ -435,15 +435,21 @@ textarea {
 
 /* Dashboard Stat Cards */
 .stat-grid {
+  align-items: stretch;
   display: grid;
   gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.stat-grid .panel + .panel {
+  margin-top: 0;
 }
 
 .stat-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  height: 100%;
   padding: 22px 24px;
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -470,16 +476,17 @@ textarea {
   line-height: 1.05;
 }
 
+.stat-card .muted {
+  margin-top: auto;
+}
+
 /* Forms & Inputs */
 .filters,
 .form-grid {
+  align-items: end;
   display: grid;
   gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-}
-
-.filters {
-  align-items: end;
 }
 
 .filters .actions {

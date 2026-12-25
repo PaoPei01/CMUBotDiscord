@@ -892,7 +892,7 @@ const EN_DICT: AdminDictionary = {
     outsiderAutoApprove: "Auto-approve Outsiders (100% automated, no admin wait)",
     outsiderRoleId: "Outsider Role ID",
     pm25AlertThreshold: "PM2.5 Alert Threshold (µg/m³)",
-    pm25ChannelId: "PM2.5 Daily Report Channel ID (#ค่าฝุ่นที่มช)",
+    pm25ChannelId: "PM2.5 Daily Report Channel ID",
     saveGuildBtn: "Save Guild Settings",
     saveYearBtn: "Save Year-Level Settings",
     staffRoleId: "Staff Role ID (for Ticket access & ping)",

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   getDictionary,
@@ -27,6 +27,7 @@ type AdminHeaderProps = {
 export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const activeNavRef = useRef<HTMLAnchorElement | null>(null);
   const [lang, setLang] = useState<AdminLang>(initialLang);
   const [theme, setTheme] = useState<AdminTheme>(initialTheme);
 
@@ -37,6 +38,12 @@ export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
   useEffect(() => {
     setTheme(initialTheme);
   }, [initialTheme]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      activeNavRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+  }, [pathname]);
 
   const t = getDictionary(lang);
   const isLogin = pathname === "/login";
@@ -167,6 +174,7 @@ export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
                   className={`nav-link${isActive ? " nav-link-active" : ""}`}
                   href={item.href}
                   key={item.href}
+                  ref={isActive ? activeNavRef : undefined}
                 >
                   {item.label}
                 </Link>

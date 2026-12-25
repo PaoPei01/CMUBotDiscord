@@ -135,6 +135,33 @@ export default async function SettingsPage({
             />
           </label>
           <label>
+            Temp Voice Category ID (VOICE CREATOR)
+            <input
+              defaultValue={guildSettings?.temp_voice_category_id ?? ""}
+              name="temp_voice_category_id"
+              placeholder="Category ID for auto-created voice rooms"
+              type="text"
+            />
+          </label>
+          <label>
+            Temp Voice General Creator Channel ID (➕ สร้างห้องคุยทั่วไป)
+            <input
+              defaultValue={guildSettings?.temp_voice_creator_channel_id ?? ""}
+              name="temp_voice_creator_channel_id"
+              placeholder="Voice channel ID"
+              type="text"
+            />
+          </label>
+          <label>
+            Temp Voice Study Creator Channel ID (➕ สร้างห้องอ่านหนังสือ (Study))
+            <input
+              defaultValue={guildSettings?.temp_voice_study_channel_id ?? ""}
+              name="temp_voice_study_channel_id"
+              placeholder="Voice channel ID"
+              type="text"
+            />
+          </label>
+          <label>
             Allowed Email Domains (comma-separated)
             <input
               defaultValue={(guildSettings?.allowed_email_domains ?? ["cmu.ac.th"]).join(", ")}

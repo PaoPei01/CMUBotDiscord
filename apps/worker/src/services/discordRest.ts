@@ -164,6 +164,63 @@ export async function deleteChannel({
   }
 }
 
+export async function updateChannel({
+  botToken,
+  channelId,
+  payload
+}: {
+  botToken: string;
+  channelId: string;
+  payload: { name?: string; user_limit?: number };
+}): Promise<void> {
+  const response = await fetch(`${DISCORD_API_BASE}/channels/${channelId}`, {
+    body: JSON.stringify(payload),
+    headers: {
+      Authorization: `Bot ${botToken}`,
+      "Content-Type": "application/json"
+    },
+    method: "PATCH"
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to update channel ${channelId} (status ${response.status})`);
+  }
+}
+
+export async function putChannelPermission({
+  allow,
+  botToken,
+  channelId,
+  deny,
+  overwriteId,
+  type
+}: {
+  allow: string;
+  botToken: string;
+  channelId: string;
+  deny: string;
+  overwriteId: string;
+  type: 0 | 1;
+}): Promise<void> {
+  const response = await fetch(
+    `${DISCORD_API_BASE}/channels/${channelId}/permissions/${overwriteId}`,
+    {
+      body: JSON.stringify({ allow, deny, type }),
+      headers: {
+        Authorization: `Bot ${botToken}`,
+        "Content-Type": "application/json"
+      },
+      method: "PUT"
+    }
+  );
+
+  if (!response.ok && response.status !== 204) {
+    throw new Error(
+      `Failed to update permission overwrite on channel ${channelId} (status ${response.status})`
+    );
+  }
+}
+
 export async function sendChannelMessage({
   botToken,
   channelId,

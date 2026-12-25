@@ -16,7 +16,11 @@ const requiredBotEnvSchema = z.object({
   NATURAL_QA_REQUIRE_MENTION: z.string().default("true"),
   NODE_ENV: z.enum(["development", "test", "production"]),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
-  SUPABASE_URL: z.string().url()
+  SUPABASE_URL: z.string().url(),
+  TEMP_VOICE_CATEGORY_ID: z.string().optional(),
+  TEMP_VOICE_CREATOR_CHANNEL_ID: z.string().optional(),
+  TEMP_VOICE_ENABLED: z.string().default("true"),
+  TEMP_VOICE_STUDY_CHANNEL_ID: z.string().optional()
 });
 
 export type BotConfig = z.infer<typeof requiredBotEnvSchema>;
@@ -27,6 +31,13 @@ export type NaturalQaRuntimeConfig = {
   minQuestionLength: number;
   prefixes: string[];
   requireMention: boolean;
+};
+
+export type TempVoiceRuntimeConfig = {
+  categoryId: string | null;
+  creatorChannelId: string | null;
+  enabled: boolean;
+  studyChannelId: string | null;
 };
 
 function booleanValue(value: string, fallback: boolean): boolean {
@@ -64,7 +75,25 @@ export function naturalQaConfig(config: BotConfig): NaturalQaRuntimeConfig {
   };
 }
 
+function optionalTrimmed(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : null;
+}
+
+export function tempVoiceConfig(config: BotConfig): TempVoiceRuntimeConfig {
+  return {
+    categoryId: optionalTrimmed(config.TEMP_VOICE_CATEGORY_ID),
+    creatorChannelId: optionalTrimmed(config.TEMP_VOICE_CREATOR_CHANNEL_ID),
+    enabled: booleanValue(config.TEMP_VOICE_ENABLED, true),
+    studyChannelId: optionalTrimmed(config.TEMP_VOICE_STUDY_CHANNEL_ID)
+  };
+}
+
 export function loadConfig(): BotConfig {
   const env = parseEnv(process.env);
-  return requiredBotEnvSchema.parse(env);
+  return requiredBotEnvSchema.parse({
+    ...env,
+    DISCORD_CLIENT_ID: env.DISCORD_CLIENT_ID ?? env.DISCORD_APPLICATION_ID,
+    DISCORD_TOKEN: env.DISCORD_TOKEN ?? env.DISCORD_BOT_TOKEN
+  });
 }

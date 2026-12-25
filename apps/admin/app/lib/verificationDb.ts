@@ -35,6 +35,9 @@ export type AdminGuildSettingsRow = {
   pm25_alert_threshold: number;
   pm25_channel_id: string | null;
   staff_role_id: string | null;
+  temp_voice_category_id: string | null;
+  temp_voice_creator_channel_id: string | null;
+  temp_voice_study_channel_id: string | null;
   ticket_category_id: string | null;
   ticket_log_channel_id: string | null;
   unverified_role_id: string | null;

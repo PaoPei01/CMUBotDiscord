@@ -17,6 +17,12 @@ import {
   handleVerificationSelectAsync,
   handleVerifyPanelCommand
 } from "./handlers/verificationHandler.js";
+import {
+  handleVoiceActionAsync,
+  handleVoiceComponentSync,
+  handleVoiceModalAsync,
+  handleVoicePanelCommand
+} from "./handlers/voicePanelHandler.js";
 import { runDailyPm25Cron } from "./services/pm25Service.js";
 
 export default {
@@ -62,6 +68,10 @@ export default {
       return handleTicketPanelCommand(interaction);
     }
 
+    if (interaction.type === 2 && interaction.data?.name === "voice-panel") {
+      return handleVoicePanelCommand(interaction);
+    }
+
     if (interaction.type === 2 && interaction.data?.name === "pm25") {
       ctx.waitUntil(handlePm25Interaction(interaction));
       return deferredDiscordResponse();
@@ -87,6 +97,15 @@ export default {
         return deferredDiscordResponse(true);
       }
 
+      if (customId.startsWith("voice:")) {
+        const syncResponse = handleVoiceComponentSync(interaction);
+        if (syncResponse) {
+          return syncResponse;
+        }
+        ctx.waitUntil(handleVoiceActionAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
       return handleFeedbackInteraction(interaction, env);
     }
 
@@ -99,6 +118,11 @@ export default {
 
       if (customId.startsWith("ticket:")) {
         ctx.waitUntil(handleTicketModalAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
+      if (customId.startsWith("voice:")) {
+        ctx.waitUntil(handleVoiceModalAsync(interaction, env));
         return deferredDiscordResponse(true);
       }
     }

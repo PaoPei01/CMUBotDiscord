@@ -25,6 +25,7 @@ export type GuildVerificationSettings = {
   ticket_log_channel_id?: string | null;
   unverified_role_id: string | null;
   verify_channel_id: string | null;
+  verify_log_channel_id?: string | null;
   verify_review_channel_id: string | null;
   year_auto_promote_enabled?: boolean | null;
   year_auto_promote_month?: number | null;
@@ -438,4 +439,57 @@ export async function updateVerificationYearLevel(
       method: "PATCH"
     }
   );
+}
+
+export type VerificationEventType =
+  | "otp_approved"
+  | "outsider_approved"
+  | "special_requested"
+  | "faculty_updated"
+  | "year_updated"
+  | "admin_approved"
+  | "admin_rejected"
+  | "admin_revoked"
+  | "bulk_revoked";
+
+export async function logVerificationEvent(
+  supabase: SupabaseFetchClient,
+  input: {
+    actorId?: string | null;
+    discordUserId: string;
+    emailDomain?: string | null;
+    eventType: VerificationEventType;
+    facultyCode?: string | null;
+    guildId: string;
+    method?: string | null;
+    nickname?: string | null;
+    note?: string | null;
+    userType?: string | null;
+    yearLevel?: string | null;
+  }
+): Promise<void> {
+  try {
+    await supabase.request("verification_events", {
+      body: JSON.stringify({
+        actor_id: input.actorId ?? "system",
+        discord_user_id: input.discordUserId,
+        email_domain: input.emailDomain ?? null,
+        event_type: input.eventType,
+        faculty_code: input.facultyCode ?? null,
+        guild_id: input.guildId,
+        method: input.method ?? null,
+        nickname: input.nickname ?? null,
+        note: input.note ?? null,
+        user_type: input.userType ?? null,
+        year_level: input.yearLevel ?? null
+      }),
+      headers: { Prefer: "return=minimal" },
+      method: "POST"
+    });
+  } catch (error) {
+    console.warn("verification_events insert skipped", {
+      error: error instanceof Error ? error.message : String(error),
+      eventType: input.eventType
+    });
+  }
 }

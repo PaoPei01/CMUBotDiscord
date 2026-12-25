@@ -57,6 +57,7 @@ export type DiscordEmbed = {
   footer?: {
     text: string;
   };
+  timestamp?: string;
 };
 
 export type DiscordButtonComponent = {

@@ -4,11 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "../lib/auth";
-import { grantVerificationRoles, revokeVerificationRoles } from "../lib/discordAdmin";
+import {
+  grantVerificationRoles,
+  revokeVerificationRoles,
+  sendAdminVerificationLogEmbed
+} from "../lib/discordAdmin";
 import {
   getFacultyByCode,
   getGuildSettingsById,
   getVerificationById,
+  insertVerificationEvent,
   listApprovedVerifications,
   revokeVerification,
   updateVerificationDecision
@@ -62,6 +67,52 @@ export async function decideVerificationAction(formData: FormData) {
         yearRoleId
       });
       roleSyncParam = `&roleSync=${syncResult.status}`;
+
+      await insertVerificationEvent({
+        actorId: "admin-web",
+        discordUserId: verification.discord_user_id,
+        emailDomain: verification.email_domain ?? null,
+        eventType: "admin_approved",
+        facultyCode: resolvedFacultyCode ?? null,
+        guildId: verification.guild_id,
+        method: verification.method,
+        nickname: verification.nickname,
+        note: reviewNote ?? "Approved via Admin Web",
+        userType: verification.user_type,
+        yearLevel: resolvedYearLevel ?? null
+      });
+      await sendAdminVerificationLogEmbed({
+        channelId: settings?.verify_log_channel_id,
+        color: 0x22c55e,
+        fields: [
+          {
+            inline: true,
+            name: "สมาชิก",
+            value: `<@${verification.discord_user_id}> (\`${verification.discord_user_id}\`)`
+          },
+          { inline: true, name: "ชื่อเล่น", value: verification.nickname },
+          ...(resolvedFacultyCode ? [{ inline: true, name: "คณะ", value: resolvedFacultyCode }] : []),
+          ...(resolvedYearLevel ? [{ inline: true, name: "ชั้นปี", value: resolvedYearLevel }] : [])
+        ],
+        title: "✅ แอดมินอนุมัติการยืนยันตัวตน (Admin Web)"
+      });
+    }
+  } else {
+    const verification = await getVerificationById(id);
+    if (verification) {
+      await insertVerificationEvent({
+        actorId: "admin-web",
+        discordUserId: verification.discord_user_id,
+        emailDomain: verification.email_domain ?? null,
+        eventType: "admin_rejected",
+        facultyCode: verification.faculty_code ?? null,
+        guildId: verification.guild_id,
+        method: verification.method,
+        nickname: verification.nickname,
+        note: reviewNote ?? "Rejected via Admin Web",
+        userType: verification.user_type,
+        yearLevel: verification.year_level ?? null
+      });
     }
   }
 
@@ -104,6 +155,32 @@ export async function revokeVerificationAction(formData: FormData) {
   });
 
   await revokeVerification(id);
+  await insertVerificationEvent({
+    actorId: "admin-web",
+    discordUserId: verification.discord_user_id,
+    emailDomain: verification.email_domain ?? null,
+    eventType: "admin_revoked",
+    facultyCode: verification.faculty_code ?? null,
+    guildId: verification.guild_id,
+    method: verification.method,
+    nickname: verification.nickname,
+    note: "Revoked via Admin Web",
+    userType: verification.user_type,
+    yearLevel: verification.year_level ?? null
+  });
+  await sendAdminVerificationLogEmbed({
+    channelId: settings?.verify_log_channel_id,
+    color: 0xef4444,
+    fields: [
+      {
+        inline: true,
+        name: "สมาชิก",
+        value: `<@${verification.discord_user_id}> (\`${verification.discord_user_id}\`)`
+      },
+      { inline: true, name: "ชื่อเล่น", value: verification.nickname }
+    ],
+    title: "🔄 แอดมินเพิกถอนการยืนยันตัวตน (Revoked)"
+  });
   revalidatePath("/verifications");
   redirect(`/verifications?success=revoked&roleSync=${syncResult.status}`);
 }
@@ -153,6 +230,19 @@ export async function bulkRevokeApprovedAction(formData: FormData) {
     }
 
     await revokeVerification(row.id, "Bulk reset by admin");
+    await insertVerificationEvent({
+      actorId: "admin-web",
+      discordUserId: row.discord_user_id,
+      emailDomain: row.email_domain ?? null,
+      eventType: "bulk_revoked",
+      facultyCode: row.faculty_code ?? null,
+      guildId: row.guild_id,
+      method: row.method,
+      nickname: row.nickname,
+      note: "Bulk reset by admin",
+      userType: row.user_type,
+      yearLevel: row.year_level ?? null
+    });
     revokedCount += 1;
   }
 

@@ -21,6 +21,7 @@ import {
   getVerificationByUser,
   incrementOtpAttempts,
   listFacultiesByCluster,
+  logVerificationEvent,
   matchEmailDomainRule,
   MAX_OTP_ATTEMPTS,
   normalizeAndValidateEmail,
@@ -41,6 +42,39 @@ import {
 } from "../services/yearLevelService.js";
 
 const ADMINISTRATOR_BIT = 0x8n;
+
+async function sendVerificationLogEmbed(input: {
+  botToken: string | undefined;
+  channelId: string | null | undefined;
+  color: number;
+  fields: Array<{ inline?: boolean; name: string; value: string }>;
+  title: string;
+}): Promise<void> {
+  if (!input.botToken || !input.channelId) {
+    return;
+  }
+  try {
+    await sendChannelMessage({
+      botToken: input.botToken,
+      channelId: input.channelId,
+      payload: {
+        embeds: [
+          {
+            color: input.color,
+            fields: input.fields,
+            timestamp: new Date().toISOString(),
+            title: input.title
+          }
+        ]
+      }
+    });
+  } catch (error) {
+    console.warn("Verification log embed skipped", {
+      channelId: input.channelId,
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
+}
 
 function getInteractionUserId(interaction: DiscordInteraction): string | null {
   return interaction.member?.user?.id ?? interaction.user?.id ?? null;
@@ -590,6 +624,35 @@ export async function handleVerificationSelectAsync(
 
       await updateVerificationFaculty(supabase, guildId, userId, faculty.code);
 
+      const guildSettings = await getGuildSettings(supabase, guildId);
+      await logVerificationEvent(supabase, {
+        actorId: userId,
+        discordUserId: userId,
+        emailDomain: previous?.email_domain ?? null,
+        eventType: "faculty_updated",
+        facultyCode: faculty.code,
+        guildId,
+        method: previous?.method ?? "cmu_otp",
+        nickname: previous?.nickname ?? null,
+        note: previous?.faculty_code ? `${previous.faculty_code} → ${faculty.code}` : faculty.code,
+        userType: previous?.user_type ?? "dek_cmu",
+        yearLevel: previous?.year_level ?? null
+      });
+      await sendVerificationLogEmbed({
+        botToken: env.DISCORD_BOT_TOKEN,
+        channelId: guildSettings?.verify_log_channel_id,
+        color: 0x7c3aed,
+        fields: [
+          { inline: true, name: "สมาชิก", value: `<@${userId}> (\`${userId}\`)` },
+          { inline: true, name: "ชื่อเล่น", value: previous?.nickname ?? "-" },
+          { inline: true, name: "คณะใหม่", value: `${faculty.name_th} (${faculty.code})` },
+          ...(previous?.faculty_code
+            ? [{ inline: true, name: "คณะเดิม", value: previous.faculty_code }]
+            : [])
+        ],
+        title: "🏛️ บันทึก/เปลี่ยนคณะสำเร็จ"
+      });
+
       let roleNote = "";
       if (faculty.discord_role_id && env.DISCORD_BOT_TOKEN) {
         await addGuildMemberRole({
@@ -666,6 +729,36 @@ export async function handleVerificationSelectAsync(
       }
 
       await updateVerificationYearLevel(supabase, guildId, userId, selectedValue);
+
+      await logVerificationEvent(supabase, {
+        actorId: userId,
+        discordUserId: userId,
+        emailDomain: previous.email_domain ?? null,
+        eventType: "year_updated",
+        facultyCode: previous.faculty_code ?? null,
+        guildId,
+        method: previous.method,
+        nickname: previous.nickname,
+        note: previous.year_level
+          ? `${getYearLevelLabel(previous.year_level)} → ${getYearLevelLabel(selectedValue)}`
+          : getYearLevelLabel(selectedValue),
+        userType: previous.user_type,
+        yearLevel: selectedValue
+      });
+      await sendVerificationLogEmbed({
+        botToken: env.DISCORD_BOT_TOKEN,
+        channelId: settings?.verify_log_channel_id,
+        color: 0x6366f1,
+        fields: [
+          { inline: true, name: "สมาชิก", value: `<@${userId}> (\`${userId}\`)` },
+          { inline: true, name: "ชื่อเล่น", value: previous.nickname },
+          { inline: true, name: "ชั้นปีใหม่", value: getYearLevelLabel(selectedValue) },
+          ...(previous.year_level
+            ? [{ inline: true, name: "ชั้นปีเดิม", value: getYearLevelLabel(previous.year_level) }]
+            : [])
+        ],
+        title: "🗓️ บันทึก/เปลี่ยนชั้นปีสำเร็จ"
+      });
 
       await editOriginalInteractionResponse({
         applicationId: interaction.application_id,
@@ -957,6 +1050,37 @@ export async function handleVerificationModalAsync(
         yearLevel: validYearLevel ?? undefined
       });
 
+      await logVerificationEvent(supabase, {
+        actorId: "system",
+        discordUserId: userId,
+        emailDomain: resolvedDomain,
+        eventType: "otp_approved",
+        facultyCode: validFaculty?.code ?? null,
+        guildId,
+        method: "cmu_otp",
+        nickname: latestOtp.nickname,
+        note: `${roleLabel} (@${resolvedDomain})`,
+        userType: isFacultyEligible ? "dek_cmu" : "outsider",
+        yearLevel: validYearLevel ?? null
+      });
+      await sendVerificationLogEmbed({
+        botToken: env.DISCORD_BOT_TOKEN,
+        channelId: settings?.verify_log_channel_id,
+        color: 0x22c55e,
+        fields: [
+          { inline: true, name: "สมาชิก", value: `<@${userId}> (\`${userId}\`)` },
+          { inline: true, name: "ชื่อเล่น", value: latestOtp.nickname },
+          { inline: true, name: "สถานะ / โดเมน", value: `${roleLabel} (\`@${resolvedDomain}\`)` },
+          ...(validFaculty
+            ? [{ inline: true, name: "คณะ", value: `${validFaculty.name_th} (${validFaculty.code})` }]
+            : []),
+          ...(validYearLevel
+            ? [{ inline: true, name: "ชั้นปี", value: getYearLevelLabel(validYearLevel) }]
+            : [])
+        ],
+        title: "✅ ยืนยันตัวตนอัตโนมัติสำเร็จ (Email OTP)"
+      });
+
       if (env.DISCORD_BOT_TOKEN && settings) {
         const primaryRoleId =
           matchedRule?.role_id ??
@@ -1082,6 +1206,31 @@ export async function handleVerificationModalAsync(
         verifiedAt: autoApprove ? new Date().toISOString() : null
       });
 
+      await logVerificationEvent(supabase, {
+        actorId: "system",
+        discordUserId: userId,
+        eventType: autoApprove ? "outsider_approved" : "special_requested",
+        guildId,
+        method: autoApprove ? "outsider_auto" : "manual_admin",
+        nickname,
+        note: `${sourceNote} [ยอมรับกฎ]`,
+        userType: "outsider"
+      });
+      if (autoApprove) {
+        await sendVerificationLogEmbed({
+          botToken: env.DISCORD_BOT_TOKEN,
+          channelId: settings?.verify_log_channel_id,
+          color: 0x3b82f6,
+          fields: [
+            { inline: true, name: "สมาชิก", value: `<@${userId}> (\`${userId}\`)` },
+            { inline: true, name: "ชื่อเล่น", value: nickname },
+            { inline: true, name: "สถานะ", value: "Outsider (อัตโนมัติ)" },
+            { name: "ที่มา / เหตุผล", value: sourceNote.slice(0, 200) }
+          ],
+          title: "👋 ยืนยันตัวตนบุคคลภายนอกอัตโนมัติ (Outsider)"
+        });
+      }
+
       if (autoApprove && env.DISCORD_BOT_TOKEN && settings) {
         if (settings.outsider_role_id) {
           await addGuildMemberRole({
@@ -1128,6 +1277,17 @@ export async function handleVerificationModalAsync(
         status: "pending",
         userType: "dek_cmu",
         verifiedAt: null
+      });
+
+      await logVerificationEvent(supabase, {
+        actorId: userId,
+        discordUserId: userId,
+        eventType: "special_requested",
+        guildId,
+        method: "manual_admin",
+        nickname,
+        note: combinedNote,
+        userType: "dek_cmu"
       });
 
       if (env.DISCORD_BOT_TOKEN && settings?.verify_review_channel_id) {

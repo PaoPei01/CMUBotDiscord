@@ -143,6 +143,15 @@ export default async function SettingsPage({
             />
           </label>
           <label className="field">
+            {t.settings.verifyLogChannelId}
+            <input
+              defaultValue={guildSettings?.verify_log_channel_id ?? ""}
+              name="verify_log_channel_id"
+              placeholder="Dedicated Discord Channel ID for auto-verify logs"
+              type="text"
+            />
+          </label>
+          <label className="field">
             {t.settings.staffRoleId}
             <input
               defaultValue={guildSettings?.staff_role_id ?? ""}

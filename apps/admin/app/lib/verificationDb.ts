@@ -54,10 +54,27 @@ export type AdminGuildSettingsRow = {
   ticket_log_channel_id: string | null;
   unverified_role_id: string | null;
   verify_channel_id: string | null;
+  verify_log_channel_id?: string | null;
   verify_review_channel_id: string | null;
   year_auto_promote_enabled?: boolean;
   year_auto_promote_month?: number;
   year_role_ids?: Record<string, string> | null;
+};
+
+export type AdminVerificationEventRow = {
+  actor_id: string | null;
+  created_at: string;
+  discord_user_id: string;
+  email_domain: string | null;
+  event_type: string;
+  faculty_code: string | null;
+  guild_id: string;
+  id: string;
+  method: string | null;
+  nickname: string | null;
+  note: string | null;
+  user_type: string | null;
+  year_level: string | null;
 };
 
 export type AdminTicketRow = {
@@ -277,6 +294,55 @@ export async function setLastYearPromotedAcademicYear(
     headers: { Prefer: "return=minimal" },
     method: "PATCH"
   });
+}
+
+export async function listVerificationEvents(
+  limit = 100
+): Promise<{ events: AdminVerificationEventRow[]; migrationRequired: boolean }> {
+  try {
+    const events = await supabaseRest<AdminVerificationEventRow[]>(
+      `verification_events?order=created_at.desc&limit=${limit}`
+    );
+    return { events, migrationRequired: false };
+  } catch {
+    return { events: [], migrationRequired: true };
+  }
+}
+
+export async function insertVerificationEvent(input: {
+  actorId?: string | null;
+  discordUserId: string;
+  emailDomain?: string | null;
+  eventType: string;
+  facultyCode?: string | null;
+  guildId: string;
+  method?: string | null;
+  nickname?: string | null;
+  note?: string | null;
+  userType?: string | null;
+  yearLevel?: string | null;
+}): Promise<void> {
+  try {
+    await supabaseRest("verification_events", {
+      body: JSON.stringify({
+        actor_id: input.actorId ?? "admin-web",
+        discord_user_id: input.discordUserId,
+        email_domain: input.emailDomain ?? null,
+        event_type: input.eventType,
+        faculty_code: input.facultyCode ?? null,
+        guild_id: input.guildId,
+        method: input.method ?? null,
+        nickname: input.nickname ?? null,
+        note: input.note ?? null,
+        user_type: input.userType ?? null,
+        year_level: input.yearLevel ?? null
+      }),
+      headers: { Prefer: "return=minimal" },
+      method: "POST"
+    });
+  } catch {
+    // Graceful no-op if migration not applied yet.
+  }
 }
 
 export async function listTickets(limit = 100): Promise<AdminTicketRow[]> {

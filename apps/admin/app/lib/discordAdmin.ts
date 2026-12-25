@@ -323,3 +323,38 @@ export async function swapYearRoleInDiscord({
     };
   }
 }
+
+export async function sendAdminVerificationLogEmbed(input: {
+  channelId: string | null | undefined;
+  color: number;
+  fields: Array<{ inline?: boolean; name: string; value: string }>;
+  title: string;
+}): Promise<void> {
+  const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
+  if (!botToken || !input.channelId) {
+    return;
+  }
+
+  try {
+    await fetch(`${DISCORD_API_BASE}/channels/${encodeURIComponent(input.channelId)}/messages`, {
+      body: JSON.stringify({
+        embeds: [
+          {
+            color: input.color,
+            fields: input.fields,
+            timestamp: new Date().toISOString(),
+            title: input.title
+          }
+        ]
+      }),
+      headers: {
+        Authorization: `Bot ${botToken}`,
+        "Content-Type": "application/json"
+      },
+      method: "POST",
+      signal: AbortSignal.timeout(3500)
+    });
+  } catch {
+    // Best-effort log embed
+  }
+}

@@ -3,7 +3,11 @@ import Link from "next/link";
 import { requireAdmin } from "../lib/auth";
 import { fetchDiscordUserProfiles } from "../lib/discordAdmin";
 import { getServerPrefs } from "../lib/prefs";
-import { listFaculties, listVerifications } from "../lib/verificationDb";
+import {
+  listFaculties,
+  listVerificationEvents,
+  listVerifications
+} from "../lib/verificationDb";
 import { getYearLevelLabel, YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
 import {
   bulkRevokeApprovedAction,
@@ -16,6 +20,46 @@ function formatDate(value: string | null, locale: string): string {
     return "-";
   }
   return new Date(value).toLocaleString(locale);
+}
+
+function getEventBadge(
+  eventType: string,
+  lang: "th" | "en"
+): { className: string; label: string } {
+  const th: Record<string, string> = {
+    admin_approved: "แอดมินอนุมัติ",
+    admin_rejected: "แอดมินปฏิเสธ",
+    admin_revoked: "แอดมินเพิกถอน",
+    bulk_revoked: "รีเซ็ตทั้งหมด",
+    faculty_updated: "เลือก/เปลี่ยนคณะ",
+    otp_approved: "ผ่าน OTP อัตโนมัติ",
+    outsider_approved: "Outsider อัตโนมัติ",
+    special_requested: "ส่งคำขอเคสพิเศษ",
+    year_updated: "เลือก/เปลี่ยนชั้นปี"
+  };
+  const en: Record<string, string> = {
+    admin_approved: "Admin Approved",
+    admin_rejected: "Admin Rejected",
+    admin_revoked: "Admin Revoked",
+    bulk_revoked: "Bulk Reset",
+    faculty_updated: "Faculty Updated",
+    otp_approved: "OTP Auto-Approved",
+    outsider_approved: "Outsider Auto",
+    special_requested: "Special Requested",
+    year_updated: "Year Updated"
+  };
+
+  let className = "status-pending";
+  if (eventType === "otp_approved" || eventType === "outsider_approved" || eventType === "admin_approved") {
+    className = "status-active";
+  } else if (eventType === "admin_rejected" || eventType === "admin_revoked" || eventType === "bulk_revoked") {
+    className = "status-rejected";
+  } else if (eventType === "special_requested") {
+    className = "status-open";
+  }
+
+  const map = lang === "th" ? th : en;
+  return { className, label: map[eventType] ?? eventType };
 }
 
 export default async function VerificationsPage({
@@ -34,13 +78,18 @@ export default async function VerificationsPage({
   const { lang, t } = getServerPrefs();
   const locale = lang === "th" ? "th-TH" : "en-US";
 
-  const [allRows, faculties] = await Promise.all([listVerifications(200), listFaculties()]);
+  const [allRows, faculties, eventResult] = await Promise.all([
+    listVerifications(200),
+    listFaculties(),
+    listVerificationEvents(100)
+  ]);
   const facultyByCode = new Map(faculties.map((faculty) => [faculty.code, faculty]));
   const guildId = allRows[0]?.guild_id ?? process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
-  const profileMap = await fetchDiscordUserProfiles(
-    allRows.map((row) => row.discord_user_id),
-    guildId
-  );
+  const allUserIds = [
+    ...allRows.map((row) => row.discord_user_id),
+    ...eventResult.events.map((event) => event.discord_user_id)
+  ];
+  const profileMap = await fetchDiscordUserProfiles(allUserIds, guildId);
 
   const query = (searchParams?.q ?? "").trim().toLowerCase();
   const statusFilter = (searchParams?.status ?? "").trim().toLowerCase();
@@ -276,6 +325,96 @@ export default async function VerificationsPage({
                         ) : (
                           <span className="muted">-</span>
                         )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="panel section-gap">
+        <div className="section-heading">
+          <h2>
+            {t.verifications.timelineTitle} ({eventResult.events.length})
+          </h2>
+        </div>
+
+        {eventResult.migrationRequired ? (
+          <div className="message message-error">{t.verifications.timelineMigrationNotice}</div>
+        ) : eventResult.events.length === 0 ? (
+          <p className="muted">{t.verifications.timelineEmpty}</p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t.verifications.timelineColTime}</th>
+                  <th>{t.verifications.timelineColEvent}</th>
+                  <th>{t.verifications.colUserId}</th>
+                  <th>{t.verifications.colNickname}</th>
+                  <th>{t.verifications.timelineColDomain}</th>
+                  <th>{t.verifications.colFaculty}</th>
+                  <th>{t.verifications.colYear}</th>
+                  <th>{t.verifications.colNotes}</th>
+                  <th>{t.verifications.timelineColActor}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {eventResult.events.map((event) => {
+                  const badge = getEventBadge(event.event_type, lang);
+                  const profile = profileMap.get(event.discord_user_id);
+                  const faculty = event.faculty_code
+                    ? facultyByCode.get(event.faculty_code)
+                    : undefined;
+
+                  return (
+                    <tr key={event.id}>
+                      <td style={{ whiteSpace: "nowrap" }}>{formatDate(event.created_at, locale)}</td>
+                      <td>
+                        <span className={`status ${badge.className}`}>{badge.label}</span>
+                      </td>
+                      <td>
+                        {profile ? (
+                          <div className="discord-user-cell">
+                            <span className="discord-display-name">
+                              {profile.displayName ?? `@${profile.username}`}
+                            </span>
+                            {profile.displayName && profile.displayName !== profile.username ? (
+                              <span className="discord-handle">@{profile.username}</span>
+                            ) : null}
+                            <code className="user-id-code">{event.discord_user_id}</code>
+                          </div>
+                        ) : (
+                          <code>{event.discord_user_id}</code>
+                        )}
+                      </td>
+                      <td>{event.nickname ?? "-"}</td>
+                      <td>
+                        {event.email_domain ? (
+                          <code>@{event.email_domain}</code>
+                        ) : (
+                          event.user_type ?? "-"
+                        )}
+                      </td>
+                      <td>
+                        {faculty ? (
+                          <div className="faculty-cell">
+                            <div>{lang === "th" ? faculty.name_th : faculty.name_en}</div>
+                            <div className="faculty-cell-code">{faculty.code}</div>
+                          </div>
+                        ) : event.faculty_code ? (
+                          event.faculty_code
+                        ) : (
+                          "-"
+                        )}
+                      </td>
+                      <td>{getYearLevelLabel(event.year_level)}</td>
+                      <td>{event.note ?? "-"}</td>
+                      <td>
+                        <code>{event.actor_id ?? "system"}</code>
                       </td>
                     </tr>
                   );

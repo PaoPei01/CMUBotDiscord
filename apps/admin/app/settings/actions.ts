@@ -45,6 +45,9 @@ export async function saveGuildSettingsAction(formData: FormData) {
   const rawThreshold = Number.parseInt(readField(formData, "pm25_alert_threshold") || "38", 10);
   const pm25AlertThreshold = Number.isFinite(rawThreshold) && rawThreshold > 0 ? rawThreshold : 38;
 
+  const existing = await getGuildSettingsById(guildId);
+  const supportsLogChannel = Boolean(existing && "verify_log_channel_id" in existing);
+
   await upsertGuildSettings({
     allowed_email_domains: allowedEmailDomains.length > 0 ? allowedEmailDomains : ["cmu.ac.th"],
     dek_cmu_role_id: optionalField(formData, "dek_cmu_role_id"),
@@ -61,6 +64,9 @@ export async function saveGuildSettingsAction(formData: FormData) {
     ticket_log_channel_id: optionalField(formData, "ticket_log_channel_id"),
     unverified_role_id: optionalField(formData, "unverified_role_id"),
     verify_channel_id: optionalField(formData, "verify_channel_id"),
+    ...(supportsLogChannel
+      ? { verify_log_channel_id: optionalField(formData, "verify_log_channel_id") }
+      : {}),
     verify_review_channel_id: optionalField(formData, "verify_review_channel_id")
   });
 

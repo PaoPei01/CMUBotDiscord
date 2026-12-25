@@ -134,6 +134,13 @@ export type AdminDictionary = {
     summaryOutsider: string;
     summaryPending: string;
     summaryTitle: string;
+    timelineColActor: string;
+    timelineColDomain: string;
+    timelineColEvent: string;
+    timelineColTime: string;
+    timelineEmpty: string;
+    timelineMigrationNotice: string;
+    timelineTitle: string;
     title: string;
   };
   tickets: {
@@ -248,6 +255,7 @@ export type AdminDictionary = {
     title: string;
     unverifiedRoleId: string;
     verifyChannelId: string;
+    verifyLogChannelId: string;
     verifyReviewChannelId: string;
     yearDesc: string;
     yearTitle: string;
@@ -487,6 +495,14 @@ const TH_DICT: AdminDictionary = {
     summaryOutsider: "บุคคลภายนอก",
     summaryPending: "เคสพิเศษรอตรวจ",
     summaryTitle: "สรุปผลการยืนยันตัวตน",
+    timelineColActor: "ผู้ดำเนินการ",
+    timelineColDomain: "โดเมน / ประเภท",
+    timelineColEvent: "เหตุการณ์",
+    timelineColTime: "เวลา",
+    timelineEmpty: "ยังไม่มีประวัติเหตุการณ์การยืนยันตัวตน",
+    timelineMigrationNotice:
+      "หมายเหตุ: กรุณารันไฟล์ migration 20261226010000_add_verification_events_and_log_channel.sql ใน Supabase SQL Editor เพื่อเปิดบันทึกประวัติย้อนหลังและห้อง Log แยก",
+    timelineTitle: "ประวัติการยืนยันตัวตน (Audit Timeline)",
     title: "การยืนยันตัวตนสมาชิก"
   },
   tickets: {
@@ -603,6 +619,7 @@ const TH_DICT: AdminDictionary = {
     title: "ตั้งค่าเซิร์ฟเวอร์และคณะ",
     unverifiedRoleId: "Unverified Role ID (รอการยืนยันตัวตน)",
     verifyChannelId: "ห้องยืนยันตัวตน (#✔-ยืนยันตัวตน)",
+    verifyLogChannelId: "ห้องประวัติการยืนยันตัวตนอัตโนมัติ (Log Channel ID แยก)",
     verifyReviewChannelId: "ห้องตรวจเคสพิเศษ (#ตรวจสอบการยืนยันตัวตน)",
     yearDesc:
       "ผูก Discord Role ID สำหรับยศชั้นปี (ใช้กับ /year, หลังยืนยันตัวตน และ Cron รายปี) หลักสูตรทั่วไปเลื่อนถึงปี 4, สถาปัตย์ปี 5, แพทย์/ทันตะ/เภสัช/สัตวแพทย์ปี 6 ก่อนเปลี่ยนเป็นศิษย์เก่า",
@@ -847,6 +864,14 @@ const EN_DICT: AdminDictionary = {
     summaryOutsider: "Outsider",
     summaryPending: "Pending Special",
     summaryTitle: "Summary",
+    timelineColActor: "Actor",
+    timelineColDomain: "Domain / Type",
+    timelineColEvent: "Event",
+    timelineColTime: "Time",
+    timelineEmpty: "No verification events recorded yet.",
+    timelineMigrationNotice:
+      "Note: Please run migration 20261226010000_add_verification_events_and_log_channel.sql in Supabase SQL Editor to enable the Audit Timeline and dedicated Log Channel.",
+    timelineTitle: "Verification History (Audit Timeline)",
     title: "Verifications"
   },
   tickets: {
@@ -966,6 +991,7 @@ const EN_DICT: AdminDictionary = {
     title: "Guild & Faculty Settings",
     unverifiedRoleId: "Unverified Role ID",
     verifyChannelId: "Verify Channel ID",
+    verifyLogChannelId: "Auto-Verification Log Channel ID (Separate)",
     verifyReviewChannelId: "Special Review Channel ID",
     yearDesc:
       "Map Discord Role IDs for student year levels (used by /year, post-verification selection, and the annual auto-promote cron). Standard majors auto-promote up to Year 4; ARCH up to Year 5; MED/DENT/RX/VET up to Year 6 before transitioning to Alumni.",

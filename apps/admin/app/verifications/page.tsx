@@ -1,8 +1,13 @@
 import Link from "next/link";
 
 import { requireAdmin } from "../lib/auth";
+import { getYearLevelLabel } from "../lib/yearLevels";
 import { listVerifications } from "../lib/verificationDb";
-import { decideVerificationAction, revokeVerificationAction } from "./actions";
+import {
+  bulkRevokeApprovedAction,
+  decideVerificationAction,
+  revokeVerificationAction
+} from "./actions";
 
 function formatDate(value: string | null): string {
   if (!value) {
@@ -14,7 +19,14 @@ function formatDate(value: string | null): string {
 export default async function VerificationsPage({
   searchParams
 }: {
-  searchParams?: { error?: string; q?: string; roleSync?: string; status?: string; success?: string };
+  searchParams?: {
+    count?: string;
+    error?: string;
+    q?: string;
+    roleSync?: string;
+    status?: string;
+    success?: string;
+  };
 }) {
   requireAdmin();
 
@@ -59,12 +71,21 @@ export default async function VerificationsPage({
             searchParams.roleSync === "failed" ? "message-error" : "message-success"
           }`}
         >
-          Verification status updated to <strong>{searchParams.success}</strong>.
-          {searchParams.roleSync === "synced"
-            ? searchParams.success === "revoked"
-              ? " Discord roles were revoked and email hash cleared for re-verification."
-              : " Discord roles were granted automatically."
-            : null}
+          {searchParams.success === "bulk-revoked" ? (
+            <>
+              Bulk reset completed: <strong>{searchParams.count ?? "0"}</strong> approved
+              verification(s) revoked, roles stripped, and email hashes cleared for re-verification.
+            </>
+          ) : (
+            <>
+              Verification status updated to <strong>{searchParams.success}</strong>.
+              {searchParams.roleSync === "synced"
+                ? searchParams.success === "revoked"
+                  ? " Discord roles were revoked and email hash cleared for re-verification."
+                  : " Discord roles were granted automatically."
+                : null}
+            </>
+          )}
           {searchParams.roleSync === "skipped"
             ? " Note: Discord role sync skipped (check DISCORD_BOT_TOKEN on Vercel)."
             : null}
@@ -128,6 +149,7 @@ export default async function VerificationsPage({
                   <th>Nickname</th>
                   <th>Type</th>
                   <th>Faculty</th>
+                  <th>Year</th>
                   <th>Method</th>
                   <th>Status</th>
                   <th>Notes</th>
@@ -144,6 +166,7 @@ export default async function VerificationsPage({
                     <td>{row.nickname}</td>
                     <td>{row.user_type}</td>
                     <td>{row.faculty_code ?? "-"}</td>
+                    <td>{getYearLevelLabel(row.year_level)}</td>
                     <td>{row.method}</td>
                     <td>
                       <span className={`status status-${row.status}`}>{row.status}</span>
@@ -185,6 +208,30 @@ export default async function VerificationsPage({
             </table>
           </div>
         )}
+      </section>
+
+      <section className="panel section-gap">
+        <div className="section-heading">
+          <h2>Bulk Reset Approved Verifications</h2>
+        </div>
+        <p className="muted">
+          Revokes all currently approved records in the database ({approvedCmu + approvedOutsider}{" "}
+          member(s)), removes Dek CMU / Outsider / Faculty / Year roles in Discord, adds the
+          unverified role back, and clears email hashes + year levels so members can re-verify from
+          scratch. For legacy members who were never recorded in this database, run{" "}
+          <code>corepack pnpm reset:verifications -- --all</code> from CLI.
+        </p>
+        <form action={bulkRevokeApprovedAction} className="form-grid">
+          <label>
+            <input name="confirm_bulk_revoke" required type="checkbox" /> I confirm I want to revoke
+            all approved verifications and strip their verification roles in Discord.
+          </label>
+          <div>
+            <button className="button button-secondary" type="submit">
+              Bulk Reset All Approved Verifications
+            </button>
+          </div>
+        </form>
       </section>
     </main>
   );

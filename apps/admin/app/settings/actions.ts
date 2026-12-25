@@ -4,7 +4,17 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "../lib/auth";
-import { updateFacultyMapping, upsertGuildSettings } from "../lib/verificationDb";
+import { swapYearRoleInDiscord } from "../lib/discordAdmin";
+import {
+  getGuildSettingsById,
+  listApprovedVerifications,
+  setLastYearPromotedAcademicYear,
+  updateFacultyMapping,
+  updateGuildYearSettings,
+  updateVerificationYearLevelAdmin,
+  upsertGuildSettings
+} from "../lib/verificationDb";
+import { getCurrentAcademicYearBE, getNextYearLevel, YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
 
 function readField(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -73,4 +83,88 @@ export async function saveFacultyMappingAction(formData: FormData) {
 
   revalidatePath("/settings");
   redirect("/settings?success=faculty-saved");
+}
+
+export async function saveYearSettingsAction(formData: FormData) {
+  requireAdmin();
+
+  const guildId = readField(formData, "guild_id");
+  if (!guildId) {
+    redirect("/settings?error=missing-guild");
+  }
+
+  const yearRoleIds: Record<string, string> = {};
+  for (const option of YEAR_LEVEL_OPTIONS) {
+    const roleId = readField(formData, `year_role_${option.code}`);
+    if (roleId) {
+      yearRoleIds[option.code] = roleId;
+    }
+  }
+
+  const rawMonth = Number.parseInt(readField(formData, "year_auto_promote_month") || "6", 10);
+  const promoteMonth = Number.isFinite(rawMonth) && rawMonth >= 1 && rawMonth <= 12 ? rawMonth : 6;
+
+  await updateGuildYearSettings({
+    guild_id: guildId,
+    year_auto_promote_enabled: readField(formData, "year_auto_promote_enabled") === "on",
+    year_auto_promote_month: promoteMonth,
+    year_role_ids: yearRoleIds
+  });
+
+  revalidatePath("/settings");
+  redirect("/settings?success=year-saved");
+}
+
+export async function runYearPromotionNowAction(formData: FormData) {
+  requireAdmin();
+
+  if (readField(formData, "confirm_promote") !== "on") {
+    redirect("/settings?error=confirm-promote-required");
+  }
+
+  const guildId = readField(formData, "guild_id");
+  if (!guildId) {
+    redirect("/settings?error=missing-guild");
+  }
+
+  const settings = await getGuildSettingsById(guildId);
+  if (!settings) {
+    redirect("/settings?error=missing-settings");
+  }
+
+  const approvedRows = await listApprovedVerifications(guildId);
+  const yearRoleIds = settings.year_role_ids ?? {};
+  let promotedCount = 0;
+
+  for (const row of approvedRows) {
+    if (row.user_type !== "dek_cmu") {
+      continue;
+    }
+    const nextYear = getNextYearLevel(row.year_level, row.faculty_code);
+    if (!nextYear) {
+      continue;
+    }
+
+    const oldRoleId = row.year_level ? yearRoleIds[row.year_level] ?? null : null;
+    const newRoleId = yearRoleIds[nextYear] ?? null;
+
+    await swapYearRoleInDiscord({
+      guildId,
+      newRoleId,
+      oldRoleId,
+      userId: row.discord_user_id
+    });
+    await updateVerificationYearLevelAdmin(row.id, nextYear);
+    promotedCount += 1;
+  }
+
+  const academicYear = getCurrentAcademicYearBE(
+    new Date(),
+    settings.year_auto_promote_month ?? 6
+  );
+  await setLastYearPromotedAcademicYear(guildId, academicYear);
+
+  revalidatePath("/settings");
+  revalidatePath("/verifications");
+  redirect(`/settings?success=years-promoted&count=${promotedCount}`);
 }

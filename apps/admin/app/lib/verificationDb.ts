@@ -11,6 +11,7 @@ export type AdminVerificationRow = {
   status: "pending" | "approved" | "rejected";
   user_type: "dek_cmu" | "outsider";
   verified_at: string | null;
+  year_level: string | null;
 };
 
 export type AdminFacultyRow = {
@@ -30,6 +31,7 @@ export type AdminGuildSettingsRow = {
   allowed_email_domains: string[];
   dek_cmu_role_id: string | null;
   guild_id: string;
+  last_year_promoted_academic_year?: number | null;
   outsider_auto_approve: boolean;
   outsider_role_id: string | null;
   pm25_alert_threshold: number;
@@ -43,6 +45,9 @@ export type AdminGuildSettingsRow = {
   unverified_role_id: string | null;
   verify_channel_id: string | null;
   verify_review_channel_id: string | null;
+  year_auto_promote_enabled?: boolean;
+  year_auto_promote_month?: number;
+  year_role_ids?: Record<string, string> | null;
 };
 
 export type AdminTicketRow = {
@@ -129,15 +134,37 @@ export async function updateVerificationDecision(input: {
   });
 }
 
-export async function revokeVerification(id: string): Promise<void> {
+export async function revokeVerification(id: string, note = "Revoked by admin"): Promise<void> {
   await supabaseRest(`verifications?id=eq.${encodeURIComponent(id)}`, {
     body: JSON.stringify({
       email_hash: null,
-      review_note: "Revoked by admin",
+      review_note: note,
       reviewed_by: "admin-web",
       status: "rejected",
       updated_at: new Date().toISOString(),
-      verified_at: null
+      verified_at: null,
+      year_level: null
+    }),
+    headers: { Prefer: "return=minimal" },
+    method: "PATCH"
+  });
+}
+
+export async function listApprovedVerifications(guildId?: string): Promise<AdminVerificationRow[]> {
+  const guildFilter = guildId ? `&guild_id=eq.${encodeURIComponent(guildId)}` : "";
+  return supabaseRest<AdminVerificationRow[]>(
+    `verifications?status=eq.approved${guildFilter}&order=created_at.desc&limit=1000`
+  );
+}
+
+export async function updateVerificationYearLevelAdmin(
+  id: string,
+  yearLevel: string | null
+): Promise<void> {
+  await supabaseRest(`verifications?id=eq.${encodeURIComponent(id)}`, {
+    body: JSON.stringify({
+      updated_at: new Date().toISOString(),
+      year_level: yearLevel
     }),
     headers: { Prefer: "return=minimal" },
     method: "PATCH"
@@ -181,6 +208,38 @@ export async function upsertGuildSettings(input: AdminGuildSettingsRow): Promise
     }),
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     method: "POST"
+  });
+}
+
+export async function updateGuildYearSettings(input: {
+  guild_id: string;
+  year_auto_promote_enabled: boolean;
+  year_auto_promote_month: number;
+  year_role_ids: Record<string, string>;
+}): Promise<void> {
+  await supabaseRest(`guild_settings?guild_id=eq.${encodeURIComponent(input.guild_id)}`, {
+    body: JSON.stringify({
+      updated_at: new Date().toISOString(),
+      year_auto_promote_enabled: input.year_auto_promote_enabled,
+      year_auto_promote_month: input.year_auto_promote_month,
+      year_role_ids: input.year_role_ids
+    }),
+    headers: { Prefer: "return=minimal" },
+    method: "PATCH"
+  });
+}
+
+export async function setLastYearPromotedAcademicYear(
+  guildId: string,
+  academicYear: number
+): Promise<void> {
+  await supabaseRest(`guild_settings?guild_id=eq.${encodeURIComponent(guildId)}`, {
+    body: JSON.stringify({
+      last_year_promoted_academic_year: academicYear,
+      updated_at: new Date().toISOString()
+    }),
+    headers: { Prefer: "return=minimal" },
+    method: "PATCH"
   });
 }
 

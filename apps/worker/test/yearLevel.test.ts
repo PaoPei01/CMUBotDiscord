@@ -1,0 +1,172 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { WorkerEnv } from "../src/env.js";
+import {
+  getCurrentAcademicYearBE,
+  getMaxBachelorYear,
+  getNextYearLevel,
+  runAnnualYearPromotionCron
+} from "../src/services/yearLevelService.js";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("yearLevelService helpers", () => {
+  it("computes Thai academic year BE around June (UTC+7 boundary)", () => {
+    // 2026-05-31 16:59:59 UTC = 2026-05-31 23:59:59 BKK -> academic year 2568
+    expect(getCurrentAcademicYearBE(new Date("2026-05-31T16:59:59Z"), 6)).toBe(2568);
+    // 2026-05-31 17:00:00 UTC = 2026-06-01 00:00:00 BKK -> academic year 2569
+    expect(getCurrentAcademicYearBE(new Date("2026-05-31T17:00:00Z"), 6)).toBe(2569);
+  });
+
+  it("returns correct max bachelor years and next year transitions by faculty", () => {
+    expect(getMaxBachelorYear("ENG")).toBe(4);
+    expect(getMaxBachelorYear("SCI")).toBe(4);
+    expect(getMaxBachelorYear(null)).toBe(4);
+    expect(getMaxBachelorYear("ARCH")).toBe(5);
+    expect(getMaxBachelorYear("MED")).toBe(6);
+    expect(getMaxBachelorYear("DENT")).toBe(6);
+    expect(getMaxBachelorYear("RX")).toBe(6);
+    expect(getMaxBachelorYear("VET")).toBe(6);
+
+    expect(getNextYearLevel("y1", "ENG")).toBe("y2");
+    expect(getNextYearLevel("y4", "ENG")).toBe("alumni");
+    expect(getNextYearLevel("y4", "ARCH")).toBe("y5");
+    expect(getNextYearLevel("y5", "ARCH")).toBe("alumni");
+    expect(getNextYearLevel("y4", "MED")).toBe("y5");
+    expect(getNextYearLevel("y5", "MED")).toBe("y6");
+    expect(getNextYearLevel("y6", "MED")).toBe("alumni");
+    expect(getNextYearLevel("grad", "ENG")).toBeNull();
+    expect(getNextYearLevel("alumni", "MED")).toBeNull();
+    expect(getNextYearLevel(null, "ENG")).toBeNull();
+  });
+});
+
+describe("runAnnualYearPromotionCron", () => {
+  const env: WorkerEnv = {
+    DISCORD_APPLICATION_ID: "app-1",
+    DISCORD_BOT_TOKEN: "bot-tok",
+    DISCORD_PUBLIC_KEY: "pub-1",
+    SUPABASE_SERVICE_ROLE_KEY: "srk",
+    SUPABASE_URL: "https://example.supabase.co"
+  };
+
+  it("skips guilds when disabled, before promote month, or already promoted", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify([
+          {
+            guild_id: "g-disabled",
+            last_year_promoted_academic_year: 2568,
+            year_auto_promote_enabled: false,
+            year_auto_promote_month: 6
+          },
+          {
+            guild_id: "g-done",
+            last_year_promoted_academic_year: 2569,
+            year_auto_promote_enabled: true,
+            year_auto_promote_month: 6
+          },
+          {
+            guild_id: "g-later",
+            last_year_promoted_academic_year: 2568,
+            year_auto_promote_enabled: true,
+            year_auto_promote_month: 8
+          }
+        ]),
+        { status: 200 }
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runAnnualYearPromotionCron(env, new Date("2026-06-05T01:00:00Z"));
+    expect(result).toEqual({ promotedCount: 0, skippedGuilds: 3 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("promotes eligible Dek CMU members, swaps roles, and records academic year", async () => {
+    const fetchMock = vi
+      .fn()
+      // 1. load guild_settings
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              guild_id: "g1",
+              last_year_promoted_academic_year: 2568,
+              verify_review_channel_id: null,
+              year_auto_promote_enabled: true,
+              year_auto_promote_month: 6,
+              year_role_ids: {
+                alumni: "r-alumni",
+                y1: "r-y1",
+                y2: "r-y2",
+                y4: "r-y4",
+                y5: "r-y5"
+              }
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 2. load verifications
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              discord_user_id: "u-eng",
+              faculty_code: "ENG",
+              guild_id: "g1",
+              id: "v1",
+              status: "approved",
+              user_type: "dek_cmu",
+              year_level: "y1"
+            },
+            {
+              discord_user_id: "u-med",
+              faculty_code: "MED",
+              guild_id: "g1",
+              id: "v2",
+              status: "approved",
+              user_type: "dek_cmu",
+              year_level: "y4"
+            },
+            {
+              discord_user_id: "u-grad",
+              faculty_code: "GRAD",
+              guild_id: "g1",
+              id: "v3",
+              status: "approved",
+              user_type: "dek_cmu",
+              year_level: "grad"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 3-8. role swaps + DB patches for u-eng and u-med + guild_settings patch
+      .mockResolvedValue(new Response(null, { status: 204 }));
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runAnnualYearPromotionCron(env, new Date("2026-06-02T01:00:00Z"));
+    expect(result).toEqual({ promotedCount: 2, skippedGuilds: 0 });
+
+    const calls = fetchMock.mock.calls.map((call) => {
+      const init = call[1] as RequestInit | undefined;
+      return {
+        body: typeof init?.body === "string" ? init.body : "",
+        method: init?.method ?? "GET",
+        url: String(call[0])
+      };
+    });
+
+    expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/u-eng/roles/r-y1"))).toBe(true);
+    expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u-eng/roles/r-y2"))).toBe(true);
+    expect(calls.some((c) => c.method === "PATCH" && c.url.includes("u-eng") && c.body.includes('"y2"'))).toBe(true);
+    expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/u-med/roles/r-y4"))).toBe(true);
+    expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u-med/roles/r-y5"))).toBe(true);
+    expect(calls.some((c) => c.method === "PATCH" && c.url.includes("guild_settings") && c.body.includes("2569"))).toBe(true);
+  });
+});

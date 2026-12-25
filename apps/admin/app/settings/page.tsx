@@ -1,13 +1,19 @@
 import { requireAdmin } from "../lib/auth";
 import { getGuildSettingsById, listFaculties } from "../lib/verificationDb";
-import { saveFacultyMappingAction, saveGuildSettingsAction } from "./actions";
+import { YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
+import {
+  runYearPromotionNowAction,
+  saveFacultyMappingAction,
+  saveGuildSettingsAction,
+  saveYearSettingsAction
+} from "./actions";
 
 const DEFAULT_GUILD_ID = process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
 
 export default async function SettingsPage({
   searchParams
 }: {
-  searchParams?: { error?: string; success?: string };
+  searchParams?: { count?: string; error?: string; success?: string };
 }) {
   requireAdmin();
 
@@ -33,6 +39,15 @@ export default async function SettingsPage({
       ) : null}
       {searchParams?.success === "faculty-saved" ? (
         <div className="message message-success">Faculty Discord mapping updated.</div>
+      ) : null}
+      {searchParams?.success === "year-saved" ? (
+        <div className="message message-success">Year-level role mapping &amp; auto-promote settings saved.</div>
+      ) : null}
+      {searchParams?.success === "years-promoted" ? (
+        <div className="message message-success">
+          Annual year promotion executed: <strong>{searchParams.count ?? "0"}</strong> member(s)
+          promoted.
+        </div>
       ) : null}
       {searchParams?.error ? (
         <div className="message message-error">Failed to save settings ({searchParams.error}).</div>
@@ -180,6 +195,71 @@ export default async function SettingsPage({
           <div>
             <button className="button" type="submit">
               Save Guild Settings
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="panel">
+        <div className="section-heading">
+          <h2>Year-Level Roles &amp; Auto-Promote</h2>
+        </div>
+        <p className="muted">
+          Map Discord Role IDs for student year levels (used by <code>/year</code>, post-verification
+          selection, and the annual auto-promote cron). Standard majors auto-promote up to Year 4;
+          ARCH up to Year 5; MED/DENT/RX/VET up to Year 6 before transitioning to Alumni.{" "}
+          {guildSettings?.last_year_promoted_academic_year
+            ? `Last promoted academic year: BE ${guildSettings.last_year_promoted_academic_year}.`
+            : "Not auto-promoted yet."}
+        </p>
+        <form action={saveYearSettingsAction} className="form-grid">
+          <input name="guild_id" type="hidden" value={guildSettings?.guild_id ?? DEFAULT_GUILD_ID} />
+          {YEAR_LEVEL_OPTIONS.map((option) => (
+            <label key={option.code}>
+              {option.label} ({option.code}) Role ID
+              <input
+                defaultValue={guildSettings?.year_role_ids?.[option.code] ?? ""}
+                name={`year_role_${option.code}`}
+                placeholder={`Discord Role ID for ${option.code}`}
+                type="text"
+              />
+            </label>
+          ))}
+          <label>
+            Auto-Promote Month (1–12, default 6 = June)
+            <input
+              defaultValue={guildSettings?.year_auto_promote_month ?? 6}
+              max={12}
+              min={1}
+              name="year_auto_promote_month"
+              type="number"
+            />
+          </label>
+          <label>
+            <input
+              defaultChecked={guildSettings?.year_auto_promote_enabled ?? true}
+              name="year_auto_promote_enabled"
+              type="checkbox"
+            />{" "}
+            Enable annual auto-promotion (Cloudflare Worker cron)
+          </label>
+          <div>
+            <button className="button" type="submit">
+              Save Year-Level Settings
+            </button>
+          </div>
+        </form>
+
+        <hr style={{ margin: "1.5rem 0", borderColor: "var(--border, #e5e7eb)" }} />
+        <form action={runYearPromotionNowAction} className="form-grid">
+          <input name="guild_id" type="hidden" value={guildSettings?.guild_id ?? DEFAULT_GUILD_ID} />
+          <label>
+            <input name="confirm_promote" required type="checkbox" /> I confirm I want to promote
+            all eligible approved Dek CMU students up one year level right now (e.g. ปี 1 → ปี 2).
+          </label>
+          <div>
+            <button className="button button-secondary" type="submit">
+              Promote Years Now (Manual Run)
             </button>
           </div>
         </form>

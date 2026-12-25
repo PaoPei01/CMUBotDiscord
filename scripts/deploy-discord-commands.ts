@@ -80,6 +80,12 @@ const commands: DiscordCommand[] = [
     name: "faculty",
     options: [],
     type: 1
+  },
+  {
+    description: "เปลี่ยนชั้นปีของคุณ (สำหรับ Dek CMU ที่ยืนยันตัวตนแล้ว)",
+    name: "year",
+    options: [],
+    type: 1
   }
 ];
 

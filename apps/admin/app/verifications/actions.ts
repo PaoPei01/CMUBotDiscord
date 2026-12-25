@@ -9,6 +9,7 @@ import {
   getFacultyByCode,
   getGuildSettingsById,
   getVerificationById,
+  listApprovedVerifications,
   revokeVerification,
   updateVerificationDecision
 } from "../lib/verificationDb";
@@ -76,14 +77,68 @@ export async function revokeVerificationAction(formData: FormData) {
     verification.faculty_code ? getFacultyByCode(verification.faculty_code) : Promise.resolve(null)
   ]);
 
+  const yearRoleId = verification.year_level
+    ? settings?.year_role_ids?.[verification.year_level] ?? null
+    : null;
+
   const syncResult = await revokeVerificationRoles({
     facultyRoleId: faculty?.discord_role_id ?? null,
     guildId: verification.guild_id,
     settings,
-    userId: verification.discord_user_id
+    userId: verification.discord_user_id,
+    yearRoleId
   });
 
   await revokeVerification(id);
   revalidatePath("/verifications");
   redirect(`/verifications?success=revoked&roleSync=${syncResult.status}`);
+}
+
+export async function bulkRevokeApprovedAction(formData: FormData) {
+  requireAdmin();
+
+  if (readField(formData, "confirm_bulk_revoke") !== "on") {
+    redirect("/verifications?error=confirm-required");
+  }
+
+  const approvedRows = await listApprovedVerifications();
+  const settingsCache = new Map<string, Awaited<ReturnType<typeof getGuildSettingsById>>>();
+  const facultyCache = new Map<string, Awaited<ReturnType<typeof getFacultyByCode>>>();
+
+  let revokedCount = 0;
+  let failedSync = 0;
+
+  for (const row of approvedRows) {
+    if (!settingsCache.has(row.guild_id)) {
+      settingsCache.set(row.guild_id, await getGuildSettingsById(row.guild_id));
+    }
+    const settings = settingsCache.get(row.guild_id) ?? null;
+
+    let faculty: Awaited<ReturnType<typeof getFacultyByCode>> = null;
+    if (row.faculty_code) {
+      if (!facultyCache.has(row.faculty_code)) {
+        facultyCache.set(row.faculty_code, await getFacultyByCode(row.faculty_code));
+      }
+      faculty = facultyCache.get(row.faculty_code) ?? null;
+    }
+
+    const yearRoleId = row.year_level ? settings?.year_role_ids?.[row.year_level] ?? null : null;
+    const syncResult = await revokeVerificationRoles({
+      facultyRoleId: faculty?.discord_role_id ?? null,
+      guildId: row.guild_id,
+      settings,
+      userId: row.discord_user_id,
+      yearRoleId
+    });
+    if (syncResult.status === "failed") {
+      failedSync += 1;
+    }
+
+    await revokeVerification(row.id, "Bulk reset by admin");
+    revokedCount += 1;
+  }
+
+  revalidatePath("/verifications");
+  const roleSyncStatus = failedSync > 0 ? "failed" : "synced";
+  redirect(`/verifications?success=bulk-revoked&count=${revokedCount}&roleSync=${roleSyncStatus}`);
 }

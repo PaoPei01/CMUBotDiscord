@@ -6,6 +6,7 @@ export type GuildVerificationSettings = {
   allowed_email_domains: string[];
   dek_cmu_role_id: string | null;
   guild_id: string;
+  last_year_promoted_academic_year?: number | null;
   outsider_auto_approve: boolean;
   outsider_role_id: string | null;
   pm25_alert_threshold?: number | null;
@@ -16,6 +17,9 @@ export type GuildVerificationSettings = {
   unverified_role_id: string | null;
   verify_channel_id: string | null;
   verify_review_channel_id: string | null;
+  year_auto_promote_enabled?: boolean | null;
+  year_auto_promote_month?: number | null;
+  year_role_ids?: Record<string, string> | null;
 };
 
 export type FacultyRecord = {
@@ -53,6 +57,7 @@ export type VerificationRecord = {
   status: "pending" | "approved" | "rejected";
   user_type: "dek_cmu" | "outsider";
   verified_at: string | null;
+  year_level?: string | null;
 };
 
 export const MAX_OTP_ATTEMPTS = 5;
@@ -322,6 +327,25 @@ export async function updateVerificationFaculty(
       body: JSON.stringify({
         faculty_code: facultyCode,
         updated_at: new Date().toISOString()
+      }),
+      headers: { Prefer: "return=minimal" },
+      method: "PATCH"
+    }
+  );
+}
+
+export async function updateVerificationYearLevel(
+  supabase: SupabaseFetchClient,
+  guildId: string,
+  discordUserId: string,
+  yearLevel: string | null
+): Promise<void> {
+  await supabase.request(
+    `verifications?guild_id=eq.${encodeURIComponent(guildId)}&discord_user_id=eq.${encodeURIComponent(discordUserId)}`,
+    {
+      body: JSON.stringify({
+        updated_at: new Date().toISOString(),
+        year_level: yearLevel
       }),
       headers: { Prefer: "return=minimal" },
       method: "PATCH"

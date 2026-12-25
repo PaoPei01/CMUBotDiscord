@@ -16,7 +16,8 @@ import {
   handleVerificationComponentSync,
   handleVerificationModalAsync,
   handleVerificationSelectAsync,
-  handleVerifyPanelCommand
+  handleVerifyPanelCommand,
+  handleYearCommandAsync
 } from "./handlers/verificationHandler.js";
 import {
   handleVoiceActionAsync,
@@ -25,6 +26,7 @@ import {
   handleVoicePanelCommand
 } from "./handlers/voicePanelHandler.js";
 import { runDailyPm25Cron } from "./services/pm25Service.js";
+import { runAnnualYearPromotionCron } from "./services/yearLevelService.js";
 
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
@@ -67,6 +69,11 @@ export default {
 
     if (interaction.type === 2 && interaction.data?.name === "faculty") {
       ctx.waitUntil(handleFacultyCommandAsync(interaction, env));
+      return deferredDiscordResponse(true);
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "year") {
+      ctx.waitUntil(handleYearCommandAsync(interaction, env));
       return deferredDiscordResponse(true);
     }
 
@@ -142,6 +149,6 @@ export default {
   },
 
   scheduled(_controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): void {
-    ctx.waitUntil(runDailyPm25Cron(env));
+    ctx.waitUntil(Promise.allSettled([runDailyPm25Cron(env), runAnnualYearPromotionCron(env)]));
   }
 };

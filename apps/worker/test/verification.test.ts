@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildClusterSelectRow,
   buildVerificationPanelPayload,
+  buildYearSelectRow,
   handleFacultyCommandAsync,
   handleVerificationComponentSync,
-  handleVerifyPanelCommand
+  handleVerificationSelectAsync,
+  handleVerifyPanelCommand,
+  handleYearCommandAsync
 } from "../src/handlers/verificationHandler.js";
 import type { WorkerEnv } from "../src/env.js";
 
@@ -66,6 +69,13 @@ describe("verificationHandler sync responses", () => {
     expect(select?.type).toBe(3);
     if (select?.type === 3) {
       expect(select.options).toHaveLength(3);
+    }
+
+    const yearRow = buildYearSelectRow();
+    const yearSelect = yearRow.components[0];
+    expect(yearSelect?.type).toBe(3);
+    if (yearSelect?.type === 3) {
+      expect(yearSelect.options).toHaveLength(8);
     }
   });
 
@@ -195,5 +205,150 @@ describe("handleFacultyCommandAsync", () => {
     const body = typeof patchCall[1].body === "string" ? patchCall[1].body : "";
     expect(body).toContain("verify:select_cluster");
     expect(body).toContain("ENG");
+  });
+});
+
+describe("handleYearCommandAsync and verify:select_year", () => {
+  const env: WorkerEnv = {
+    DISCORD_APPLICATION_ID: "app-1",
+    DISCORD_BOT_TOKEN: "bot-tok",
+    DISCORD_PUBLIC_KEY: "pub-1",
+    SUPABASE_SERVICE_ROLE_KEY: "srk",
+    SUPABASE_URL: "https://example.supabase.co"
+  };
+
+  it("rejects outsider users for /year", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              discord_user_id: "u1",
+              faculty_code: null,
+              guild_id: "g1",
+              status: "approved",
+              user_type: "outsider",
+              year_level: null
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleYearCommandAsync(
+      {
+        application_id: "app-1",
+        guild_id: "g1",
+        id: "i1",
+        member: { user: { id: "u1" } },
+        token: "tok-1",
+        type: 2
+      },
+      env
+    );
+
+    const patchCall = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(patchCall[1].body).toContain("Dek CMU");
+  });
+
+  it("shows the year select menu for approved Dek CMU users", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              discord_user_id: "u2",
+              faculty_code: "ENG",
+              guild_id: "g1",
+              status: "approved",
+              user_type: "dek_cmu",
+              year_level: "y2"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleYearCommandAsync(
+      {
+        application_id: "app-1",
+        guild_id: "g1",
+        id: "i2",
+        member: { user: { id: "u2" } },
+        token: "tok-2",
+        type: 2
+      },
+      env
+    );
+
+    const patchCall = fetchMock.mock.calls[1] as [string, RequestInit];
+    const body = typeof patchCall[1].body === "string" ? patchCall[1].body : "";
+    expect(body).toContain("verify:select_year");
+    expect(body).toContain("ปี 2");
+  });
+
+  it("swaps old/new year roles and persists year_level on verify:select_year", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              discord_user_id: "u2",
+              faculty_code: "ENG",
+              guild_id: "g1",
+              status: "approved",
+              user_type: "dek_cmu",
+              year_level: "y1"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              guild_id: "g1",
+              year_role_ids: { y1: "r-y1", y2: "r-y2" }
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleVerificationSelectAsync(
+      {
+        application_id: "app-1",
+        data: { custom_id: "verify:select_year", values: ["y2"] },
+        guild_id: "g1",
+        id: "i3",
+        member: { user: { id: "u2" } },
+        token: "tok-3",
+        type: 3
+      },
+      env
+    );
+
+    const calls = fetchMock.mock.calls.map((call) => {
+      const init = call[1] as RequestInit | undefined;
+      return {
+        body: typeof init?.body === "string" ? init.body : "",
+        method: init?.method ?? "GET",
+        url: String(call[0])
+      };
+    });
+
+    expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/u2/roles/r-y1"))).toBe(true);
+    expect(calls.some((c) => c.method === "PUT" && c.url.includes("/u2/roles/r-y2"))).toBe(true);
+    expect(calls.some((c) => c.method === "PATCH" && c.url.includes("verifications") && c.body.includes('"y2"'))).toBe(true);
   });
 });

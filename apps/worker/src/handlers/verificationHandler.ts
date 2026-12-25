@@ -25,9 +25,15 @@ import {
   sendVerificationOtpEmail,
   sha256Hex,
   updateVerificationFaculty,
+  updateVerificationYearLevel,
   upsertVerification,
   consumeOtpRecord
 } from "../services/verificationService.js";
+import {
+  getYearLevelLabel,
+  isValidYearLevel,
+  YEAR_LEVEL_OPTIONS
+} from "../services/yearLevelService.js";
 
 const ADMINISTRATOR_BIT = 0x8n;
 
@@ -146,6 +152,24 @@ export function buildClusterSelectRow(): DiscordActionRowComponent {
   };
 }
 
+export function buildYearSelectRow(): DiscordActionRowComponent {
+  return {
+    components: [
+      {
+        custom_id: "verify:select_year",
+        options: YEAR_LEVEL_OPTIONS.map((option) => ({
+          description: option.description,
+          label: option.label,
+          value: option.code
+        })),
+        placeholder: "เลือกชั้นปีของคุณ (เปลี่ยนเองได้ทุกเมื่อด้วย /year)...",
+        type: 3
+      }
+    ],
+    type: 1
+  };
+}
+
 export function handleVerifyPanelCommand(interaction: DiscordInteraction): Response {
   if (!hasAdministratorPermission(interaction)) {
     return ephemeralDiscordResponse("คำสั่งนี้ใช้ได้เฉพาะผู้ดูแลระบบ (Administrator) เท่านั้นครับ");
@@ -208,6 +232,62 @@ export async function handleFacultyCommandAsync(
     await editOriginalInteractionResponse({
       applicationId: interaction.application_id,
       payload: { content: "เกิดข้อผิดพลาดระหว่างโหลดข้อมูลสังกัด กรุณาลองใหม่อีกครั้งครับ" },
+      token: interaction.token
+    });
+  }
+}
+
+export async function handleYearCommandAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  const guildId = interaction.guild_id;
+  const userId = getInteractionUserId(interaction);
+
+  if (!guildId || !userId) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "คำสั่งนี้ต้องใช้งานภายในเซิร์ฟเวอร์เท่านั้นครับ" },
+      token: interaction.token
+    });
+    return;
+  }
+
+  const supabase = createSupabaseClient(env);
+
+  try {
+    const verification = await getVerificationByUser(supabase, guildId, userId);
+    if (!verification || verification.status !== "approved" || verification.user_type !== "dek_cmu") {
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          content:
+            "❌ คำสั่งนี้ใช้ได้เฉพาะนักศึกษา มช. (Dek CMU) ที่ยืนยันตัวตนแล้วเท่านั้นครับ กรุณายืนยันตัวตนที่ห้อง #✔-ยืนยันตัวตน ก่อน"
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
+    const currentLabel = verification.year_level
+      ? ` (ชั้นปีปัจจุบัน: **${getYearLevelLabel(verification.year_level)}**)`
+      : "";
+
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        components: [buildYearSelectRow()],
+        content: `🗓️ เลือกชั้นปีของคุณด้านล่าง${currentLabel} ระบบจะสลับยศชั้นปีให้อัตโนมัติ และจะเลื่อนชั้นปีให้อัตโนมัติเมื่อขึ้นปีการศึกษาใหม่ครับ:`
+      },
+      token: interaction.token
+    });
+  } catch (error) {
+    console.error("Year command error", {
+      error: error instanceof Error ? error.message : String(error)
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "เกิดข้อผิดพลาดระหว่างโหลดข้อมูลชั้นปี กรุณาลองใหม่อีกครั้งครับ" },
       token: interaction.token
     });
   }
@@ -469,8 +549,72 @@ export async function handleVerificationSelectAsync(
       await editOriginalInteractionResponse({
         applicationId: interaction.application_id,
         payload: {
+          components: [buildYearSelectRow()],
+          content: `✅ บันทึกสังกัด **${faculty.name_th} (${faculty.code})** เรียบร้อย${roleNote}!${siteLine}\n\n🗓️ เลือกชั้นปีของคุณด้านล่างได้เลยครับ (สามารถเปลี่ยนเองได้ภายหลังด้วย \`/year\` และระบบจะเลื่อนชั้นปีให้อัตโนมัติทุกปีการศึกษาใหม่)`
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
+    if (customId === "verify:select_year") {
+      if (!isValidYearLevel(selectedValue)) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: { content: "ไม่พบชั้นปีที่เลือก กรุณาลองใหม่อีกครั้งครับ" },
+          token: interaction.token
+        });
+        return;
+      }
+
+      const previous = await getVerificationByUser(supabase, guildId, userId);
+      if (!previous || previous.status !== "approved" || previous.user_type !== "dek_cmu") {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content:
+              "❌ กรุณายืนยันตัวตนเป็นนักศึกษา มช. (Dek CMU) ที่ห้อง #✔-ยืนยันตัวตน ก่อนเลือกชั้นปีครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      const settings = await getGuildSettings(supabase, guildId);
+      const yearRoleIds = settings?.year_role_ids ?? {};
+      const oldRoleId = previous.year_level ? yearRoleIds[previous.year_level] : undefined;
+      const newRoleId = yearRoleIds[selectedValue];
+      let roleNote = "";
+
+      if (env.DISCORD_BOT_TOKEN) {
+        if (oldRoleId && oldRoleId !== newRoleId) {
+          await removeGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: oldRoleId,
+            userId
+          });
+        }
+        if (newRoleId) {
+          await addGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: newRoleId,
+            userId
+          });
+          roleNote = oldRoleId && oldRoleId !== newRoleId
+            ? " และสลับยศชั้นปีให้เรียบร้อยแล้ว"
+            : " และมอบยศชั้นปีให้เรียบร้อยแล้ว";
+        }
+      }
+
+      await updateVerificationYearLevel(supabase, guildId, userId, selectedValue);
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
           components: [],
-          content: `✅ บันทึกสังกัด **${faculty.name_th} (${faculty.code})** เรียบร้อย${roleNote}!${siteLine}\nยินดีต้อนรับสู่บ้าน Hello CMU ครับ 💜🐘`
+          content: `✅ บันทึกชั้นปี **${getYearLevelLabel(selectedValue)}** เรียบร้อย${roleNote}!\n💡 คุณสามารถเปลี่ยนชั้นปีเองได้ทุกเมื่อด้วยคำสั่ง \`/year\` และระบบจะเลื่อนชั้นปีให้อัตโนมัติเมื่อขึ้นปีการศึกษาใหม่ครับ 💜🐘`
         },
         token: interaction.token
       });

@@ -115,7 +115,8 @@ export async function revokeVerificationRoles({
   facultyRoleId,
   guildId,
   settings,
-  userId
+  userId,
+  yearRoleId
 }: {
   facultyRoleId: string | null;
   guildId: string;
@@ -125,6 +126,7 @@ export async function revokeVerificationRoles({
     unverified_role_id: string | null;
   } | null;
   userId: string;
+  yearRoleId?: string | null;
 }): Promise<{ note: string; status: "synced" | "skipped" | "failed" }> {
   const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
   if (!botToken) {
@@ -150,11 +152,45 @@ export async function revokeVerificationRoles({
     if (facultyRoleId) {
       await removeRole({ botToken, guildId, roleId: facultyRoleId, userId });
     }
+    if (yearRoleId) {
+      await removeRole({ botToken, guildId, roleId: yearRoleId, userId });
+    }
     if (settings.unverified_role_id) {
       await addRole({ botToken, guildId, roleId: settings.unverified_role_id, userId });
     }
 
     return { note: "Verification roles revoked in Discord", status: "synced" };
+  } catch (error) {
+    return {
+      note: error instanceof Error ? error.message : String(error),
+      status: "failed"
+    };
+  }
+}
+
+export async function swapYearRoleInDiscord({
+  guildId,
+  newRoleId,
+  oldRoleId,
+  userId
+}: {
+  guildId: string;
+  newRoleId: string | null;
+  oldRoleId: string | null;
+  userId: string;
+}): Promise<{ note: string; status: "synced" | "skipped" | "failed" }> {
+  const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
+  if (!botToken) {
+    return { note: "DISCORD_BOT_TOKEN is not set on Vercel", status: "skipped" };
+  }
+  try {
+    if (oldRoleId && oldRoleId !== newRoleId) {
+      await removeRole({ botToken, guildId, roleId: oldRoleId, userId });
+    }
+    if (newRoleId) {
+      await addRole({ botToken, guildId, roleId: newRoleId, userId });
+    }
+    return { note: "Year role swapped", status: "synced" };
   } catch (error) {
     return {
       note: error instanceof Error ? error.message : String(error),

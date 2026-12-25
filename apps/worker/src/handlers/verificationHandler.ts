@@ -340,10 +340,9 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
           components: [
             {
               custom_id: "student_prefix",
-              label: "รหัส นศ. 5 หลักแรก (ไม่บังคับ — ห้ามใส่ 9 หลัก)",
+              label: "รหัส นศ. 5 หลักแรก (ไม่บังคับ)",
               max_length: 12,
-              min_length: 0,
-              placeholder: "เช่น 67061 (เว้นว่างไว้เพื่อเลือกคณะและชั้นปีเองได้)",
+              placeholder: "เช่น 67061 (ห้ามใส่ 9 หลัก / เว้นว่างได้)",
               required: false,
               style: 1,
               type: 4
@@ -460,7 +459,7 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
           components: [
             {
               custom_id: "profile_hint",
-              label: "สถานะ + คณะ + ปีที่เข้า (เช่น ศิษย์เก่า วิศวะ 62)",
+              label: "สถานะ คณะ และปีที่เข้า",
               max_length: 100,
               min_length: 2,
               placeholder: "เช่น ศิษย์เก่า วิศวะ 62 / นักศึกษาใหม่ ยังไม่ได้รับเมล",
@@ -475,7 +474,7 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
           components: [
             {
               custom_id: "reason",
-              label: "เหตุผล/ปัญหา (ห้ามส่งเลขบัตร ปชช./รหัส 9 หลัก)",
+              label: "เหตุผล (ห้ามส่งเลขบัตร/รหัส 9 หลัก)",
               max_length: 400,
               min_length: 5,
               placeholder: "เช่น อีเมล มช. หมดอายุหลังจบการศึกษา / ไม่ได้รับรหัส OTP",

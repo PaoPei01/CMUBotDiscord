@@ -127,9 +127,24 @@ describe("verificationHandler sync responses", () => {
         type: 3
       });
       expect(response).not.toBeNull();
-      const body: { data?: { components?: Array<{ components: Array<{ custom_id: string }> }>; custom_id?: string }; type: number } | undefined =
-        await response?.json();
+      const body: {
+        data?: {
+          components?: Array<{
+            components: Array<{ custom_id: string; label?: string; placeholder?: string }>;
+          }>;
+          custom_id?: string;
+          title?: string;
+        };
+        type: number;
+      } | undefined = await response?.json();
       expect(body?.type).toBe(9);
+      expect((body?.data?.title ?? "").length).toBeLessThanOrEqual(45);
+      for (const row of body?.data?.components ?? []) {
+        for (const field of row.components) {
+          expect((field.label ?? "").length).toBeLessThanOrEqual(45);
+          expect((field.placeholder ?? "").length).toBeLessThanOrEqual(100);
+        }
+      }
       if (customId === "verify:start_cmu") {
         expect(body?.data?.components?.some((r) => r.components[0]?.custom_id === "student_prefix")).toBe(true);
       }

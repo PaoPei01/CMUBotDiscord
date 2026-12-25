@@ -5,3 +5,7 @@ compatibility_date = "2026-06-02"
 [vars]
 AI_PROVIDER = "gemini"
 GEMINI_MODEL = "gemini-2.5-flash"
+
+[triggers]
+# 01:00 UTC = 08:00 Asia/Bangkok (Daily CMU PM2.5 Morning Report)
+crons = ["0 1 * * *"]

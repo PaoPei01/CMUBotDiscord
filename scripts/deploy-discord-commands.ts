@@ -6,6 +6,7 @@ type DiscordCommandOption = {
 };
 
 type DiscordCommand = {
+  default_member_permissions?: string;
   description: string;
   name: string;
   options: DiscordCommandOption[];
@@ -45,6 +46,26 @@ const commands: DiscordCommand[] = [
         type: 3
       }
     ],
+    type: 1
+  },
+  {
+    default_member_permissions: "8",
+    description: "โพสต์แผงปุ่มยืนยันตัวตนอัตโนมัติ (เฉพาะแอดมิน)",
+    name: "verify-panel",
+    options: [],
+    type: 1
+  },
+  {
+    default_member_permissions: "8",
+    description: "โพสต์แผงปุ่มเปิดตั๋วติดต่อแอดมิน (เฉพาะแอดมิน)",
+    name: "ticket-panel",
+    options: [],
+    type: 1
+  },
+  {
+    description: "เช็กค่าฝุ่น PM2.5 ล่าสุดที่มหาวิทยาลัยเชียงใหม่",
+    name: "pm25",
+    options: [],
     type: 1
   }
 ];

@@ -43,3 +43,5 @@ tmp/
 temp/
 .cache/
 *.tsbuildinfo
+.vercel
+.env*

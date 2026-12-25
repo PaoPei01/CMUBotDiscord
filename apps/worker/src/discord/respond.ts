@@ -10,22 +10,49 @@ export function jsonResponse(payload: unknown, init: ResponseInit = {}): Respons
   });
 }
 
-export function deferredDiscordResponse(): Response {
+export function deferredDiscordResponse(ephemeral = false): Response {
   return jsonResponse({
-    data: {
-      content: "กำลังค้นหาข้อมูลจากฐานความรู้..."
-    },
+    data: ephemeral
+      ? {
+          flags: 64
+        }
+      : {
+          content: "กำลังค้นหาข้อมูลจากฐานความรู้..."
+        },
     type: 5
   });
 }
 
-export function ephemeralDiscordResponse(content: string): Response {
+export function ephemeralDiscordResponse(
+  content: string,
+  extra: Pick<DiscordWebhookPayload, "components" | "embeds"> = {}
+): Response {
   return jsonResponse({
     data: {
+      ...extra,
       content,
       flags: 64
     },
     type: 4
+  });
+}
+
+export function modalDiscordResponse({
+  components,
+  customId,
+  title
+}: {
+  components: NonNullable<DiscordWebhookPayload["components"]>;
+  customId: string;
+  title: string;
+}): Response {
+  return jsonResponse({
+    data: {
+      components,
+      custom_id: customId,
+      title
+    },
+    type: 9
   });
 }
 

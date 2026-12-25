@@ -1,7 +1,20 @@
+export type DiscordModalSubmittedComponent = {
+  custom_id?: string;
+  type: number;
+  value?: string;
+};
+
+export type DiscordModalSubmittedRow = {
+  components: DiscordModalSubmittedComponent[];
+  type: number;
+};
+
 export type DiscordInteraction = {
   application_id: string;
+  channel_id?: string;
   data?: {
     component_type?: number;
+    components?: DiscordModalSubmittedRow[];
     custom_id?: string;
     name?: string;
     options?: Array<{
@@ -9,10 +22,13 @@ export type DiscordInteraction = {
       type: number;
       value?: string;
     }>;
+    values?: string[];
   };
   guild_id?: string;
   id: string;
   member?: {
+    permissions?: string;
+    roles?: string[];
     user?: {
       id: string;
     };
@@ -47,8 +63,36 @@ export type DiscordButtonComponent = {
   type: 2;
 };
 
+export type DiscordSelectOption = {
+  description?: string;
+  label: string;
+  value: string;
+};
+
+export type DiscordStringSelectComponent = {
+  custom_id: string;
+  max_values?: number;
+  min_values?: number;
+  options: DiscordSelectOption[];
+  placeholder?: string;
+  type: 3;
+};
+
+export type DiscordTextInputComponent = {
+  custom_id: string;
+  label: string;
+  max_length?: number;
+  min_length?: number;
+  placeholder?: string;
+  required?: boolean;
+  style: 1 | 2;
+  type: 4;
+};
+
 export type DiscordActionRowComponent = {
-  components: DiscordButtonComponent[];
+  components: Array<
+    DiscordButtonComponent | DiscordStringSelectComponent | DiscordTextInputComponent
+  >;
   type: 1;
 };
 

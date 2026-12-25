@@ -1,0 +1,736 @@
+import type { WorkerEnv } from "../env.js";
+import {
+  editOriginalInteractionResponse,
+  ephemeralDiscordResponse,
+  jsonResponse,
+  modalDiscordResponse
+} from "../discord/respond.js";
+import type { DiscordActionRowComponent, DiscordInteraction } from "../discord/types.js";
+import { addGuildMemberRole, removeGuildMemberRole, sendChannelMessage } from "../services/discordRest.js";
+import { createSupabaseClient } from "../services/supabaseClient.js";
+import {
+  createOtpRecord,
+  type FacultyCluster,
+  findApprovedVerificationByEmailHash,
+  generateOtpCode,
+  getFacultyByCode,
+  getGuildSettings,
+  getLatestActiveOtp,
+  incrementOtpAttempts,
+  listFacultiesByCluster,
+  MAX_OTP_ATTEMPTS,
+  normalizeAndValidateEmail,
+  OTP_EXPIRY_MINUTES,
+  sendVerificationOtpEmail,
+  sha256Hex,
+  updateVerificationFaculty,
+  upsertVerification,
+  consumeOtpRecord
+} from "../services/verificationService.js";
+
+const ADMINISTRATOR_BIT = 0x8n;
+
+function getInteractionUserId(interaction: DiscordInteraction): string | null {
+  return interaction.member?.user?.id ?? interaction.user?.id ?? null;
+}
+
+function hasAdministratorPermission(interaction: DiscordInteraction): boolean {
+  const raw = interaction.member?.permissions;
+  if (!raw) {
+    return false;
+  }
+
+  try {
+    return (BigInt(raw) & ADMINISTRATOR_BIT) === ADMINISTRATOR_BIT;
+  } catch {
+    return false;
+  }
+}
+
+function getModalValue(interaction: DiscordInteraction, fieldId: string): string {
+  for (const row of interaction.data?.components ?? []) {
+    for (const component of row.components) {
+      if (component.custom_id === fieldId) {
+        return component.value?.trim() ?? "";
+      }
+    }
+  }
+  return "";
+}
+
+export function buildVerificationPanelPayload(): {
+  components: DiscordActionRowComponent[];
+  embeds: Array<{ color: number; description: string; fields: Array<{ name: string; value: string }>; title: string }>;
+} {
+  return {
+    components: [
+      {
+        components: [
+          {
+            custom_id: "verify:start_cmu",
+            label: "🎓 นักศึกษา มช. (@cmu.ac.th)",
+            style: 1,
+            type: 2
+          },
+          {
+            custom_id: "verify:start_outsider",
+            label: "👋 บุคคลภายนอก / เฟรชชี่ยังไม่มีเมล",
+            style: 2,
+            type: 2
+          },
+          {
+            custom_id: "verify:start_special",
+            label: "🛠️ เคสพิเศษ / อีเมลมีปัญหา",
+            style: 2,
+            type: 2
+          }
+        ],
+        type: 1
+      }
+    ],
+    embeds: [
+      {
+        color: 0x7c3aed,
+        description:
+          "ระบบยืนยันตัวตนอัตโนมัติของ **Hello CMU (Unofficial)** ใช้เวลาไม่ถึง 1 นาที ไม่ต้องรอแอดมินอนุมัติ เลือกปุ่มที่ตรงกับสถานะของคุณด้านล่างได้เลยครับ:",
+        fields: [
+          {
+            name: "1️⃣ นักศึกษา มช. (`Dek CMU`)",
+            value:
+              "ใช้อีเมล `@cmu.ac.th` รับรหัส OTP 6 หลัก → ยืนยันเสร็จระบบแจกยศ `Dek CMU` + ให้เลือกคณะทันที (ระบบเก็บเฉพาะค่า Hash ไม่เก็บอีเมลจริง)"
+          },
+          {
+            name: "2️⃣ บุคคลภายนอก / เฟรชชี่ที่ยังไม่มีเมล มช.",
+            value:
+              "กรอกชื่อเล่นและยอมรับกฎ → ระบบแจกยศ `Outsider` ทันที (เฟรชชี่สามารถกดปุ่ม 1 อัปเกรดเป็น `Dek CMU` เองได้ทุกเมื่อที่ได้เมล มช.)"
+          },
+          {
+            name: "3️⃣ เคสพิเศษ / ศิษย์เก่า / อีเมลมีปัญหา",
+            value: "ส่งข้อมูลให้ทีมงานช่วยตรวจสอบเฉพาะกรณีที่ไม่สามารถใช้ปุ่ม 1 หรือ 2 ได้"
+          }
+        ],
+        title: "💜 ยืนยันตัวตนเข้าใช้งาน Hello CMU"
+      }
+    ]
+  };
+}
+
+export function buildClusterSelectRow(): DiscordActionRowComponent {
+  return {
+    components: [
+      {
+        custom_id: "verify:select_cluster",
+        options: [
+          {
+            description: "แพทย์, ทันตะ, พยาบาล, เภสัช, เทคนิคฯ, สัตวแพทย์, สาธารณสุข",
+            label: "🩺 กลุ่มวิทยาศาสตร์สุขภาพ",
+            value: "health"
+          },
+          {
+            description: "วิทยา, วิศวะ, เกษตร, อุตฯเกษตร, สถาปัตย์, CAMT, ICDI, BMEI",
+            label: "🔬 กลุ่มวิทยาศาสตร์-เทคโนโลยีและเกษตร",
+            value: "sci_tech"
+          },
+          {
+            description: "มนุษย์, สังคม, ศึกษา, วิจิตร, เศรษฐ, บริหาร, สื่อสาร, นิติ, รัฐศาสตร์, MIdS",
+            label: "📚 กลุ่มมนุษย์-สังคมศาสตร์และสหวิทยาการ",
+            value: "hum_soc"
+          }
+        ],
+        placeholder: "เลือกกลุ่มสายวิชาเพื่อรับยศคณะของคุณ...",
+        type: 3
+      }
+    ],
+    type: 1
+  };
+}
+
+export function handleVerifyPanelCommand(interaction: DiscordInteraction): Response {
+  if (!hasAdministratorPermission(interaction)) {
+    return ephemeralDiscordResponse("คำสั่งนี้ใช้ได้เฉพาะผู้ดูแลระบบ (Administrator) เท่านั้นครับ");
+  }
+
+  return jsonResponse({
+    data: buildVerificationPanelPayload(),
+    type: 4
+  });
+}
+
+export function handleVerificationComponentSync(interaction: DiscordInteraction): Response | null {
+  const customId = interaction.data?.custom_id ?? "";
+
+  if (customId === "verify:start_cmu") {
+    return modalDiscordResponse({
+      components: [
+        {
+          components: [
+            {
+              custom_id: "email",
+              label: "อีเมลมหาวิทยาลัย (@cmu.ac.th)",
+              max_length: 120,
+              min_length: 10,
+              placeholder: "เช่น somchai_k@cmu.ac.th",
+              required: true,
+              style: 1,
+              type: 4
+            }
+          ],
+          type: 1
+        },
+        {
+          components: [
+            {
+              custom_id: "nickname",
+              label: "ชื่อเล่นของคุณ",
+              max_length: 50,
+              min_length: 1,
+              placeholder: "เช่น ปั้น, มิ้นท์",
+              required: true,
+              style: 1,
+              type: 4
+            }
+          ],
+          type: 1
+        }
+      ],
+      customId: "verify:modal_cmu_email",
+      title: "ยืนยันตัวตนนักศึกษา มช. (@cmu.ac.th)"
+    });
+  }
+
+  if (customId === "verify:open_otp_modal") {
+    return modalDiscordResponse({
+      components: [
+        {
+          components: [
+            {
+              custom_id: "otp",
+              label: "รหัส OTP 6 หลักจากอีเมล @cmu.ac.th",
+              max_length: 6,
+              min_length: 6,
+              placeholder: "กรอกตัวเลข 6 หลัก เช่น 482910",
+              required: true,
+              style: 1,
+              type: 4
+            }
+          ],
+          type: 1
+        }
+      ],
+      customId: "verify:modal_cmu_otp",
+      title: "กรอกรหัส OTP ยืนยันตัวตน มช."
+    });
+  }
+
+  if (customId === "verify:start_outsider") {
+    return modalDiscordResponse({
+      components: [
+        {
+          components: [
+            {
+              custom_id: "nickname",
+              label: "ชื่อเล่นของคุณ",
+              max_length: 50,
+              min_length: 1,
+              placeholder: "เช่น ต้นกล้า",
+              required: true,
+              style: 1,
+              type: 4
+            }
+          ],
+          type: 1
+        },
+        {
+          components: [
+            {
+              custom_id: "source_note",
+              label: "รู้จักเซิร์ฟเวอร์จากไหน + ยอมรับกฎหรือไม่",
+              max_length: 200,
+              min_length: 2,
+              placeholder: "เช่น เพื่อนชวน / เป็นว่าที่เฟรชชี่ มช. ยอมรับกฎครับ",
+              required: true,
+              style: 2,
+              type: 4
+            }
+          ],
+          type: 1
+        }
+      ],
+      customId: "verify:modal_outsider",
+      title: "ยืนยันตัวตนบุคคลภายนอก (Outsider)"
+    });
+  }
+
+  if (customId === "verify:start_special") {
+    return modalDiscordResponse({
+      components: [
+        {
+          components: [
+            {
+              custom_id: "nickname",
+              label: "ชื่อเล่น / คณะ / รหัสปี",
+              max_length: 80,
+              min_length: 2,
+              placeholder: "เช่น บอส วิศวะ 64 (ศิษย์เก่า)",
+              required: true,
+              style: 1,
+              type: 4
+            }
+          ],
+          type: 1
+        },
+        {
+          components: [
+            {
+              custom_id: "reason",
+              label: "รายละเอียดปัญหาหรือเหตุผลที่ขอตรวจโดยแอดมิน",
+              max_length: 400,
+              min_length: 5,
+              placeholder: "เช่น อีเมล มช. หมดอายุหลังจบการศึกษา / ไม่ได้รับรหัส OTP",
+              required: true,
+              style: 2,
+              type: 4
+            }
+          ],
+          type: 1
+        }
+      ],
+      customId: "verify:modal_special",
+      title: "แจ้งเคสพิเศษให้แอดมินช่วยตรวจสอบ"
+    });
+  }
+
+  return null;
+}
+
+export async function handleVerificationSelectAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  const customId = interaction.data?.custom_id ?? "";
+  const guildId = interaction.guild_id;
+  const userId = getInteractionUserId(interaction);
+  const selectedValue = interaction.data?.values?.[0] ?? "";
+
+  if (!guildId || !userId || !selectedValue) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "ไม่สามารถอ่านข้อมูลที่เลือกได้ กรุณาลองใหม่อีกครั้งครับ" },
+      token: interaction.token
+    });
+    return;
+  }
+
+  const supabase = createSupabaseClient(env);
+
+  try {
+    if (customId === "verify:select_cluster") {
+      const cluster = selectedValue as FacultyCluster;
+      const faculties = await listFacultiesByCluster(supabase, cluster);
+
+      if (faculties.length === 0) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: { content: "ยังไม่พบข้อมูลคณะในกลุ่มนี้ในฐานข้อมูล กรุณาแจ้งแอดมินครับ" },
+          token: interaction.token
+        });
+        return;
+      }
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          components: [
+            {
+              components: [
+                {
+                  custom_id: "verify:select_faculty",
+                  options: faculties.slice(0, 25).map((faculty) => ({
+                    description: faculty.name_en.slice(0, 100),
+                    label: `${faculty.name_th} (${faculty.code})`.slice(0, 100),
+                    value: faculty.code
+                  })),
+                  placeholder: "เลือกคณะ / วิทยาลัย / สถาบันของคุณ...",
+                  type: 3
+                }
+              ],
+              type: 1
+            }
+          ],
+          content: "เลือกคณะ / วิทยาลัย / สถาบันของคุณจากรายการด้านล่างได้เลยครับ:"
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
+    if (customId === "verify:select_faculty") {
+      const faculty = await getFacultyByCode(supabase, selectedValue);
+      if (!faculty) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: { content: "ไม่พบข้อมูลคณะที่เลือก กรุณาลองใหม่อีกครั้งครับ" },
+          token: interaction.token
+        });
+        return;
+      }
+
+      await updateVerificationFaculty(supabase, guildId, userId, faculty.code);
+
+      let roleNote = "";
+      if (faculty.discord_role_id && env.DISCORD_BOT_TOKEN) {
+        await addGuildMemberRole({
+          botToken: env.DISCORD_BOT_TOKEN,
+          guildId,
+          roleId: faculty.discord_role_id,
+          userId
+        });
+        roleNote = " และระบบมอบยศคณะให้เรียบร้อยแล้ว";
+      }
+
+      const siteLine = faculty.official_url ? `\n🔗 เว็บไซต์ทางการ: ${faculty.official_url}` : "";
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          components: [],
+          content: `✅ บันทึกสังกัด **${faculty.name_th} (${faculty.code})** เรียบร้อย${roleNote}!${siteLine}\nยินดีต้อนรับสู่บ้าน Hello CMU ครับ 💜🐘`
+        },
+        token: interaction.token
+      });
+    }
+  } catch (error) {
+    console.error("Verification select handler error", {
+      customId,
+      error: error instanceof Error ? error.message : String(error)
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        content: "เกิดข้อผิดพลาดระหว่างบันทึกข้อมูลคณะ กรุณาลองใหม่อีกครั้งหรือแจ้งแอดมินครับ"
+      },
+      token: interaction.token
+    });
+  }
+}
+
+export async function handleVerificationModalAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  const customId = interaction.data?.custom_id ?? "";
+  const guildId = interaction.guild_id;
+  const userId = getInteractionUserId(interaction);
+
+  if (!guildId || !userId) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "คำสั่งนี้ต้องใช้งานภายในเซิร์ฟเวอร์เท่านั้นครับ" },
+      token: interaction.token
+    });
+    return;
+  }
+
+  const supabase = createSupabaseClient(env);
+
+  try {
+    const settings = await getGuildSettings(supabase, guildId);
+
+    if (customId === "verify:modal_cmu_email") {
+      const rawEmail = getModalValue(interaction, "email");
+      const nickname = getModalValue(interaction, "nickname");
+      const validated = normalizeAndValidateEmail(
+        rawEmail,
+        settings?.allowed_email_domains ?? ["cmu.ac.th"]
+      );
+
+      if (!validated.ok) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: { content: `❌ ${validated.reason}` },
+          token: interaction.token
+        });
+        return;
+      }
+
+      const salt = env.VERIFICATION_HASH_SALT ?? guildId;
+      const emailHash = await sha256Hex(validated.email, salt);
+      const existing = await findApprovedVerificationByEmailHash(supabase, guildId, emailHash);
+
+      if (existing && existing.discord_user_id !== userId) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content:
+              "❌ อีเมลนี้ถูกใช้ยืนยันตัวตนกับบัญชี Discord อื่นไปแล้ว หากคุณเปลี่ยนบัญชีกรุณากดปุ่ม **เคสพิเศษ / อีเมลมีปัญหา** เพื่อให้แอดมินช่วยตรวจสอบครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      if (!env.RESEND_API_KEY || !env.VERIFICATION_FROM_EMAIL) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content:
+              "⚠️ ระบบส่งอีเมล OTP ยังไม่ได้ตั้งค่า (`RESEND_API_KEY` / `VERIFICATION_FROM_EMAIL`) กรุณาแจ้งเจ้าของเซิร์ฟเวอร์ครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      const otpCode = generateOtpCode();
+      const otpHash = await sha256Hex(otpCode, salt);
+      const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000).toISOString();
+
+      await createOtpRecord(supabase, {
+        discordUserId: userId,
+        emailHash,
+        expiresAt,
+        guildId,
+        nickname,
+        otpHash
+      });
+
+      await sendVerificationOtpEmail({
+        apiKey: env.RESEND_API_KEY,
+        from: env.VERIFICATION_FROM_EMAIL,
+        nickname,
+        otpCode,
+        to: validated.email
+      });
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          components: [
+            {
+              components: [
+                {
+                  custom_id: "verify:open_otp_modal",
+                  label: "🔐 กรอกรหัส OTP 6 หลัก",
+                  style: 3,
+                  type: 2
+                }
+              ],
+              type: 1
+            }
+          ],
+          content: `📧 ส่งรหัส OTP 6 หลักไปที่ **${validated.email}** เรียบร้อยแล้ว! (หมดอายุใน ${OTP_EXPIRY_MINUTES} นาที)\nเช็กกล่องจดหมาย (หรือ Junk/Spam) แล้วกดปุ่มสีเขียวด้านล่างเพื่อกรอกรหัสได้เลยครับ`
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
+    if (customId === "verify:modal_cmu_otp") {
+      const otpInput = getModalValue(interaction, "otp").replace(/\s+/gu, "");
+      const latestOtp = await getLatestActiveOtp(supabase, guildId, userId);
+
+      if (!latestOtp) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: "❌ ไม่พบรหัส OTP ที่ใช้งานได้ กรุณากดปุ่ม **นักศึกษา มช.** เพื่อขอรหัสใหม่อีกครั้งครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      if (new Date(latestOtp.expires_at).getTime() < Date.now()) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: "⏰ รหัส OTP หมดอายุแล้ว กรุณากดปุ่ม **นักศึกษา มช.** เพื่อขอรหัสใหม่อีกครั้งครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      if (latestOtp.attempts >= MAX_OTP_ATTEMPTS) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: "🚫 กรอกรหัส OTP ผิดเกินจำนวนครั้งที่กำหนด กรุณาขอรหัส OTP ใหม่ครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      const salt = env.VERIFICATION_HASH_SALT ?? guildId;
+      const submittedHash = await sha256Hex(otpInput, salt);
+
+      if (submittedHash !== latestOtp.otp_hash) {
+        const nextAttempts = latestOtp.attempts + 1;
+        await incrementOtpAttempts(supabase, latestOtp.id, nextAttempts);
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: `❌ รหัส OTP ไม่ถูกต้อง (ลองไปแล้ว ${nextAttempts}/${MAX_OTP_ATTEMPTS} ครั้ง) กรุณาตรวจสอบอีเมลและลองใหม่อีกครั้งครับ`
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      await consumeOtpRecord(supabase, latestOtp.id);
+      await upsertVerification(supabase, {
+        discordUserId: userId,
+        emailHash: latestOtp.email_hash,
+        guildId,
+        method: "cmu_otp",
+        nickname: latestOtp.nickname,
+        status: "approved",
+        userType: "dek_cmu",
+        verifiedAt: new Date().toISOString()
+      });
+
+      if (env.DISCORD_BOT_TOKEN && settings) {
+        if (settings.dek_cmu_role_id) {
+          await addGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: settings.dek_cmu_role_id,
+            userId
+          });
+        }
+        if (settings.unverified_role_id) {
+          await removeGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: settings.unverified_role_id,
+            userId
+          });
+        }
+        if (settings.outsider_role_id) {
+          await removeGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: settings.outsider_role_id,
+            userId
+          });
+        }
+      }
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          components: [buildClusterSelectRow()],
+          content:
+            "🎉 **ยืนยันตัวตน Dek CMU สำเร็จแล้ว!** ระบบมอบยศให้เรียบร้อย\nขั้นตอนสุดท้าย: เลือกกลุ่มสายวิชาด้านล่างเพื่อรับยศคณะของคุณได้เลยครับ 👇"
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
+    if (customId === "verify:modal_outsider") {
+      const nickname = getModalValue(interaction, "nickname");
+      const sourceNote = getModalValue(interaction, "source_note");
+      const autoApprove = settings?.outsider_auto_approve ?? true;
+
+      await upsertVerification(supabase, {
+        discordUserId: userId,
+        guildId,
+        method: autoApprove ? "outsider_auto" : "manual_admin",
+        nickname,
+        sourceNote,
+        status: autoApprove ? "approved" : "pending",
+        userType: "outsider",
+        verifiedAt: autoApprove ? new Date().toISOString() : null
+      });
+
+      if (autoApprove && env.DISCORD_BOT_TOKEN && settings) {
+        if (settings.outsider_role_id) {
+          await addGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: settings.outsider_role_id,
+            userId
+          });
+        }
+        if (settings.unverified_role_id) {
+          await removeGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: settings.unverified_role_id,
+            userId
+          });
+        }
+      }
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          content: autoApprove
+            ? `✅ ยินดีต้อนรับคุณ **${nickname}** เข้าสู่ Hello CMU (สถานะ \`Outsider\`) เรียบร้อยแล้วครับ!\n💡 *หากคุณเป็นเฟรชชี่ มช. เมื่อได้รับอีเมล \`@cmu.ac.th\` แล้ว สามารถกลับมากดปุ่ม 1 เพื่ออัปเกรดเป็น \`Dek CMU\` อัตโนมัติได้ทันทีครับ*`
+            : `📋 ส่งคำขอยืนยันตัวตนของคุณ **${nickname}** เรียบร้อยแล้ว กรุณารอทีมงานตรวจสอบครับ`
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
+    if (customId === "verify:modal_special") {
+      const nickname = getModalValue(interaction, "nickname");
+      const reason = getModalValue(interaction, "reason");
+
+      await upsertVerification(supabase, {
+        discordUserId: userId,
+        guildId,
+        method: "manual_admin",
+        nickname,
+        sourceNote: reason,
+        status: "pending",
+        userType: "dek_cmu",
+        verifiedAt: null
+      });
+
+      if (env.DISCORD_BOT_TOKEN && settings?.verify_review_channel_id) {
+        await sendChannelMessage({
+          botToken: env.DISCORD_BOT_TOKEN,
+          channelId: settings.verify_review_channel_id,
+          payload: {
+            embeds: [
+              {
+                color: 0xf59e0b,
+                fields: [
+                  { inline: true, name: "ผู้ใช้", value: `<@${userId}> (\`${userId}\`)` },
+                  { inline: true, name: "ชื่อเล่น / คณะ / ปี", value: nickname },
+                  { name: "รายละเอียด / เหตุผล", value: reason }
+                ],
+                title: "🛠️ คำขอยืนยันตัวตนเคสพิเศษ (รอแอดมินตรวจ)"
+              }
+            ]
+          }
+        });
+      }
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          content:
+            "📩 ส่งคำขอเคสพิเศษให้ทีมงานเรียบร้อยแล้วครับ แอดมินจะตรวจสอบผ่านห้อง `#ตรวจสอบการยืนยันตัวตน` และหน้าเว็บ Admin ให้เร็วที่สุดครับ"
+        },
+        token: interaction.token
+      });
+    }
+  } catch (error) {
+    console.error("Verification modal handler error", {
+      customId,
+      error: error instanceof Error ? error.message : String(error)
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        content: "เกิดข้อผิดพลาดในระบบยืนยันตัวตน กรุณาลองใหม่อีกครั้งหรือแจ้งแอดมินครับ"
+      },
+      token: interaction.token
+    });
+  }
+}

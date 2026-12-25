@@ -1,0 +1,428 @@
+import type { WorkerEnv } from "../env.js";
+import {
+  editOriginalInteractionResponse,
+  ephemeralDiscordResponse,
+  jsonResponse,
+  modalDiscordResponse
+} from "../discord/respond.js";
+import type { DiscordActionRowComponent, DiscordInteraction } from "../discord/types.js";
+import {
+  createGuildTextChannel,
+  deleteChannel,
+  type DiscordPermissionOverwrite,
+  fetchChannelMessages,
+  sendChannelMessage
+} from "../services/discordRest.js";
+import { createSupabaseClient } from "../services/supabaseClient.js";
+import {
+  buildTranscriptMarkdown,
+  claimTicketRecord,
+  closeTicketRecord,
+  createTicketRecord,
+  getTicketByChannelId,
+  sanitizeTicketChannelName,
+  type TicketCategory
+} from "../services/ticketService.js";
+import { getGuildSettings } from "../services/verificationService.js";
+
+const ADMINISTRATOR_BIT = 0x8n;
+const VIEW_CHANNEL_BIT = "1024";
+const TICKET_MEMBER_ALLOW_BITS = "68608"; // VIEW_CHANNEL | SEND_MESSAGES | READ_MESSAGE_HISTORY
+
+const categoryLabels: Record<TicketCategory, string> = {
+  general: "ติดต่อแอดมิน / สอบถามทั่วไป",
+  report: "รายงานพฤติกรรม / แจ้งปัญหา",
+  verify: "แจ้งปัญหายืนยันตัวตน"
+};
+
+function getInteractionUserId(interaction: DiscordInteraction): string | null {
+  return interaction.member?.user?.id ?? interaction.user?.id ?? null;
+}
+
+function hasAdministratorPermission(interaction: DiscordInteraction): boolean {
+  const raw = interaction.member?.permissions;
+  if (!raw) {
+    return false;
+  }
+  try {
+    return (BigInt(raw) & ADMINISTRATOR_BIT) === ADMINISTRATOR_BIT;
+  } catch {
+    return false;
+  }
+}
+
+function getModalValue(interaction: DiscordInteraction, fieldId: string): string {
+  for (const row of interaction.data?.components ?? []) {
+    for (const component of row.components) {
+      if (component.custom_id === fieldId) {
+        return component.value?.trim() ?? "";
+      }
+    }
+  }
+  return "";
+}
+
+export function buildTicketPanelPayload(): {
+  components: DiscordActionRowComponent[];
+  embeds: Array<{
+    color: number;
+    description: string;
+    fields: Array<{ name: string; value: string }>;
+    title: string;
+  }>;
+} {
+  return {
+    components: [
+      {
+        components: [
+          {
+            custom_id: "ticket:open:general",
+            label: "🎫 ติดต่อแอดมิน / สอบถามทั่วไป",
+            style: 1,
+            type: 2
+          },
+          {
+            custom_id: "ticket:open:report",
+            label: "🚨 รายงานปัญหา / พฤติกรรม",
+            style: 4,
+            type: 2
+          },
+          {
+            custom_id: "ticket:open:verify",
+            label: "🔐 ปัญหายืนยันตัวตน",
+            style: 2,
+            type: 2
+          }
+        ],
+        type: 1
+      }
+    ],
+    embeds: [
+      {
+        color: 0x2563eb,
+        description:
+          "หากต้องการติดต่อทีมงานแบบส่วนตัว กดเลือกหมวดหมู่ด้านล่างเพื่อเปิดห้อง Ticket ได้เลยครับ ระบบจะสร้างห้องส่วนตัวให้ทันที และเก็บ Transcript ไว้เมื่อปิดเรื่อง",
+        fields: [
+          {
+            name: "🎫 ติดต่อแอดมิน / สอบถามทั่วไป",
+            value: "เสนอแนะกิจกรรม, สมัครทีมงาน (`OFOA` / `Creator`), หรือสอบถามเรื่องทั่วไป"
+          },
+          {
+            name: "🚨 รายงานปัญหา / พฤติกรรม",
+            value: "รายงานสมาชิกที่ทำผิดกฎ สแปม หรือปัญหาการใช้งานเซิร์ฟเวอร์"
+          },
+          {
+            name: "🔐 ปัญหายืนยันตัวตน",
+            value: "ไม่ได้รับอีเมล OTP `@cmu.ac.th` หรือต้องการเปลี่ยนบัญชี Discord"
+          }
+        ],
+        title: "🛠️ ศูนย์ช่วยเหลือและเปิดตั๋ว (Hello CMU Support)"
+      }
+    ]
+  };
+}
+
+export function handleTicketPanelCommand(interaction: DiscordInteraction): Response {
+  if (!hasAdministratorPermission(interaction)) {
+    return ephemeralDiscordResponse("คำสั่งนี้ใช้ได้เฉพาะผู้ดูแลระบบ (Administrator) เท่านั้นครับ");
+  }
+
+  return jsonResponse({
+    data: buildTicketPanelPayload(),
+    type: 4
+  });
+}
+
+export function handleTicketComponentSync(interaction: DiscordInteraction): Response | null {
+  const customId = interaction.data?.custom_id ?? "";
+  if (!customId.startsWith("ticket:open:")) {
+    return null;
+  }
+
+  const rawCategory = customId.replace("ticket:open:", "");
+  const category: TicketCategory =
+    rawCategory === "report" || rawCategory === "verify" ? rawCategory : "general";
+
+  return modalDiscordResponse({
+    components: [
+      {
+        components: [
+          {
+            custom_id: "subject",
+            label: "หัวข้อที่ต้องการติดต่อ",
+            max_length: 100,
+            min_length: 3,
+            placeholder: "สรุปเรื่องสั้น ๆ เช่น ขอเปลี่ยนคณะ / แจ้งสแปม",
+            required: true,
+            style: 1,
+            type: 4
+          }
+        ],
+        type: 1
+      },
+      {
+        components: [
+          {
+            custom_id: "details",
+            label: "รายละเอียดเพิ่มเติม",
+            max_length: 800,
+            min_length: 5,
+            placeholder: "ระบุรายละเอียดเพื่อให้ทีมงานช่วยได้เร็วที่สุด",
+            required: true,
+            style: 2,
+            type: 4
+          }
+        ],
+        type: 1
+      }
+    ],
+    customId: `ticket:modal:${category}`,
+    title: `เปิดตั๋ว: ${categoryLabels[category]}`.slice(0, 45)
+  });
+}
+
+export async function handleTicketModalAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  const customId = interaction.data?.custom_id ?? "";
+  const guildId = interaction.guild_id;
+  const userId = getInteractionUserId(interaction);
+
+  if (!guildId || !userId) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "คำสั่งนี้ต้องใช้งานภายในเซิร์ฟเวอร์เท่านั้นครับ" },
+      token: interaction.token
+    });
+    return;
+  }
+
+  if (!env.DISCORD_BOT_TOKEN) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "⚠️ ยังไม่ได้ตั้งค่า `DISCORD_BOT_TOKEN` สำหรับสร้างห้อง Ticket ครับ" },
+      token: interaction.token
+    });
+    return;
+  }
+
+  const rawCategory = customId.replace("ticket:modal:", "");
+  const category: TicketCategory =
+    rawCategory === "report" || rawCategory === "verify" ? rawCategory : "general";
+  const subject = getModalValue(interaction, "subject");
+  const details = getModalValue(interaction, "details");
+
+  const supabase = createSupabaseClient(env);
+
+  try {
+    const settings = await getGuildSettings(supabase, guildId);
+    const channelName = sanitizeTicketChannelName(category, userId);
+
+    const permissionOverwrites: DiscordPermissionOverwrite[] = [
+      { deny: VIEW_CHANNEL_BIT, id: guildId, type: 0 }, // @everyone cannot view
+      { allow: TICKET_MEMBER_ALLOW_BITS, id: userId, type: 1 } // opener can view & chat
+    ];
+
+    if (settings?.staff_role_id) {
+      permissionOverwrites.push({
+        allow: TICKET_MEMBER_ALLOW_BITS,
+        id: settings.staff_role_id,
+        type: 0
+      });
+    }
+
+    const createdChannel = await createGuildTextChannel({
+      botToken: env.DISCORD_BOT_TOKEN,
+      guildId,
+      name: channelName,
+      parentId: settings?.ticket_category_id ?? null,
+      permissionOverwrites,
+      topic: `Ticket by ${userId} | ${categoryLabels[category]} | ${subject}`
+    });
+
+    const ticket = await createTicketRecord(supabase, {
+      category,
+      channelId: createdChannel.id,
+      guildId,
+      openerId: userId,
+      subject
+    });
+
+    await sendChannelMessage({
+      botToken: env.DISCORD_BOT_TOKEN,
+      channelId: createdChannel.id,
+      payload: {
+        components: [
+          {
+            components: [
+              {
+                custom_id: "ticket:claim",
+                label: "✋ รับเรื่อง (Claim)",
+                style: 1,
+                type: 2
+              },
+              {
+                custom_id: "ticket:close",
+                label: "🔒 ปิดตั๋ว & เก็บ Transcript",
+                style: 4,
+                type: 2
+              }
+            ],
+            type: 1
+          }
+        ],
+        content: settings?.staff_role_id
+          ? `<@${userId}> <@&${settings.staff_role_id}>`
+          : `<@${userId}>`,
+        embeds: [
+          {
+            color: 0x2563eb,
+            fields: [
+              { inline: true, name: "หมายเลขตั๋ว", value: `#${ticket.ticket_number}` },
+              { inline: true, name: "หมวดหมู่", value: categoryLabels[category] },
+              { name: "หัวข้อ", value: subject },
+              { name: "รายละเอียด", value: details }
+            ],
+            title: `🎫 Ticket #${ticket.ticket_number}`
+          }
+        ]
+      }
+    });
+
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        content: `✅ เปิดห้อง Ticket เรียบร้อยแล้วครับ เข้าไปคุยกับทีมงานได้ที่ <#${createdChannel.id}>`
+      },
+      token: interaction.token
+    });
+  } catch (error) {
+    console.error("Ticket modal handler error", {
+      error: error instanceof Error ? error.message : String(error)
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        content: "เกิดข้อผิดพลาดระหว่างสร้างห้อง Ticket กรุณาแจ้งแอดมินครับ"
+      },
+      token: interaction.token
+    });
+  }
+}
+
+export async function handleTicketActionAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  const customId = interaction.data?.custom_id ?? "";
+  const channelId = interaction.channel_id;
+  const guildId = interaction.guild_id;
+  const userId = getInteractionUserId(interaction);
+
+  if (!channelId || !guildId || !userId || !env.DISCORD_BOT_TOKEN) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "ไม่สามารถดำเนินการกับห้อง Ticket นี้ได้ครับ" },
+      token: interaction.token
+    });
+    return;
+  }
+
+  const supabase = createSupabaseClient(env);
+
+  try {
+    const ticket = await getTicketByChannelId(supabase, channelId);
+    if (!ticket) {
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: { content: "ไม่พบข้อมูลตั๋วนี้ในฐานข้อมูลครับ" },
+        token: interaction.token
+      });
+      return;
+    }
+
+    if (customId === "ticket:claim") {
+      await claimTicketRecord(supabase, ticket.id, userId);
+      await sendChannelMessage({
+        botToken: env.DISCORD_BOT_TOKEN,
+        channelId,
+        payload: { content: `✋ <@${userId}> รับเรื่อง Ticket #${ticket.ticket_number} แล้วครับ` }
+      });
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: { content: `✅ บันทึกการรับเรื่อง Ticket #${ticket.ticket_number} เรียบร้อย` },
+        token: interaction.token
+      });
+      return;
+    }
+
+    if (customId === "ticket:close") {
+      const messages = await fetchChannelMessages({
+        botToken: env.DISCORD_BOT_TOKEN,
+        channelId,
+        limit: 100
+      });
+
+      const transcript = buildTranscriptMarkdown({
+        channelName: channelId,
+        messages,
+        ticket
+      });
+
+      await closeTicketRecord(supabase, {
+        closedBy: userId,
+        ticketId: ticket.id,
+        transcriptMarkdown: transcript
+      });
+
+      const settings = await getGuildSettings(supabase, guildId);
+      if (settings?.ticket_log_channel_id) {
+        await sendChannelMessage({
+          botToken: env.DISCORD_BOT_TOKEN,
+          channelId: settings.ticket_log_channel_id,
+          payload: {
+            embeds: [
+              {
+                color: 0x16a34a,
+                fields: [
+                  { inline: true, name: "Ticket", value: `#${ticket.ticket_number}` },
+                  { inline: true, name: "หมวดหมู่", value: ticket.category },
+                  { inline: true, name: "ผู้เปิด", value: `<@${ticket.opener_id}>` },
+                  { inline: true, name: "ผู้ปิด", value: `<@${userId}>` },
+                  { name: "หัวข้อ", value: ticket.subject },
+                  {
+                    name: "Transcript",
+                    value: `บันทึกข้อความจำนวน ${messages.length} ข้อความลงฐานข้อมูล Admin Web (/tickets) เรียบร้อยแล้ว`
+                  }
+                ],
+                title: `📁 ปิด Ticket #${ticket.ticket_number}`
+              }
+            ]
+          }
+        });
+      }
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: { content: "✅ บันทึก Transcript เรียบร้อย กำลังลบห้อง Ticket..." },
+        token: interaction.token
+      });
+
+      await deleteChannel({
+        botToken: env.DISCORD_BOT_TOKEN,
+        channelId
+      });
+    }
+  } catch (error) {
+    console.error("Ticket action handler error", {
+      customId,
+      error: error instanceof Error ? error.message : String(error)
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "เกิดข้อผิดพลาดระหว่างจัดการ Ticket กรุณาลองใหม่อีกครั้งครับ" },
+      token: interaction.token
+    });
+  }
+}

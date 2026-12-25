@@ -97,6 +97,20 @@ export async function listVerifications(limit = 100): Promise<AdminVerificationR
   );
 }
 
+export async function getVerificationById(id: string): Promise<AdminVerificationRow | null> {
+  const rows = await supabaseRest<AdminVerificationRow[]>(
+    `verifications?id=eq.${encodeURIComponent(id)}&limit=1`
+  );
+  return rows[0] ?? null;
+}
+
+export async function getFacultyByCode(code: string): Promise<AdminFacultyRow | null> {
+  const rows = await supabaseRest<AdminFacultyRow[]>(
+    `faculties?code=eq.${encodeURIComponent(code)}&limit=1`
+  );
+  return rows[0] ?? null;
+}
+
 export async function updateVerificationDecision(input: {
   id: string;
   reviewNote?: string | null;

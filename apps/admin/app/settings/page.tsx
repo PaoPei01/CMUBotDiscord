@@ -189,16 +189,14 @@ export default async function SettingsPage({
         <div className="section-heading">
           <h2>CMU Official Faculties, Colleges &amp; Institutes ({faculties.length})</h2>
         </div>
+        <div className="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Code</th>
               <th>Name (TH / EN)</th>
               <th>Cluster</th>
-              <th>Discord Role ID</th>
-              <th>Discord Channel ID</th>
-              <th>Official Website</th>
-              <th>Save</th>
+              <th>Discord Role ID / Channel ID / Official Website</th>
             </tr>
           </thead>
           <tbody>
@@ -212,8 +210,8 @@ export default async function SettingsPage({
                   <div className="muted">{faculty.name_en}</div>
                 </td>
                 <td>{faculty.cluster}</td>
-                <td colSpan={4}>
-                  <form action={saveFacultyMappingAction} className="review-actions">
+                <td>
+                  <form action={saveFacultyMappingAction} className="faculty-inline-form">
                     <input name="code" type="hidden" value={faculty.code} />
                     <input
                       aria-label={`${faculty.code} Discord Role ID`}
@@ -245,6 +243,7 @@ export default async function SettingsPage({
             ))}
           </tbody>
         </table>
+        </div>
       </section>
     </main>
   );

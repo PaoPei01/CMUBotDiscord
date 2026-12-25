@@ -1,4 +1,4 @@
-import { Client, GatewayIntentBits } from "discord.js";
+import { Client, Events, GatewayIntentBits } from "discord.js";
 
 import { handleInteractionCreate } from "../events/interactionCreate.js";
 import { handleMessageCreate } from "../events/messageCreate.js";
@@ -25,7 +25,7 @@ export function createDiscordClient(
     ]
   });
 
-  client.once("ready", () => {
+  client.once(Events.ClientReady, () => {
     handleReady(client, context.logger);
     if (tempVoice?.deps.fallbackConfig.enabled) {
       void cleanupEmptyTempVoiceChannelsOnReady(

@@ -38,6 +38,7 @@ export default async function TicketsPage() {
         {tickets.length === 0 ? (
           <p className="muted">No tickets recorded yet.</p>
         ) : (
+          <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -88,6 +89,7 @@ export default async function TicketsPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </main>

@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "../lib/auth";
-import { updateVerificationDecision } from "../lib/verificationDb";
+import { grantVerificationRoles } from "../lib/discordAdmin";
+import {
+  getFacultyByCode,
+  getGuildSettingsById,
+  getVerificationById,
+  updateVerificationDecision
+} from "../lib/verificationDb";
 
 function readField(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -28,6 +34,25 @@ export async function decideVerificationAction(formData: FormData) {
     status: decision
   });
 
+  let roleSyncParam = "";
+  if (decision === "approved") {
+    const verification = await getVerificationById(id);
+    if (verification) {
+      const [settings, faculty] = await Promise.all([
+        getGuildSettingsById(verification.guild_id),
+        verification.faculty_code ? getFacultyByCode(verification.faculty_code) : Promise.resolve(null)
+      ]);
+      const syncResult = await grantVerificationRoles({
+        facultyRoleId: faculty?.discord_role_id ?? null,
+        guildId: verification.guild_id,
+        settings,
+        userId: verification.discord_user_id,
+        userType: verification.user_type
+      });
+      roleSyncParam = `&roleSync=${syncResult.status}`;
+    }
+  }
+
   revalidatePath("/verifications");
-  redirect(`/verifications?success=${decision}`);
+  redirect(`/verifications?success=${decision}${roleSyncParam}`);
 }

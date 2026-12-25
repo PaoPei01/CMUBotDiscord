@@ -12,7 +12,7 @@ function formatDate(value: string | null): string {
 export default async function VerificationsPage({
   searchParams
 }: {
-  searchParams?: { error?: string; success?: string };
+  searchParams?: { error?: string; roleSync?: string; success?: string };
 }) {
   requireAdmin();
 
@@ -35,8 +35,21 @@ export default async function VerificationsPage({
       </div>
 
       {searchParams?.success ? (
-        <div className="message message-success">
-          Verification status updated to {searchParams.success}.
+        <div
+          className={`message ${
+            searchParams.roleSync === "failed" ? "message-error" : "message-success"
+          }`}
+        >
+          Verification status updated to <strong>{searchParams.success}</strong>.
+          {searchParams.roleSync === "synced"
+            ? " Discord roles were granted automatically."
+            : null}
+          {searchParams.roleSync === "skipped"
+            ? " Note: Discord role sync skipped (set DISCORD_BOT_TOKEN on Vercel to enable auto-role granting)."
+            : null}
+          {searchParams.roleSync === "failed"
+            ? " Warning: Discord role sync failed — please check bot token/role hierarchy."
+            : null}
         </div>
       ) : null}
       {searchParams?.error ? (
@@ -56,6 +69,7 @@ export default async function VerificationsPage({
         {rows.length === 0 ? (
           <p className="muted">No verification records yet.</p>
         ) : (
+          <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -111,6 +125,7 @@ export default async function VerificationsPage({
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </main>

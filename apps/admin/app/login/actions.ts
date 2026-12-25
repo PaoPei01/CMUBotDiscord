@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 
-import { createAdminSession } from "../lib/auth";
+import { clearAdminSession, createAdminSession } from "../lib/auth";
 
 export async function loginAction(formData: FormData): Promise<void> {
   await Promise.resolve();
@@ -15,4 +15,10 @@ export async function loginAction(formData: FormData): Promise<void> {
 
   createAdminSession();
   redirect("/faq");
+}
+
+export async function logoutAction(): Promise<void> {
+  await Promise.resolve();
+  clearAdminSession();
+  redirect("/login");
 }

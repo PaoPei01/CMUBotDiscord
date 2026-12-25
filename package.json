@@ -13,6 +13,7 @@
     "dev:worker": "corepack pnpm --filter @campus-qa/worker run dev",
     "deploy:worker": "corepack pnpm --filter @campus-qa/worker run deploy",
     "restructure:discord": "tsx scripts/restructure-discord.ts",
+    "polish:discord": "tsx scripts/polish-discord.ts",
     "embeddings:generate": "corepack pnpm --filter @campus-qa/knowledge embeddings:generate",
     "embeddings:regenerate": "corepack pnpm --filter @campus-qa/knowledge embeddings:regenerate",
     "embeddings:search": "corepack pnpm --filter @campus-qa/knowledge embeddings:search",

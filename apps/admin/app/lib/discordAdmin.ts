@@ -1,0 +1,112 @@
+const DISCORD_API_BASE = "https://discord.com/api/v10";
+
+async function addRole({
+  botToken,
+  guildId,
+  roleId,
+  userId
+}: {
+  botToken: string;
+  guildId: string;
+  roleId: string;
+  userId: string;
+}): Promise<void> {
+  const response = await fetch(
+    `${DISCORD_API_BASE}/guilds/${guildId}/members/${userId}/roles/${roleId}`,
+    {
+      headers: {
+        Authorization: `Bot ${botToken}`
+      },
+      method: "PUT"
+    }
+  );
+
+  if (!response.ok && response.status !== 204) {
+    throw new Error(`Discord add role ${roleId} failed (status ${response.status})`);
+  }
+}
+
+async function removeRole({
+  botToken,
+  guildId,
+  roleId,
+  userId
+}: {
+  botToken: string;
+  guildId: string;
+  roleId: string;
+  userId: string;
+}): Promise<void> {
+  const response = await fetch(
+    `${DISCORD_API_BASE}/guilds/${guildId}/members/${userId}/roles/${roleId}`,
+    {
+      headers: {
+        Authorization: `Bot ${botToken}`
+      },
+      method: "DELETE"
+    }
+  );
+
+  if (!response.ok && response.status !== 204 && response.status !== 404) {
+    throw new Error(`Discord remove role ${roleId} failed (status ${response.status})`);
+  }
+}
+
+export async function grantVerificationRoles({
+  facultyRoleId,
+  guildId,
+  settings,
+  userId,
+  userType
+}: {
+  facultyRoleId: string | null;
+  guildId: string;
+  settings: {
+    dek_cmu_role_id: string | null;
+    outsider_role_id: string | null;
+    unverified_role_id: string | null;
+  } | null;
+  userId: string;
+  userType: "dek_cmu" | "outsider";
+}): Promise<{ note: string; status: "synced" | "skipped" | "failed" }> {
+  const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
+  if (!botToken) {
+    return {
+      note: "DISCORD_BOT_TOKEN is not set on Vercel",
+      status: "skipped"
+    };
+  }
+  if (!settings) {
+    return {
+      note: "guild_settings not found for guild",
+      status: "skipped"
+    };
+  }
+
+  try {
+    if (userType === "dek_cmu") {
+      if (settings.dek_cmu_role_id) {
+        await addRole({ botToken, guildId, roleId: settings.dek_cmu_role_id, userId });
+      }
+      if (facultyRoleId) {
+        await addRole({ botToken, guildId, roleId: facultyRoleId, userId });
+      }
+      if (settings.outsider_role_id) {
+        await removeRole({ botToken, guildId, roleId: settings.outsider_role_id, userId });
+      }
+    } else if (settings.outsider_role_id) {
+      await addRole({ botToken, guildId, roleId: settings.outsider_role_id, userId });
+    }
+
+    if (settings.unverified_role_id) {
+      await removeRole({ botToken, guildId, roleId: settings.unverified_role_id, userId });
+    }
+
+    return { note: "Roles synced to Discord", status: "synced" };
+  } catch (error) {
+    return {
+      note: error instanceof Error ? error.message : String(error),
+      status: "failed"
+    };
+  }
+}

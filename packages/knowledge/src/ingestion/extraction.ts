@@ -42,6 +42,7 @@ export const FAQ_EXTRACTION_PROMPT = [
   "Do not invent facts.",
   "Do not infer missing details.",
   "Do not generate FAQ if information is unclear.",
+  "Ignore document metadata and file properties (such as author, software/application used, file creation/modification dates, page count, or file paths). Never generate FAQs about PDF/DOCX metadata.",
   "Never answer with natural language outside the JSON object."
 ].join("\n");
 
@@ -166,6 +167,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+const METADATA_CATEGORY_PATTERN = /^document\s*(metadata|information|properties)$/iu;
+const METADATA_QUESTION_PATTERN =
+  /who is the author of this document|what (software|application) was used to create this document|when was (this|the) document (created|last modified)|document'?s properties/iu;
+
+function isMetadataJunkFaq(question: string, category: string): boolean {
+  return METADATA_CATEGORY_PATTERN.test(category) || METADATA_QUESTION_PATTERN.test(question);
+}
+
 export function parseExtractedFAQs(rawText: string): ExtractedFAQ[] {
   const parsed = parseJsonBlock(rawText);
   const entries = Array.isArray(parsed)
@@ -194,7 +203,13 @@ export function parseExtractedFAQs(rawText: string): ExtractedFAQ[] {
             .filter(Boolean)
         : [];
 
-      if (!question || !answer || !category || answer === AI_NOT_FOUND_MESSAGE) {
+      if (
+        !question ||
+        !answer ||
+        !category ||
+        answer === AI_NOT_FOUND_MESSAGE ||
+        isMetadataJunkFaq(question, category)
+      ) {
         return null;
       }
 

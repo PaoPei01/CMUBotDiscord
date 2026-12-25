@@ -74,7 +74,41 @@ describe("draft creation", () => {
   it("instructs extraction providers to return JSON only", () => {
     expect(FAQ_EXTRACTION_PROMPT).toContain("Return JSON only");
     expect(FAQ_EXTRACTION_PROMPT).toContain('{"faqs":[]}');
+    expect(FAQ_EXTRACTION_PROMPT).toContain("Ignore document metadata");
     expect(FAQ_EXTRACTION_PROMPT).toContain("Never answer with natural language");
+  });
+
+  it("filters out PDF/DOCX metadata junk FAQs during parsing", () => {
+    const faqs = parseExtractedFAQs(
+      JSON.stringify({
+        faqs: [
+          {
+            answer: "Microsoft Word",
+            category: "Document Information",
+            confidence: 90,
+            keywords: ["software"],
+            question: "What software was used to create the document?"
+          },
+          {
+            answer: "Registry Office",
+            category: "Document Metadata",
+            confidence: 80,
+            keywords: ["author"],
+            question: "Who is the author of this document?"
+          },
+          {
+            answer: "Pay tuition via reg.cmu.ac.th.",
+            category: "Tuition",
+            confidence: 92,
+            keywords: ["tuition"],
+            question: "Where do students pay tuition?"
+          }
+        ]
+      })
+    );
+
+    expect(faqs).toHaveLength(1);
+    expect(faqs[0]?.question).toBe("Where do students pay tuition?");
   });
 
   it("creates draft candidates from extracted explicit FAQs", async () => {

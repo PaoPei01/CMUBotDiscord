@@ -110,3 +110,55 @@ export async function grantVerificationRoles({
     };
   }
 }
+
+export async function revokeVerificationRoles({
+  facultyRoleId,
+  guildId,
+  settings,
+  userId
+}: {
+  facultyRoleId: string | null;
+  guildId: string;
+  settings: {
+    dek_cmu_role_id: string | null;
+    outsider_role_id: string | null;
+    unverified_role_id: string | null;
+  } | null;
+  userId: string;
+}): Promise<{ note: string; status: "synced" | "skipped" | "failed" }> {
+  const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
+  if (!botToken) {
+    return {
+      note: "DISCORD_BOT_TOKEN is not set on Vercel",
+      status: "skipped"
+    };
+  }
+  if (!settings) {
+    return {
+      note: "guild_settings not found for guild",
+      status: "skipped"
+    };
+  }
+
+  try {
+    if (settings.dek_cmu_role_id) {
+      await removeRole({ botToken, guildId, roleId: settings.dek_cmu_role_id, userId });
+    }
+    if (settings.outsider_role_id) {
+      await removeRole({ botToken, guildId, roleId: settings.outsider_role_id, userId });
+    }
+    if (facultyRoleId) {
+      await removeRole({ botToken, guildId, roleId: facultyRoleId, userId });
+    }
+    if (settings.unverified_role_id) {
+      await addRole({ botToken, guildId, roleId: settings.unverified_role_id, userId });
+    }
+
+    return { note: "Verification roles revoked in Discord", status: "synced" };
+  } catch (error) {
+    return {
+      note: error instanceof Error ? error.message : String(error),
+      status: "failed"
+    };
+  }
+}

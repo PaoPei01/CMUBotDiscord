@@ -1,5 +1,5 @@
 import type { SupabaseFetchClient } from "./supabaseClient.js";
-import { normalizeSearchText } from "../utils/normalizeText.js";
+import { normalizeSearchText, stripQuestionPrefix } from "../utils/normalizeText.js";
 
 type SourceRow = {
   id: string;
@@ -50,7 +50,28 @@ type QuestionLogInsertRow = {
   id: string;
 };
 
-export type KnowledgeSearchMethod = "exact" | "alias" | "keyword" | "full_text" | "fuzzy" | "none";
+export type KnowledgeSearchMethod =
+  | "exact"
+  | "alias"
+  | "keyword"
+  | "full_text"
+  | "vector"
+  | "fuzzy"
+  | "none";
+
+export type VectorSearchOptions = {
+  apiKey?: string;
+  modelName?: string;
+};
+
+type EmbeddingMatchRow = {
+  content: string;
+  faq_id: string;
+  similarity: number;
+};
+
+const DEFAULT_VECTOR_MODEL = "gemini-embedding-001";
+const VECTOR_SIMILARITY_THRESHOLD = 0.72;
 
 export type KnowledgeSearchResult = {
   answerFull: string | null;
@@ -310,32 +331,111 @@ async function loadFuzzyFallbackData(client: SupabaseFetchClient): Promise<{
   };
 }
 
+async function embedQueryText(
+  text: string,
+  options: { apiKey: string; modelName: string }
+): Promise<number[] | null> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(options.modelName)}:embedContent?key=${encodeURIComponent(options.apiKey)}`;
+  const response = await fetch(url, {
+    body: JSON.stringify({
+      content: { parts: [{ text }] },
+      outputDimensionality: 768
+    }),
+    headers: { "Content-Type": "application/json" },
+    method: "POST"
+  });
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const data: { embedding?: { values?: number[] } } = await response.json();
+  const values = data.embedding?.values;
+  return Array.isArray(values) && values.length > 0 ? values : null;
+}
+
+async function vectorSearch(
+  client: SupabaseFetchClient,
+  question: string,
+  options?: VectorSearchOptions
+): Promise<KnowledgeSearchResult | null> {
+  if (!options?.apiKey) {
+    return null;
+  }
+
+  const modelName = options.modelName?.trim() || DEFAULT_VECTOR_MODEL;
+
+  try {
+    const embedding = await embedQueryText(question, {
+      apiKey: options.apiKey,
+      modelName
+    });
+    if (!embedding) {
+      return null;
+    }
+
+    const matches = await client.request<EmbeddingMatchRow[]>("rpc/match_faq_embeddings", {
+      body: JSON.stringify({
+        match_count: 3,
+        match_embedding_model: modelName,
+        query_embedding: `[${embedding.join(",")}]`
+      }),
+      method: "POST"
+    });
+
+    const top = matches[0];
+    if (!top || top.similarity < VECTOR_SIMILARITY_THRESHOLD) {
+      return null;
+    }
+
+    const faqs = await client.request<FAQRow[]>(
+      `faqs?id=eq.${encodeURIComponent(top.faq_id)}&select=*,source:sources(id,name,url,last_verified_at)&status=eq.active&limit=1`
+    );
+    const faq = faqs[0];
+    if (!faq || faq.status !== "active" || isExpired(faq.valid_until)) {
+      return null;
+    }
+
+    const confidence = Math.min(88, Math.max(72, Math.round(top.similarity * 92)));
+    return toResult(
+      faq,
+      "vector",
+      confidence,
+      `Vector similarity (${modelName}): ${top.similarity.toFixed(3)}`
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function searchKnowledge(
   client: SupabaseFetchClient,
-  question: string
+  question: string,
+  embeddingOptions?: VectorSearchOptions
 ): Promise<KnowledgeSearchResult> {
-  const normalizedQuestion = normalizeSearchText(question);
+  const cleanedQuestion = stripQuestionPrefix(question);
+  const normalizedQuestion = normalizeSearchText(cleanedQuestion);
 
   if (!normalizedQuestion) {
     return noneResult;
   }
 
-  const exactMatch = await searchRpc(client, "search_active_faq_exact", question);
+  const exactMatch = await searchRpc(client, "search_active_faq_exact", cleanedQuestion);
   if (exactMatch) {
     return toResult(searchRpcRowToFaq(exactMatch), "exact", 95, "Exact question match");
   }
 
-  const aliasMatch = await searchRpc(client, "search_active_faq_alias", question);
+  const aliasMatch = await searchRpc(client, "search_active_faq_alias", cleanedQuestion);
   if (aliasMatch) {
     return toResult(searchRpcRowToFaq(aliasMatch), "alias", 90, "Alias match");
   }
 
-  const keywordMatch = await searchRpc(client, "search_active_faq_keyword", question);
+  const keywordMatch = await searchRpc(client, "search_active_faq_keyword", cleanedQuestion);
   if (keywordMatch) {
     return toResult(searchRpcRowToFaq(keywordMatch), "keyword", 80, "Keyword match");
   }
 
-  const fullTextMatch = await fullTextRpc(client, question);
+  const fullTextMatch = await fullTextRpc(client, cleanedQuestion);
   if (fullTextMatch) {
     const confidence = Math.min(85, Math.max(70, Math.round(70 + fullTextMatch.rank * 100)));
     return toResult(
@@ -344,6 +444,11 @@ export async function searchKnowledge(
       confidence,
       `PostgreSQL full-text rank: ${fullTextMatch.rank.toFixed(4)}`
     );
+  }
+
+  const vectorMatch = await vectorSearch(client, cleanedQuestion, embeddingOptions);
+  if (vectorMatch) {
+    return vectorMatch;
   }
 
   const { aliases, faqs, keywords } = await loadFuzzyFallbackData(client).catch(() => ({

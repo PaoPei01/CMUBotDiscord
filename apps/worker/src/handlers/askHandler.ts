@@ -58,7 +58,10 @@ export async function handleAskInteraction(
   }
 
   try {
-    const result = await searchKnowledge(supabase, question);
+    const result = await searchKnowledge(supabase, question, {
+      apiKey: env.GEMINI_API_KEY,
+      modelName: env.EMBEDDING_MODEL
+    });
     const composition = await composeWorkerAnswer({
       aiProvider: createAIProvider(env),
       question,

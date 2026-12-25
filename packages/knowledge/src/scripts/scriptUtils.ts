@@ -21,7 +21,7 @@ export function createScriptDatabaseService(): DatabaseServiceClient {
 
 export function createEmbeddingProvider(): EmbeddingProvider {
   const provider = process.env.EMBEDDING_PROVIDER ?? "gemini";
-  const modelName = requireEnv("EMBEDDING_MODEL");
+  const modelName = process.env.EMBEDDING_MODEL?.trim() || "gemini-embedding-001";
 
   if (provider !== "gemini") {
     throw new Error(`Unsupported EMBEDDING_PROVIDER: ${provider}`);

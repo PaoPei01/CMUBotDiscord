@@ -1,6 +1,8 @@
+import Link from "next/link";
+
 import { requireAdmin } from "../lib/auth";
 import { listVerifications } from "../lib/verificationDb";
-import { decideVerificationAction } from "./actions";
+import { decideVerificationAction, revokeVerificationAction } from "./actions";
 
 function formatDate(value: string | null): string {
   if (!value) {
@@ -12,16 +14,33 @@ function formatDate(value: string | null): string {
 export default async function VerificationsPage({
   searchParams
 }: {
-  searchParams?: { error?: string; roleSync?: string; success?: string };
+  searchParams?: { error?: string; q?: string; roleSync?: string; status?: string; success?: string };
 }) {
   requireAdmin();
 
-  const rows = await listVerifications(100);
-  const approvedCmu = rows.filter((r) => r.status === "approved" && r.user_type === "dek_cmu").length;
-  const approvedOutsider = rows.filter(
+  const allRows = await listVerifications(200);
+  const query = (searchParams?.q ?? "").trim().toLowerCase();
+  const statusFilter = (searchParams?.status ?? "").trim().toLowerCase();
+
+  const rows = allRows.filter((row) => {
+    if (statusFilter && row.status !== statusFilter) {
+      return false;
+    }
+    if (!query) {
+      return true;
+    }
+    return (
+      row.nickname.toLowerCase().includes(query) ||
+      row.discord_user_id.toLowerCase().includes(query) ||
+      (row.faculty_code ?? "").toLowerCase().includes(query)
+    );
+  });
+
+  const approvedCmu = allRows.filter((r) => r.status === "approved" && r.user_type === "dek_cmu").length;
+  const approvedOutsider = allRows.filter(
     (r) => r.status === "approved" && r.user_type === "outsider"
   ).length;
-  const pendingCount = rows.filter((r) => r.status === "pending").length;
+  const pendingCount = allRows.filter((r) => r.status === "pending").length;
 
   return (
     <main className="page">
@@ -42,10 +61,12 @@ export default async function VerificationsPage({
         >
           Verification status updated to <strong>{searchParams.success}</strong>.
           {searchParams.roleSync === "synced"
-            ? " Discord roles were granted automatically."
+            ? searchParams.success === "revoked"
+              ? " Discord roles were revoked and email hash cleared for re-verification."
+              : " Discord roles were granted automatically."
             : null}
           {searchParams.roleSync === "skipped"
-            ? " Note: Discord role sync skipped (set DISCORD_BOT_TOKEN on Vercel to enable auto-role granting)."
+            ? " Note: Discord role sync skipped (check DISCORD_BOT_TOKEN on Vercel)."
             : null}
           {searchParams.roleSync === "failed"
             ? " Warning: Discord role sync failed — please check bot token/role hierarchy."
@@ -53,12 +74,42 @@ export default async function VerificationsPage({
         </div>
       ) : null}
       {searchParams?.error ? (
-        <div className="message message-error">Invalid verification action request.</div>
+        <div className="message message-error">
+          Invalid verification action request ({searchParams.error}).
+        </div>
       ) : null}
 
-      <section className="panel">
+      <form className="panel filters">
+        <label className="field">
+          Search
+          <input
+            defaultValue={searchParams?.q ?? ""}
+            name="q"
+            placeholder="Nickname, Discord ID, or Faculty code"
+          />
+        </label>
+        <label className="field">
+          Status
+          <select defaultValue={searchParams?.status ?? ""} name="status">
+            <option value="">All statuses</option>
+            <option value="approved">approved</option>
+            <option value="pending">pending</option>
+            <option value="rejected">rejected</option>
+          </select>
+        </label>
+        <div className="actions">
+          <button className="button" type="submit">
+            Filter
+          </button>
+          <Link className="button button-secondary" href="/verifications">
+            Reset
+          </Link>
+        </div>
+      </form>
+
+      <section className="panel section-gap">
         <div className="section-heading">
-          <h2>Summary (Latest 100)</h2>
+          <h2>Summary (Showing {rows.length} of {allRows.length})</h2>
           <div className="header-list">
             <span className="header-chip">Dek CMU: {approvedCmu}</span>
             <span className="header-chip">Outsider: {approvedOutsider}</span>
@@ -67,64 +118,71 @@ export default async function VerificationsPage({
         </div>
 
         {rows.length === 0 ? (
-          <p className="muted">No verification records yet.</p>
+          <p className="muted">No verification records match your filter.</p>
         ) : (
           <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Discord User ID</th>
-                <th>Nickname</th>
-                <th>Type</th>
-                <th>Faculty</th>
-                <th>Method</th>
-                <th>Status</th>
-                <th>Notes</th>
-                <th>Verified At</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <code>{row.discord_user_id}</code>
-                  </td>
-                  <td>{row.nickname}</td>
-                  <td>{row.user_type}</td>
-                  <td>{row.faculty_code ?? "-"}</td>
-                  <td>{row.method}</td>
-                  <td>
-                    <span className={`status status-${row.status}`}>{row.status}</span>
-                  </td>
-                  <td>{row.source_note ?? row.review_note ?? "-"}</td>
-                  <td>{formatDate(row.verified_at)}</td>
-                  <td>
-                    {row.status === "pending" ? (
-                      <div className="review-actions">
-                        <form action={decideVerificationAction}>
-                          <input name="id" type="hidden" value={row.id} />
-                          <input name="decision" type="hidden" value="approved" />
-                          <button className="button" type="submit">
-                            Approve
-                          </button>
-                        </form>
-                        <form action={decideVerificationAction}>
-                          <input name="id" type="hidden" value={row.id} />
-                          <input name="decision" type="hidden" value="rejected" />
-                          <button className="button button-secondary" type="submit">
-                            Reject
-                          </button>
-                        </form>
-                      </div>
-                    ) : (
-                      <span className="muted">-</span>
-                    )}
-                  </td>
+            <table>
+              <thead>
+                <tr>
+                  <th>Discord User ID</th>
+                  <th>Nickname</th>
+                  <th>Type</th>
+                  <th>Faculty</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                  <th>Notes</th>
+                  <th>Verified At</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      <code>{row.discord_user_id}</code>
+                    </td>
+                    <td>{row.nickname}</td>
+                    <td>{row.user_type}</td>
+                    <td>{row.faculty_code ?? "-"}</td>
+                    <td>{row.method}</td>
+                    <td>
+                      <span className={`status status-${row.status}`}>{row.status}</span>
+                    </td>
+                    <td>{row.source_note ?? row.review_note ?? "-"}</td>
+                    <td>{formatDate(row.verified_at)}</td>
+                    <td>
+                      {row.status === "pending" ? (
+                        <div className="review-actions">
+                          <form action={decideVerificationAction}>
+                            <input name="id" type="hidden" value={row.id} />
+                            <input name="decision" type="hidden" value="approved" />
+                            <button className="button" type="submit">
+                              Approve
+                            </button>
+                          </form>
+                          <form action={decideVerificationAction}>
+                            <input name="id" type="hidden" value={row.id} />
+                            <input name="decision" type="hidden" value="rejected" />
+                            <button className="button button-secondary" type="submit">
+                              Reject
+                            </button>
+                          </form>
+                        </div>
+                      ) : row.status === "approved" ? (
+                        <form action={revokeVerificationAction}>
+                          <input name="id" type="hidden" value={row.id} />
+                          <button className="button button-secondary" type="submit">
+                            Revoke
+                          </button>
+                        </form>
+                      ) : (
+                        <span className="muted">-</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

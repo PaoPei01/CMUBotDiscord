@@ -3,6 +3,7 @@ export type WorkerEnv = {
   DISCORD_APPLICATION_ID: string;
   DISCORD_BOT_TOKEN?: string;
   DISCORD_PUBLIC_KEY: string;
+  EMBEDDING_MODEL?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   RESEND_API_KEY?: string;

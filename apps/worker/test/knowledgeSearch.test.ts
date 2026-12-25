@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { searchKnowledge } from "../src/services/knowledgeSearch.js";
 import type { SupabaseFetchClient } from "../src/services/supabaseClient.js";
+import { normalizeSearchText } from "../src/utils/normalizeText.js";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 type TestFaq = {
   answer_full: string;
@@ -278,5 +283,51 @@ describe("worker searchKnowledge", () => {
     expect(result.method).toBe("none");
     expect(result.confidence).toBe(0);
     expect(result.faqId).toBeNull();
+  });
+
+  it("strips leading ถาม: prefix in normalizeSearchText", () => {
+    expect(normalizeSearchText("ถาม: จ่ายค่าเทอมวันไหน")).toBe("จ่ายค่าเทอมวันไหน");
+    expect(normalizeSearchText("ถาม รับน้องขึ้นดอยวันไหน")).toBe("รับน้องขึ้นดอยวันไหน");
+  });
+
+  it("returns pgvector semantic matches when deterministic RPCs miss", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ embedding: { values: [0.1, 0.2, 0.3] } }), { status: 200 })
+      )
+    );
+
+    const testClient: SupabaseFetchClient = {
+      request<T>(path: string): Promise<T> {
+        if (path === "rpc/match_faq_embeddings") {
+          return Promise.resolve([
+            { content: "tuition", faq_id: "faq-tuition", similarity: 0.85 }
+          ] as T);
+        }
+        if (path.startsWith("faqs?id=eq.faq-tuition")) {
+          return Promise.resolve([activeFaqs[0]!] as T);
+        }
+        return Promise.resolve([] as T);
+      }
+    };
+
+    const result = await searchKnowledge(testClient, "ต้องโอนเงินค่าลงทะเบียนช่วงไหน", {
+      apiKey: "test-key",
+      modelName: "gemini-embedding-001"
+    });
+
+    expect(result.method).toBe("vector");
+    expect(result.faqId).toBe("faq-tuition");
+    expect(result.confidence).toBeGreaterThanOrEqual(72);
+    expect(result.confidence).toBeLessThanOrEqual(88);
+  });
+
+  it("falls back safely when embedding similarity is below threshold or API fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network error")));
+    const result = await searchKnowledge(client(), "parking permit for staff", {
+      apiKey: "test-key"
+    });
+    expect(result.method).toBe("none");
   });
 });

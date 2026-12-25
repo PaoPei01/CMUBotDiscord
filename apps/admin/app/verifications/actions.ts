@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "../lib/auth";
-import { grantVerificationRoles } from "../lib/discordAdmin";
+import { grantVerificationRoles, revokeVerificationRoles } from "../lib/discordAdmin";
 import {
   getFacultyByCode,
   getGuildSettingsById,
   getVerificationById,
+  revokeVerification,
   updateVerificationDecision
 } from "../lib/verificationDb";
 
@@ -55,4 +56,34 @@ export async function decideVerificationAction(formData: FormData) {
 
   revalidatePath("/verifications");
   redirect(`/verifications?success=${decision}${roleSyncParam}`);
+}
+
+export async function revokeVerificationAction(formData: FormData) {
+  requireAdmin();
+
+  const id = readField(formData, "id");
+  if (!id) {
+    redirect("/verifications?error=invalid");
+  }
+
+  const verification = await getVerificationById(id);
+  if (!verification) {
+    redirect("/verifications?error=not-found");
+  }
+
+  const [settings, faculty] = await Promise.all([
+    getGuildSettingsById(verification.guild_id),
+    verification.faculty_code ? getFacultyByCode(verification.faculty_code) : Promise.resolve(null)
+  ]);
+
+  const syncResult = await revokeVerificationRoles({
+    facultyRoleId: faculty?.discord_role_id ?? null,
+    guildId: verification.guild_id,
+    settings,
+    userId: verification.discord_user_id
+  });
+
+  await revokeVerification(id);
+  revalidatePath("/verifications");
+  redirect(`/verifications?success=revoked&roleSync=${syncResult.status}`);
 }

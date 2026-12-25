@@ -129,6 +129,21 @@ export async function updateVerificationDecision(input: {
   });
 }
 
+export async function revokeVerification(id: string): Promise<void> {
+  await supabaseRest(`verifications?id=eq.${encodeURIComponent(id)}`, {
+    body: JSON.stringify({
+      email_hash: null,
+      review_note: "Revoked by admin",
+      reviewed_by: "admin-web",
+      status: "rejected",
+      updated_at: new Date().toISOString(),
+      verified_at: null
+    }),
+    headers: { Prefer: "return=minimal" },
+    method: "PATCH"
+  });
+}
+
 export async function listFaculties(): Promise<AdminFacultyRow[]> {
   return supabaseRest<AdminFacultyRow[]>("faculties?order=display_order.asc");
 }

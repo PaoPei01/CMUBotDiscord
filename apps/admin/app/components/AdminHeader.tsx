@@ -45,6 +45,7 @@ export function AdminHeader() {
   return (
     <header className="app-header">
       <Link className="brand" href="/">
+        <span aria-hidden="true" className="brand-dot" />
         Hello CMU Admin
       </Link>
       {isLogin ? null : (

@@ -234,6 +234,30 @@ export function parseCmuStudentPrefix(
   };
 }
 
+export function extractCmuPrefixFromEmail(
+  email: string,
+  now: Date = new Date(),
+  promoteMonth = 6
+): Extract<ParsedCmuPrefixResult, { ok: true }> {
+  const parts = email.trim().toLowerCase().split("@");
+  if (parts.length !== 2) {
+    return { empty: true, ok: true };
+  }
+  const [localPart = "", domain = ""] = parts;
+  if (domain !== "cmu.ac.th" && !domain.endsWith(".cmu.ac.th")) {
+    return { empty: true, ok: true };
+  }
+  if (!/^\d{9}$/u.test(localPart)) {
+    return { empty: true, ok: true };
+  }
+
+  const parsed = parseCmuStudentPrefix(localPart.slice(0, 5), now, promoteMonth);
+  if (parsed.ok && !parsed.empty) {
+    return parsed;
+  }
+  return { empty: true, ok: true };
+}
+
 export async function runAnnualYearPromotionCron(
   env: WorkerEnv,
   now: Date = new Date()

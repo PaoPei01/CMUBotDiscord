@@ -31,6 +31,7 @@ import {
   consumeOtpRecord
 } from "../services/verificationService.js";
 import {
+  extractCmuPrefixFromEmail,
   getYearLevelLabel,
   isValidYearLevel,
   parseCmuStudentPrefix,
@@ -313,7 +314,7 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
               label: "อีเมลมหาวิทยาลัย (@cmu.ac.th)",
               max_length: 120,
               min_length: 10,
-              placeholder: "เช่น somchai_k@cmu.ac.th",
+              placeholder: "เช่น somchai_k@cmu.ac.th หรือ 690610661@cmu.ac.th",
               required: true,
               style: 1,
               type: 4
@@ -715,11 +716,9 @@ export async function handleVerificationModalAsync(
       const nickname = getModalValue(interaction, "nickname");
       const rawPrefix = getModalValue(interaction, "student_prefix");
 
-      const parsedPrefix = parseCmuStudentPrefix(
-        rawPrefix,
-        new Date(),
-        settings?.year_auto_promote_month ?? 6
-      );
+      const promoteMonth = settings?.year_auto_promote_month ?? 6;
+      const now = new Date();
+      const parsedPrefix = parseCmuStudentPrefix(rawPrefix, now, promoteMonth);
       if (!parsedPrefix.ok) {
         await editOriginalInteractionResponse({
           applicationId: interaction.application_id,
@@ -743,6 +742,10 @@ export async function handleVerificationModalAsync(
         return;
       }
 
+      const effectivePrefix = parsedPrefix.empty
+        ? extractCmuPrefixFromEmail(validated.email, now, promoteMonth)
+        : parsedPrefix;
+
       const salt = env.VERIFICATION_HASH_SALT ?? guildId;
       const emailHash = await sha256Hex(validated.email, salt);
       const existing = await findApprovedVerificationByEmailHash(supabase, guildId, emailHash);
@@ -759,9 +762,9 @@ export async function handleVerificationModalAsync(
         return;
       }
 
-      const hintSuffix = parsedPrefix.empty
+      const hintSuffix = effectivePrefix.empty
         ? ""
-        : `:${parsedPrefix.facultyCode ?? "-"}:${parsedPrefix.yearLevel}`;
+        : `:${effectivePrefix.facultyCode ?? "-"}:${effectivePrefix.yearLevel}`;
       const otpButtonCustomId = `verify:open_otp_modal${hintSuffix}`;
 
       const activeOtp = await getLatestActiveOtp(supabase, guildId, userId);
@@ -825,9 +828,9 @@ export async function handleVerificationModalAsync(
         to: validated.email
       });
 
-      const autoHintLine = parsedPrefix.empty
+      const autoHintLine = effectivePrefix.empty
         ? ""
-        : `\n✨ *หลังยืนยัน OTP ระบบจะตั้งค่า${parsedPrefix.facultyCode ? `คณะ **${parsedPrefix.facultyCode}** + ` : ""}ชั้นปี **${getYearLevelLabel(parsedPrefix.yearLevel)}** ให้อัตโนมัติ (แก้เองได้ภายหลังด้วย \`/faculty\` และ \`/year\`)*`;
+        : `\n✨ *หลังยืนยัน OTP ระบบจะตั้งค่า${effectivePrefix.facultyCode ? `คณะ **${effectivePrefix.facultyCode}** + ` : ""}ชั้นปี **${getYearLevelLabel(effectivePrefix.yearLevel)}** ให้อัตโนมัติ (แก้เองได้ภายหลังด้วย \`/faculty\` และ \`/year\`)*`;
 
       await editOriginalInteractionResponse({
         applicationId: interaction.application_id,

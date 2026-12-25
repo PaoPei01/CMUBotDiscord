@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { WorkerEnv } from "../src/env.js";
 import {
+  extractCmuPrefixFromEmail,
   getCurrentAcademicYearBE,
   getMaxBachelorYear,
   getNextYearLevel,
@@ -85,6 +86,59 @@ describe("yearLevelService helpers", () => {
 
     const malformed = parseCmuStudentPrefix("67abc", dec2026);
     expect(malformed.ok).toBe(false);
+  });
+
+  it("extracts PDPA-safe 5-digit prefix from 9-digit numeric @cmu.ac.th emails across cohorts", () => {
+    // Dec 2026 -> Academic Year BE 2569
+    const dec2026 = new Date("2026-12-25T12:00:00Z");
+
+    // Cohort 69+
+    expect(extractCmuPrefixFromEmail("690610661@cmu.ac.th", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2569,
+      facultyCode: "ENG",
+      ok: true,
+      yearLevel: "y1"
+    });
+
+    // Earlier cohorts (< 69) with numeric student ID emails
+    expect(extractCmuPrefixFromEmail("670610123@cmu.ac.th", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2567,
+      facultyCode: "ENG",
+      ok: true,
+      yearLevel: "y3"
+    });
+    expect(extractCmuPrefixFromEmail("650710456@cmu.ac.th", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2565,
+      facultyCode: "MED",
+      ok: true,
+      yearLevel: "y5"
+    });
+
+    // CMU subdomain
+    expect(extractCmuPrefixFromEmail("680510001@eng.cmu.ac.th", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2568,
+      facultyCode: "SCI",
+      ok: true,
+      yearLevel: "y2"
+    });
+
+    // Name-based CMU email, non-CMU email, or out-of-range numeric ID gracefully return empty
+    expect(extractCmuPrefixFromEmail("somchai_k@cmu.ac.th", dec2026)).toEqual({
+      empty: true,
+      ok: true
+    });
+    expect(extractCmuPrefixFromEmail("690610661@other.ac.th", dec2026)).toEqual({
+      empty: true,
+      ok: true
+    });
+    expect(extractCmuPrefixFromEmail("990610001@cmu.ac.th", dec2026)).toEqual({
+      empty: true,
+      ok: true
+    });
   });
 });
 

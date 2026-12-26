@@ -32,6 +32,7 @@ const TICKET_MEMBER_ALLOW_BITS = "68608"; // VIEW_CHANNEL | SEND_MESSAGES | READ
 
 const categoryLabels: Record<TicketCategory, string> = {
   general: "ติดต่อแอดมิน / สอบถามทั่วไป",
+  partner: "ติดต่อพาร์ทเนอร์ / โฆษณา",
   report: "รายงานพฤติกรรม / แจ้งปัญหา",
   verify: "แจ้งปัญหายืนยันตัวตน"
 };
@@ -105,6 +106,12 @@ export function buildTicketPanelPayload(): {
             type: 2
           },
           {
+            custom_id: "ticket:open:partner",
+            label: "🤝 ติดต่อพาร์ทเนอร์ / โฆษณา",
+            style: 1,
+            type: 2
+          },
+          {
             custom_id: "community_feedback:open",
             label: "💡 ส่งฟีดแบค / เสนอแนะ",
             style: 3,
@@ -131,6 +138,11 @@ export function buildTicketPanelPayload(): {
           {
             name: "🔐 ปัญหายืนยันตัวตน",
             value: "ไม่ได้รับอีเมล OTP `@cmu.ac.th` หรือต้องการเปลี่ยนบัญชี Discord"
+          },
+          {
+            name: "🤝 ติดต่อพาร์ทเนอร์ / โฆษณา",
+            value:
+              "แลกโปรโมตคอมมูนิตี้/มหาลัยอื่น, ขอพื้นที่ชมรม/ค่าย มช., หรือร่วมงานกับ SALAPAO STUDIO"
           },
           {
             name: "💡 ส่งฟีดแบค / เสนอแนะ",
@@ -226,7 +238,9 @@ export function handleTicketComponentSync(interaction: DiscordInteraction): Resp
 
   const rawCategory = customId.replace("ticket:open:", "");
   const category: TicketCategory =
-    rawCategory === "report" || rawCategory === "verify" ? rawCategory : "general";
+    rawCategory === "report" || rawCategory === "verify" || rawCategory === "partner"
+      ? rawCategory
+      : "general";
 
   return modalDiscordResponse({
     components: [
@@ -234,10 +248,13 @@ export function handleTicketComponentSync(interaction: DiscordInteraction): Resp
         components: [
           {
             custom_id: "subject",
-            label: "หัวข้อที่ต้องการติดต่อ",
+            label: category === "partner" ? "ชื่อคอมมูนิตี้ / ชมรม / แบรนด์" : "หัวข้อที่ต้องการติดต่อ",
             max_length: 100,
             min_length: 3,
-            placeholder: "สรุปเรื่องสั้น ๆ เช่น ขอเปลี่ยนคณะ / แจ้งสแปม",
+            placeholder:
+              category === "partner"
+                ? "เช่น คอมมู Dek KU / ชมรมถ่ายภาพ มช. / หอพักหลังมอ"
+                : "สรุปเรื่องสั้น ๆ เช่น ขอเปลี่ยนคณะ / แจ้งสแปม",
             required: true,
             style: 1,
             type: 4
@@ -252,7 +269,10 @@ export function handleTicketComponentSync(interaction: DiscordInteraction): Resp
             label: "รายละเอียดเพิ่มเติม",
             max_length: 800,
             min_length: 5,
-            placeholder: "ระบุรายละเอียดเพื่อให้ทีมงานช่วยได้เร็วที่สุด",
+            placeholder:
+              category === "partner"
+                ? "ระบุจำนวนสมาชิก, ลิงก์/เพจ และรูปแบบความร่วมมือที่สนใจได้เลยครับ"
+                : "ระบุรายละเอียดเพื่อให้ทีมงานช่วยได้เร็วที่สุด",
             required: true,
             style: 2,
             type: 4
@@ -294,7 +314,9 @@ export async function handleTicketModalAsync(
 
   const rawCategory = customId.replace("ticket:modal:", "");
   const category: TicketCategory =
-    rawCategory === "report" || rawCategory === "verify" ? rawCategory : "general";
+    rawCategory === "report" || rawCategory === "verify" || rawCategory === "partner"
+      ? rawCategory
+      : "general";
   const subject = getModalValue(interaction, "subject");
   const details = getModalValue(interaction, "details");
 

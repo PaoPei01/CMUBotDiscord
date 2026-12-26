@@ -55,7 +55,22 @@ describe("ticketService & ticketHandler", () => {
 
   it("restricts /ticket-panel to Administrator and opens modals for ticket buttons", async () => {
     const panel = buildTicketPanelPayload();
-    expect(panel.components[0]?.components).toHaveLength(4);
+    expect(panel.components[0]?.components).toHaveLength(5);
+
+    const partnerModal = handleTicketComponentSync({
+      application_id: "app-1",
+      data: { custom_id: "ticket:open:partner" },
+      id: "i-partner",
+      token: "t-partner",
+      type: 3
+    });
+    const partnerBody = (await partnerModal?.json()) as {
+      data: { custom_id: string; title: string };
+      type: number;
+    };
+    expect(partnerBody.type).toBe(9);
+    expect(partnerBody.data.custom_id).toBe("ticket:modal:partner");
+    expect(partnerBody.data.title.length).toBeLessThanOrEqual(45);
 
     const denied = handleTicketPanelCommand({
       application_id: "app-1",

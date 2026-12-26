@@ -1,7 +1,7 @@
 import type { DiscordChannelMessage } from "./discordRest.js";
 import type { SupabaseFetchClient } from "./supabaseClient.js";
 
-export type TicketCategory = "general" | "report" | "verify";
+export type TicketCategory = "general" | "partner" | "report" | "verify";
 
 export type TicketRecord = {
   category: string;

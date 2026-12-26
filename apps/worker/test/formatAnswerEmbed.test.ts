@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAnswerEmbed } from "../src/discord/formatAnswerEmbed.js";
+import { formatAnswerEmbed, formatNotFoundEmbed } from "../src/discord/formatAnswerEmbed.js";
 import type { KnowledgeSearchResult } from "../src/services/knowledgeSearch.js";
 
 function searchResult(overrides: Partial<KnowledgeSearchResult> = {}): KnowledgeSearchResult {
@@ -57,5 +57,24 @@ describe("formatAnswerEmbed", () => {
     expect(embed.description).toContain(
       "พบข้อมูลที่ใกล้เคียงที่สุด อาจต้องตรวจสอบเพิ่มเติม"
     );
+  });
+
+  it("does not append Thai polite particle to pure English answers", () => {
+    const embed = formatAnswerEmbed({
+      answer: "Manage course registration at https://www.reg.cmu.ac.th.",
+      result: searchResult({ confidence: 90, method: "alias" }),
+      sourceNames: ["Chiang Mai University"]
+    });
+
+    expect(embed.description).toBe("Manage course registration at https://www.reg.cmu.ac.th.");
+    expect(embed.description).not.toContain("ครับ");
+  });
+
+  it("builds a helpful not-found embed with official CMU links", () => {
+    const embed = formatNotFoundEmbed("คำถามที่ยังไม่มีในระบบ");
+    expect(embed.color).toBe(0x64748b);
+    expect(embed.fields.length).toBeGreaterThanOrEqual(3);
+    expect(JSON.stringify(embed)).toContain("reg.cmu.ac.th");
+    expect(JSON.stringify(embed)).toContain("account.cmu.ac.th");
   });
 });

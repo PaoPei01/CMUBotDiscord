@@ -2,17 +2,15 @@ import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
 import { requireAdminSession } from "../lib/auth";
+import { formatBangkokDateTime } from "../lib/dateFormat";
 import { fetchDiscordUserProfiles, type DiscordUserProfile } from "../lib/discordAdmin";
 import { getServerPrefs } from "../lib/prefs";
 import { listTickets } from "../lib/verificationDb";
 
 const PAGE_SIZE = 20;
 
-function formatDate(value: string | null, locale: string): string {
-  if (!value) {
-    return "-";
-  }
-  return new Date(value).toLocaleString(locale);
+function formatDate(value: string | null, lang: "th" | "en"): string {
+  return formatBangkokDateTime(value, lang);
 }
 
 function renderDiscordUser(userId: string, profile: DiscordUserProfile | undefined) {
@@ -41,7 +39,6 @@ export default async function TicketsPage({
   await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
-  const locale = isTh ? "th-TH" : "en-US";
 
   const tickets = await listTickets(200);
   const userIds: string[] = [];
@@ -166,10 +163,10 @@ export default async function TicketsPage({
                       <span className={`status status-${ticket.status}`}>
                         {ticket.status === "open" ? t.tickets.openLabel : t.tickets.closedLabel}
                       </span>
-                      <div className="sub-meta">{formatDate(ticket.created_at, locale)}</div>
+                      <div className="sub-meta">{formatDate(ticket.created_at, lang)}</div>
                       {ticket.closed_at ? (
                         <div className="sub-meta">
-                          {t.tickets.closedLabel}: {formatDate(ticket.closed_at, locale)}
+                          {t.tickets.closedLabel}: {formatDate(ticket.closed_at, lang)}
                         </div>
                       ) : null}
                     </td>

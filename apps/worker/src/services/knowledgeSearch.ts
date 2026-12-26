@@ -420,17 +420,21 @@ export async function searchKnowledge(
     return noneResult;
   }
 
-  const exactMatch = await searchRpc(client, "search_active_faq_exact", cleanedQuestion);
+  const [exactMatch, aliasMatch, fullTextMatch, keywordMatch] = await Promise.all([
+    searchRpc(client, "search_active_faq_exact", cleanedQuestion),
+    searchRpc(client, "search_active_faq_alias", cleanedQuestion),
+    fullTextRpc(client, cleanedQuestion),
+    searchRpc(client, "search_active_faq_keyword", cleanedQuestion)
+  ]);
+
   if (exactMatch) {
     return toResult(searchRpcRowToFaq(exactMatch), "exact", 95, "Exact question match");
   }
 
-  const aliasMatch = await searchRpc(client, "search_active_faq_alias", cleanedQuestion);
   if (aliasMatch) {
     return toResult(searchRpcRowToFaq(aliasMatch), "alias", 90, "Alias match");
   }
 
-  const fullTextMatch = await fullTextRpc(client, cleanedQuestion);
   if (fullTextMatch) {
     const confidence = Math.min(85, Math.max(70, Math.round(70 + fullTextMatch.rank * 100)));
     return toResult(
@@ -448,7 +452,6 @@ export async function searchKnowledge(
     return vectorMatch;
   }
 
-  const keywordMatch = await searchRpc(client, "search_active_faq_keyword", cleanedQuestion);
   if (keywordMatch) {
     return toResult(searchRpcRowToFaq(keywordMatch), "keyword", 80, "Keyword match");
   }

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
 import { requireAdminSession } from "../lib/auth";
+import { formatBangkokDate } from "../lib/dateFormat";
 import { getAdminDatabase } from "../lib/database";
 import { formatFaqStatus, formatPriority } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
@@ -9,11 +10,8 @@ import { markSourceReviewedAction } from "./actions";
 
 const PAGE_SIZE = 20;
 
-function formatDate(value: string | null, locale: string): string {
-  if (!value) {
-    return "-";
-  }
-  return new Date(value).toLocaleDateString(locale);
+function formatDate(value: string | null, lang: "th" | "en"): string {
+  return formatBangkokDate(value, lang);
 }
 
 export default async function FreshnessPage({
@@ -23,7 +21,6 @@ export default async function FreshnessPage({
 }) {
   await requireAdminSession();
   const { lang, t } = getServerPrefs();
-  const locale = lang === "th" ? "th-TH" : "en-US";
 
   const reasonLabels = {
     expired: t.freshness.reasonExpired,
@@ -109,11 +106,11 @@ export default async function FreshnessPage({
                       </div>
                       <div className="sub-meta">
                         {t.freshness.colLastVerified}:{" "}
-                        {formatDate(item.source?.last_verified_at ?? null, locale)}
+                        {formatDate(item.source?.last_verified_at ?? null, lang)}
                       </div>
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      {formatDate(item.valid_until, locale)}
+                      {formatDate(item.valid_until, lang)}
                     </td>
                     <td>{formatPriority(item.priority, lang)}</td>
                     <td>

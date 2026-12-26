@@ -108,6 +108,7 @@ function renderDiscordMarkdown(
 export function BotChatClient({ lang }: { lang: AdminLang }) {
   const isTh = lang === "th";
   const [channels, setChannels] = useState<ChannelItem[]>([]);
+  const [loadingChannels, setLoadingChannels] = useState(true);
   const [channelQuery, setChannelQuery] = useState("");
   const [selectedChannelId, setSelectedChannelId] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -136,6 +137,7 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadChannels = useCallback(async () => {
+    setLoadingChannels(true);
     try {
       const response = await fetch("/api/bot-chat/channels");
       if (!response.ok) {
@@ -146,6 +148,8 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
       setSelectedChannelId((prev) => prev || data.channels?.[0]?.id || "");
     } catch {
       // ignore initial error
+    } finally {
+      setLoadingChannels(false);
     }
   }, []);
 
@@ -403,7 +407,16 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
           value={channelQuery}
         />
         <div className="botchat-channel-list">
-          {groupedChannels.map(([categoryName, items]) => (
+          {loadingChannels && channels.length === 0 ? (
+            <p className="muted" style={{ fontSize: 13, padding: "12px 6px" }}>
+              {isTh ? "กำลังโหลดรายชื่อห้อง..." : "Loading channels..."}
+            </p>
+          ) : groupedChannels.length === 0 ? (
+            <p className="muted" style={{ fontSize: 13, padding: "12px 6px" }}>
+              {isTh ? "ไม่พบห้องที่ค้นหา" : "No matching channels"}
+            </p>
+          ) : (
+            groupedChannels.map(([categoryName, items]) => (
             <div key={categoryName} style={{ marginTop: 10 }}>
               <div className="nav-group-label" style={{ paddingLeft: 6 }}>
                 {categoryName}
@@ -425,7 +438,8 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                 </button>
               ))}
             </div>
-          ))}
+          ))
+          )}
         </div>
       </aside>
 

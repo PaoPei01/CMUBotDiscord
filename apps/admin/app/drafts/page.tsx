@@ -95,22 +95,33 @@ export default async function DraftsPage({
       </form>
 
       <form action={bulkApproveDraftsAction} className="panel">
-        <div className="actions actions-tight">
-          <button className="button button-sm" type="submit">
-            {t.drafts.bulkApprove}
-          </button>
-          <ConfirmSubmitButton
-            className="button button-danger button-sm"
-            confirmMessage={
-              isTh
-                ? "ยืนยันปฏิเสธฉบับร่างที่เลือกทั้งหมด?"
-                : "Reject all selected draft FAQs?"
-            }
-            formAction={bulkRejectDraftsAction}
-          >
-            {t.drafts.bulkReject}
-          </ConfirmSubmitButton>
-        </div>
+        {drafts.some((d) => d.status === "pending") ? (
+          <div className="actions actions-tight">
+            <button className="button button-sm" type="submit">
+              {t.drafts.bulkApprove}
+            </button>
+            <ConfirmSubmitButton
+              className="button button-danger button-sm"
+              confirmMessage={
+                isTh
+                  ? "ยืนยันปฏิเสธฉบับร่างที่เลือกทั้งหมด?"
+                  : "Reject all selected draft FAQs?"
+              }
+              formAction={bulkRejectDraftsAction}
+            >
+              {t.drafts.bulkReject}
+            </ConfirmSubmitButton>
+          </div>
+        ) : (
+          <div className="actions actions-tight">
+            <button className="button button-sm" disabled type="submit">
+              {t.drafts.bulkApprove}
+            </button>
+            <button className="button button-danger button-sm" disabled type="button">
+              {t.drafts.bulkReject}
+            </button>
+          </div>
+        )}
         {drafts.length === 0 ? (
           <p className="muted">{t.drafts.empty}</p>
         ) : (

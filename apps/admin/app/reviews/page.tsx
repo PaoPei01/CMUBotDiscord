@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
 import { requireAdminSession } from "../lib/auth";
+import { formatBangkokDateTime } from "../lib/dateFormat";
 import { getAdminDatabase } from "../lib/database";
 import { formatSearchMethod } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
@@ -15,8 +16,8 @@ import {
 
 const PAGE_SIZE = 10;
 
-function formatDate(value: string, locale: string): string {
-  return new Date(value).toLocaleString(locale);
+function formatDate(value: string, lang: "th" | "en"): string {
+  return formatBangkokDateTime(value, lang);
 }
 
 function suggestedKeyword(question: string): string {
@@ -40,7 +41,6 @@ export default async function ReviewsPage({
   await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
-  const locale = isTh ? "th-TH" : "en-US";
 
   const reasonLabels = {
     low_confidence: t.reviews.reasonLowConfidence,
@@ -152,7 +152,7 @@ export default async function ReviewsPage({
                           ? ` (${item.confidence}%)`
                           : ""}
                       </span>
-                      <span className="sub-meta">{formatDate(item.created_at, locale)}</span>
+                      <span className="sub-meta">{formatDate(item.created_at, lang)}</span>
                     </div>
                     <div style={{ fontSize: 15, fontWeight: 600 }}>{item.user_question}</div>
                     {item.matched_faq ? (
@@ -304,7 +304,7 @@ export default async function ReviewsPage({
                     <td>{review.action}</td>
                     <td>{review.draft_faq?.question ?? review.draft_faq_id ?? "-"}</td>
                     <td>{review.production_faq_id ?? "-"}</td>
-                    <td style={{ whiteSpace: "nowrap" }}>{formatDate(review.created_at, locale)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{formatDate(review.created_at, lang)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -332,7 +332,7 @@ export default async function ReviewsPage({
                   <tr key={log.id}>
                     <td>{log.action}</td>
                     <td>{log.message}</td>
-                    <td style={{ whiteSpace: "nowrap" }}>{formatDate(log.created_at, locale)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{formatDate(log.created_at, lang)}</td>
                   </tr>
                 ))}
               </tbody>

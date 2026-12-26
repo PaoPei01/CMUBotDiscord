@@ -991,12 +991,10 @@ tbody tr:last-child td {
 /* Tabs & Pagination */
 .tabs-bar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 20px;
-  overflow-x: auto;
   padding-bottom: 4px;
-  scrollbar-width: none;
 }
 
 .tabs-bar::-webkit-scrollbar {

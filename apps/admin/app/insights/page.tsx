@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requireAdminSession } from "../lib/auth";
+import { formatBangkokDateTime } from "../lib/dateFormat";
 import { getAdminDatabase } from "../lib/database";
 import { getServerPrefs } from "../lib/prefs";
 
@@ -52,7 +53,7 @@ export default async function InsightsPage() {
           <div>
             <h2>{t.insights.healthTitle}</h2>
             <p className="muted">
-              {t.insights.sincePrefix} {new Date(insights.since).toLocaleString(locale)}
+              {t.insights.sincePrefix} {formatBangkokDateTime(insights.since, lang)}
             </p>
           </div>
           <span className="header-chip">{t.insights.aggregateChip}</span>

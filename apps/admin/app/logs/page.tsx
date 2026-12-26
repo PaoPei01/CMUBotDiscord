@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
 import { requireAdminSession } from "../lib/auth";
+import { formatBangkokDateTime } from "../lib/dateFormat";
 import { getAdminDatabase } from "../lib/database";
 import { formatSearchMethod } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
@@ -16,7 +17,6 @@ export default async function LogsPage({
   await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
-  const locale = isTh ? "th-TH" : "en-US";
 
   const logs = await getAdminDatabase().listQuestionLogs();
   const answeredCount = logs.filter((log) => Boolean(log.matched_faq_id)).length;
@@ -125,7 +125,7 @@ export default async function LogsPage({
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>{log.response_time_ms ?? "-"}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      {new Date(log.created_at).toLocaleString(locale)}
+                      {formatBangkokDateTime(log.created_at, lang)}
                     </td>
                   </tr>
                 ))}
@@ -150,7 +150,7 @@ export default async function LogsPage({
                   </span>
                 </div>
                 <div className="sub-meta" style={{ marginTop: 6 }}>
-                  {new Date(log.created_at).toLocaleString(locale)}
+                  {formatBangkokDateTime(log.created_at, lang)}
                 </div>
               </article>
             ))}

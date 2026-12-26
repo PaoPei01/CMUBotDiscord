@@ -321,6 +321,27 @@ export default async function SettingsPage({
               </button>
             </div>
           </form>
+
+          <hr />
+          <div>
+            <h3>{isTh ? "🛡️ สถานะการจำกัดห้องคำสั่งบอท (Channel Guard)" : "🛡️ Active Channel Guard"}</h3>
+            <p className="muted" style={{ marginBottom: 10 }}>
+              {isTh
+                ? "คำสั่ง /vocab ถูกล็อกให้เล่นเฉพาะห้องมินิเกมและห้องบอทหลัก ส่วนคำสั่งทั่วไปที่พิมพ์นอกห้องบอทจะตอบแบบเห็นคนเดียวอัตโนมัติ:"
+                : "Hard-guarded /vocab stays in its dedicated channels; general commands auto-switch to ephemeral replies outside bot channels:"}
+            </p>
+            <div className="header-list" style={{ flexWrap: "wrap", gap: 8 }}>
+              <span className="header-chip">
+                🤖 #ถาม-ช้างน้อย <code>1586246027395072031</code>
+              </span>
+              <span className="header-chip">
+                🎮 #มินิเกมคำศัพท์-paovocab <code>1586231138387496970</code>
+              </span>
+              <span className="header-chip">
+                🌫️ #ค่าฝุ่นที่มช <code>1586225140449021962</code>
+              </span>
+            </div>
+          </div>
         </section>
       ) : null}
 

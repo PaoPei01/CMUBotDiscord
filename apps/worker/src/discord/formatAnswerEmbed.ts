@@ -45,15 +45,48 @@ function formatAnswerText(answer: string, result: KnowledgeSearchResult): string
     return "";
   }
 
-  const politeAnswer = /(?:ครับ|ค่ะ|คะ|นะครับ|นะคะ)$/u.test(trimmedAnswer)
-    ? trimmedAnswer
-    : `${trimmedAnswer} ครับ`;
+  const hasThai = /\p{Script=Thai}/u.test(trimmedAnswer);
+  const politeAnswer =
+    !hasThai || /(?:ครับ|ค่ะ|คะ|นะครับ|นะคะ)$/u.test(trimmedAnswer)
+      ? trimmedAnswer
+      : `${trimmedAnswer} ครับ`;
 
   const confidenceNote = isMediumConfidence(result.confidence)
     ? "⚠️ พบข้อมูลที่ใกล้เคียงที่สุด อาจต้องตรวจสอบเพิ่มเติม\n\n"
     : "";
 
   return `${confidenceNote}${politeAnswer}`;
+}
+
+export function formatNotFoundEmbed(question: string): DiscordEmbed {
+  const safeQuestion = truncate(question.trim(), 200);
+  return {
+    color: 0x64748b,
+    description:
+      `ยังไม่มีข้อมูลที่ยืนยันได้สำหรับ **“${safeQuestion}”** ในคลังความรู้ครับ\n` +
+      `ระบบบันทึกคำถามนี้ให้ทีมงานช่วยตรวจสอบและเพิ่มข้อมูลให้แล้ว ลองเช็กจากลิงก์ทางการด้านล่าง หรือเปิดตั๋วสอบถามได้ที่ <#1585988118589345975> ครับ`,
+    fields: [
+      {
+        inline: true,
+        name: "📚 สำนักทะเบียน (REG)",
+        value: "[reg.cmu.ac.th](https://www.reg.cmu.ac.th)"
+      },
+      {
+        inline: true,
+        name: "🌐 CMU IT / Wi-Fi",
+        value: "[account.cmu.ac.th](https://account.cmu.ac.th)"
+      },
+      {
+        inline: true,
+        name: "🏠 หอพักนักศึกษา (UDO)",
+        value: "[udo.oop.cmu.ac.th](https://udo.oop.cmu.ac.th)"
+      }
+    ],
+    footer: {
+      text: "กด 👍/👎 ด้านล่างเพื่อช่วยปรับปรุงคลังความรู้ของ ช้างน้อย CMU"
+    },
+    title: "🤔 ยังไม่พบคำตอบที่ยืนยันได้ในคลังข้อมูล"
+  };
 }
 
 export function formatAnswerEmbed({

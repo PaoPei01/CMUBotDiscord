@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
 import { requireAdminSession } from "../lib/auth";
+import { formatBangkokDate, formatBangkokDateTime } from "../lib/dateFormat";
 import { getAdminDatabase } from "../lib/database";
 import { normalizeExternalUrl } from "../lib/forms";
 import { formatFaqCategory, formatFaqStatus } from "../lib/labels";
@@ -22,7 +23,6 @@ type FAQPageProps = {
 export default async function FAQPage({ searchParams }: FAQPageProps) {
   await requireAdminSession();
   const { lang, t } = getServerPrefs();
-  const locale = lang === "th" ? "th-TH" : "en-US";
 
   const database = getAdminDatabase();
   const [faqs, categories] = await Promise.all([
@@ -129,7 +129,7 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
                       )}
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      {new Date(faq.updated_at).toLocaleString(locale)}
+                      {formatBangkokDateTime(faq.updated_at, lang)}
                     </td>
                     <td>
                       <Link className="button button-secondary button-sm" href={`/faq/${faq.id}/edit`}>
@@ -164,7 +164,7 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
                       faq.source?.name ?? t.common.noSource
                     )}
                     {" · "}
-                    {new Date(faq.updated_at).toLocaleDateString(locale)}
+                    {formatBangkokDate(faq.updated_at, lang)}
                   </div>
                   <div style={{ marginTop: 10 }}>
                     <Link className="button button-secondary button-sm" href={`/faq/${faq.id}/edit`}>

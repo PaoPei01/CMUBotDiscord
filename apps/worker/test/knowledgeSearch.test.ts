@@ -171,7 +171,10 @@ describe("worker searchKnowledge", () => {
     expect(result.method).toBe("exact");
     expect(result.confidence).toBe(95);
     expect(result.faqId).toBe("faq-tuition");
-    expect(testClient.calls).toEqual(["rpc/search_active_faq_exact"]);
+    expect(testClient.calls).toContain("rpc/search_active_faq_exact");
+    expect(testClient.calls).not.toContain(
+      "faqs?select=*,source:sources(id,name,url,last_verified_at)&status=eq.active"
+    );
   });
 
   it("returns alias RPC matches without fetching all FAQs", async () => {
@@ -181,10 +184,11 @@ describe("worker searchKnowledge", () => {
     expect(result.method).toBe("alias");
     expect(result.confidence).toBe(90);
     expect(result.faqId).toBe("faq-tuition");
-    expect(testClient.calls).toEqual([
-      "rpc/search_active_faq_exact",
-      "rpc/search_active_faq_alias"
-    ]);
+    expect(testClient.calls).toContain("rpc/search_active_faq_exact");
+    expect(testClient.calls).toContain("rpc/search_active_faq_alias");
+    expect(testClient.calls).not.toContain(
+      "faqs?select=*,source:sources(id,name,url,last_verified_at)&status=eq.active"
+    );
   });
 
   it("returns keyword RPC matches without fetching all FAQs", async () => {
@@ -194,12 +198,13 @@ describe("worker searchKnowledge", () => {
     expect(result.method).toBe("keyword");
     expect(result.confidence).toBe(80);
     expect(result.faqId).toBe("faq-tuition");
-    expect(testClient.calls).toEqual([
-      "rpc/search_active_faq_exact",
-      "rpc/search_active_faq_alias",
-      "rpc/search_active_faqs_full_text",
-      "rpc/search_active_faq_keyword"
-    ]);
+    expect(testClient.calls).toContain("rpc/search_active_faq_exact");
+    expect(testClient.calls).toContain("rpc/search_active_faq_alias");
+    expect(testClient.calls).toContain("rpc/search_active_faqs_full_text");
+    expect(testClient.calls).toContain("rpc/search_active_faq_keyword");
+    expect(testClient.calls).not.toContain(
+      "faqs?select=*,source:sources(id,name,url,last_verified_at)&status=eq.active"
+    );
   });
 
   it("returns PostgreSQL full-text matches", async () => {

@@ -15,6 +15,7 @@ import {
   listVerificationEvents,
   listVerifications
 } from "../lib/verificationDb";
+import { formatBangkokDateTime } from "../lib/dateFormat";
 import { getYearLevelLabel, YEAR_LEVEL_OPTIONS } from "../lib/yearLevels";
 import {
   bulkRevokeApprovedAction,
@@ -24,11 +25,8 @@ import {
 
 const PAGE_SIZE = 20;
 
-function formatDate(value: string | null, locale: string): string {
-  if (!value) {
-    return "-";
-  }
-  return new Date(value).toLocaleString(locale);
+function formatDate(value: string | null, lang: "th" | "en"): string {
+  return formatBangkokDateTime(value, lang);
 }
 
 function getEventBadge(
@@ -96,7 +94,6 @@ export default async function VerificationsPage({
   await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
-  const locale = isTh ? "th-TH" : "en-US";
 
   const [allRows, faculties, eventResult] = await Promise.all([
     listVerifications(200),
@@ -315,7 +312,7 @@ export default async function VerificationsPage({
                           {formatVerificationStatus(row.status, lang)}
                         </span>
                         {row.verified_at ? (
-                          <div className="sub-meta">{formatDate(row.verified_at, locale)}</div>
+                          <div className="sub-meta">{formatDate(row.verified_at, lang)}</div>
                         ) : null}
                       </td>
                       <td className="note-cell">{row.source_note ?? row.review_note ?? "-"}</td>
@@ -572,7 +569,7 @@ export default async function VerificationsPage({
 
                   return (
                     <tr key={event.id}>
-                      <td style={{ whiteSpace: "nowrap" }}>{formatDate(event.created_at, locale)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{formatDate(event.created_at, lang)}</td>
                       <td>
                         <span className={`status ${badge.className}`}>{badge.label}</span>
                       </td>
@@ -617,7 +614,7 @@ export default async function VerificationsPage({
                 <article className="domain-card" key={`ev-m-${event.id}`}>
                   <div className="domain-card-header">
                     <span className={`status ${badge.className}`}>{badge.label}</span>
-                    <span className="sub-meta">{formatDate(event.created_at, locale)}</span>
+                    <span className="sub-meta">{formatDate(event.created_at, lang)}</span>
                   </div>
                   <div style={{ marginTop: 8, fontWeight: 600 }}>
                     {profile?.displayName ?? event.nickname ?? event.discord_user_id}
@@ -648,9 +645,16 @@ export default async function VerificationsPage({
             <span>{t.verifications.bulkCheckbox}</span>
           </label>
           <div className="actions">
-            <button className="button button-danger" type="submit">
+            <ConfirmSubmitButton
+              className="button button-danger"
+              confirmMessage={
+                isTh
+                  ? `ยืนยันรีเซ็ตการยืนยันตัวตนของสมาชิกทั้งหมด (${approvedCmu + approvedOutsider} คน) และถอดยศใน Discord? การกระทำนี้ย้อนกลับไม่ได้`
+                  : `Confirm bulk reset of all ${approvedCmu + approvedOutsider} verified members and strip their Discord roles?`
+              }
+            >
               {t.verifications.bulkSubmit}
-            </button>
+            </ConfirmSubmitButton>
           </div>
         </form>
       </section>

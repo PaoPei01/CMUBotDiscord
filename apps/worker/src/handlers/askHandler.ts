@@ -6,7 +6,7 @@ import type { WorkerEnv } from "../env.js";
 import { createFeedbackComponents } from "../discord/feedbackComponents.js";
 import { editOriginalInteractionResponse } from "../discord/respond.js";
 import type { DiscordInteraction } from "../discord/types.js";
-import { formatAnswerEmbed } from "../discord/formatAnswerEmbed.js";
+import { formatAnswerEmbed, formatNotFoundEmbed } from "../discord/formatAnswerEmbed.js";
 import { composeWorkerAnswer } from "../services/aiComposer.js";
 import { buildCalendarEmbed, listUpcomingAcademicEvents } from "../services/calendarService.js";
 import { attachEphemeralHint } from "../services/channelGuard.js";
@@ -128,7 +128,7 @@ export async function handleAskInteraction(
         payload: attachEphemeralHint(
           {
             components: feedbackComponents(questionLogId),
-            content: AI_NOT_FOUND_MESSAGE
+            embeds: [formatNotFoundEmbed(question)]
           },
           ephemeralHint
         ),

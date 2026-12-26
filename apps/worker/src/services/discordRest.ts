@@ -286,3 +286,37 @@ export async function sendChannelMessage({
     throw new Error(`Failed to post message to channel ${channelId} (status ${response.status})`);
   }
 }
+
+export async function editChannelMessage({
+  botToken,
+  channelId,
+  messageId,
+  payload
+}: {
+  botToken: string;
+  channelId: string;
+  messageId: string;
+  payload: DiscordWebhookPayload;
+}): Promise<boolean> {
+  const response = await fetch(
+    `${DISCORD_API_BASE}/channels/${channelId}/messages/${messageId}`,
+    {
+      body: JSON.stringify(payload),
+      headers: {
+        Authorization: `Bot ${botToken}`,
+        "Content-Type": "application/json"
+      },
+      method: "PATCH"
+    }
+  );
+
+  if (response.status === 404) {
+    return false;
+  }
+  if (!response.ok) {
+    throw new Error(
+      `Failed to edit message ${messageId} in channel ${channelId} (status ${response.status})`
+    );
+  }
+  return true;
+}

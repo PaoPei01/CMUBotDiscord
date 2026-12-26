@@ -69,6 +69,7 @@ export type DiscordButtonComponent = {
 };
 
 export type DiscordSelectOption = {
+  default?: boolean;
   description?: string;
   label: string;
   value: string;

@@ -43,9 +43,9 @@ describe("rolePanelService", () => {
       title: "👾 เลือกยศเกม"
     });
     expect(payload.embeds[0]?.title).toBe("👾 เลือกยศเกม");
-    const select = payload.components[0]?.components[0];
-    expect(select?.type).toBe(3);
-    expect(select?.custom_id).toBe("rolepanel:select:panel-1");
+    const button = payload.components[0]?.components[0];
+    expect(button?.type).toBe(2);
+    expect(button?.custom_id).toBe("rolepanel:open:panel-1");
   });
 });
 

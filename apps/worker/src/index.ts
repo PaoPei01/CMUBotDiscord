@@ -12,6 +12,7 @@ import { handleGpaCommand } from "./handlers/gpaHandler.js";
 import { handlePm25Interaction } from "./handlers/pm25Handler.js";
 import {
   handleRolePanelCommandAsync,
+  handleRolePanelOpenAsync,
   handleRolePanelSelectAsync
 } from "./handlers/rolePanelHandler.js";
 import {
@@ -154,6 +155,11 @@ export default {
           return syncResponse;
         }
         ctx.waitUntil(handleVoiceActionAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
+      if (customId.startsWith("rolepanel:open:")) {
+        ctx.waitUntil(handleRolePanelOpenAsync(interaction, env));
         return deferredDiscordResponse(true);
       }
 

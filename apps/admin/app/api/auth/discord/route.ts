@@ -12,7 +12,10 @@ export function GET(request: NextRequest) {
   }
 
   const state = generateRandomStateHex();
-  const redirectUri = `${request.nextUrl.origin}/api/auth/discord/callback`;
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const origin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : request.nextUrl.origin;
+  const redirectUri = `${origin}/api/auth/discord/callback`;
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,

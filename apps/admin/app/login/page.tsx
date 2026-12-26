@@ -20,6 +20,14 @@ export default function LoginPage({
         return lang === "th"
           ? "บัญชี Discord นี้ไม่มีสิทธิ์ Staff/Admin ในเซิร์ฟเวอร์ Hello CMU"
           : "This Discord account does not have Staff/Admin permission in Hello CMU.";
+      case "oauth-invalid-client":
+        return lang === "th"
+          ? "ค่า DISCORD_CLIENT_SECRET ไม่ถูกต้องหรือถูก Reset ใหม่ กรุณาอัปเดตค่าใน Vercel"
+          : "Invalid DISCORD_CLIENT_SECRET. Please update it in Vercel.";
+      case "oauth-invalid-grant":
+        return lang === "th"
+          ? "รหัสยืนยันหมดอายุ หรือ Redirect URI ใน Discord Developer Portal ไม่ตรงกัน กรุณาลองใหม่"
+          : "Authorization code expired or Redirect URI mismatch in Discord Developer Portal.";
       case "oauth-state":
       case "oauth-token":
       case "oauth-user":

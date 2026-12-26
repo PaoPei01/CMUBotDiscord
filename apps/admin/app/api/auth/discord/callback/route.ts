@@ -24,7 +24,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=oauth-state", request.url));
   }
 
-  const redirectUri = `${request.nextUrl.origin}/api/auth/discord/callback`;
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const origin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : request.nextUrl.origin;
+  const redirectUri = `${origin}/api/auth/discord/callback`;
 
   try {
     const tokenRes = await fetch("https://discord.com/api/v10/oauth2/token", {
@@ -35,11 +38,39 @@ export async function GET(request: NextRequest) {
         grant_type: "authorization_code",
         redirect_uri: redirectUri
       }),
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "DiscordBot (https://cmu-bot-discord-admin.vercel.app, 1.0)"
+      },
       method: "POST"
     });
     if (!tokenRes.ok) {
-      return NextResponse.redirect(new URL("/login?error=oauth-token", request.url));
+      let discordError = "";
+      let discordDesc = "";
+      try {
+        const errBody = (await tokenRes.json()) as {
+          error?: string;
+          error_description?: string;
+        };
+        discordError = errBody.error ?? "";
+        discordDesc = errBody.error_description ?? "";
+      } catch {
+        // ignore non-json error body
+      }
+      console.error("[discord-oauth] token exchange failed", {
+        discordDesc,
+        discordError,
+        redirectUri,
+        status: tokenRes.status
+      });
+      if (discordError === "invalid_client") {
+        return NextResponse.redirect(new URL("/login?error=oauth-invalid-client", origin));
+      }
+      if (discordError === "invalid_grant") {
+        return NextResponse.redirect(new URL("/login?error=oauth-invalid-grant", origin));
+      }
+      return NextResponse.redirect(new URL("/login?error=oauth-token", origin));
     }
 
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
@@ -47,11 +78,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL("/login?error=oauth-token", request.url));
     }
 
+    const discordHeaders = {
+      Accept: "application/json",
+      "User-Agent": "DiscordBot (https://cmu-bot-discord-admin.vercel.app, 1.0)"
+    };
+
     const userRes = await fetch("https://discord.com/api/v10/users/@me", {
-      headers: { Authorization: `Bearer ${tokenJson.access_token}` }
+      headers: { ...discordHeaders, Authorization: `Bearer ${tokenJson.access_token}` }
     });
     if (!userRes.ok) {
-      return NextResponse.redirect(new URL("/login?error=oauth-user", request.url));
+      return NextResponse.redirect(new URL("/login?error=oauth-user", origin));
     }
     const userJson = (await userRes.json()) as {
       global_name?: string | null;
@@ -62,16 +98,16 @@ export async function GET(request: NextRequest) {
     const [memberRes, guildRes, settings] = await Promise.all([
       fetch(
         `https://discord.com/api/v10/guilds/${DEFAULT_GUILD_ID}/members/${userJson.id}`,
-        { headers: { Authorization: `Bot ${botToken}` } }
+        { headers: { ...discordHeaders, Authorization: `Bot ${botToken}` } }
       ),
       fetch(`https://discord.com/api/v10/guilds/${DEFAULT_GUILD_ID}`, {
-        headers: { Authorization: `Bot ${botToken}` }
+        headers: { ...discordHeaders, Authorization: `Bot ${botToken}` }
       }),
       getGuildSettingsById(DEFAULT_GUILD_ID)
     ]);
 
     if (!memberRes.ok) {
-      return NextResponse.redirect(new URL("/login?error=not-staff", request.url));
+      return NextResponse.redirect(new URL("/login?error=not-staff", origin));
     }
 
     const memberJson = (await memberRes.json()) as { roles?: string[] };
@@ -90,7 +126,7 @@ export async function GET(request: NextRequest) {
     if (!isAuthorized) {
       const rolesRes = await fetch(
         `https://discord.com/api/v10/guilds/${DEFAULT_GUILD_ID}/roles`,
-        { headers: { Authorization: `Bot ${botToken}` } }
+        { headers: { ...discordHeaders, Authorization: `Bot ${botToken}` } }
       );
       if (rolesRes.ok) {
         const allRoles = (await rolesRes.json()) as Array<{ id: string; permissions: string }>;
@@ -110,7 +146,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (!isAuthorized) {
-      return NextResponse.redirect(new URL("/login?error=not-staff", request.url));
+      return NextResponse.redirect(new URL("/login?error=not-staff", origin));
     }
 
     await createAdminSession({
@@ -119,10 +155,11 @@ export async function GET(request: NextRequest) {
       sub: userJson.id
     });
 
-    const response = NextResponse.redirect(new URL("/", request.url));
+    const response = NextResponse.redirect(new URL("/", origin));
     response.cookies.delete(DISCORD_OAUTH_STATE_COOKIE);
     return response;
-  } catch {
-    return NextResponse.redirect(new URL("/login?error=oauth-failed", request.url));
+  } catch (err) {
+    console.error("[discord-oauth] unexpected callback error", err);
+    return NextResponse.redirect(new URL("/login?error=oauth-failed", origin));
   }
 }

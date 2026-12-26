@@ -28,12 +28,21 @@ function optionalField(formData: FormData, key: string): string | null {
   return value.length > 0 ? value : null;
 }
 
+function safeSettingsTab(formData: FormData, fallback: "guild" | "domains" | "years" | "faculties" = "guild"): string {
+  const tab = readField(formData, "tab");
+  if (tab === "guild" || tab === "domains" || tab === "years" || tab === "faculties") {
+    return tab;
+  }
+  return fallback;
+}
+
 export async function saveGuildSettingsAction(formData: FormData) {
   await requireAdminSession();
 
+  const tab = safeSettingsTab(formData, "guild");
   const guildId = readField(formData, "guild_id");
   if (!guildId) {
-    redirect("/settings?error=missing-guild");
+    redirect(`/settings?tab=${tab}&error=missing-guild`);
   }
 
   const rawDomains = readField(formData, "allowed_email_domains") || "cmu.ac.th";
@@ -78,15 +87,16 @@ export async function saveGuildSettingsAction(formData: FormData) {
   });
 
   revalidatePath("/settings");
-  redirect("/settings?success=guild-saved");
+  redirect(`/settings?tab=${tab}&success=guild-saved`);
 }
 
 export async function saveFacultyMappingAction(formData: FormData) {
   await requireAdminSession();
 
+  const tab = safeSettingsTab(formData, "faculties");
   const code = readField(formData, "code");
   if (!code) {
-    redirect("/settings?error=missing-faculty");
+    redirect(`/settings?tab=${tab}&error=missing-faculty`);
   }
 
   await updateFacultyMapping({
@@ -97,15 +107,16 @@ export async function saveFacultyMappingAction(formData: FormData) {
   });
 
   revalidatePath("/settings");
-  redirect("/settings?success=faculty-saved");
+  redirect(`/settings?tab=${tab}&success=faculty-saved`);
 }
 
 export async function saveYearSettingsAction(formData: FormData) {
   await requireAdminSession();
 
+  const tab = safeSettingsTab(formData, "years");
   const guildId = readField(formData, "guild_id");
   if (!guildId) {
-    redirect("/settings?error=missing-guild");
+    redirect(`/settings?tab=${tab}&error=missing-guild`);
   }
 
   const yearRoleIds: Record<string, string> = {};
@@ -127,24 +138,25 @@ export async function saveYearSettingsAction(formData: FormData) {
   });
 
   revalidatePath("/settings");
-  redirect("/settings?success=year-saved");
+  redirect(`/settings?tab=${tab}&success=year-saved`);
 }
 
 export async function runYearPromotionNowAction(formData: FormData) {
   await requireAdminSession();
 
+  const tab = safeSettingsTab(formData, "years");
   if (readField(formData, "confirm_promote") !== "on") {
-    redirect("/settings?error=confirm-promote-required");
+    redirect(`/settings?tab=${tab}&error=confirm-promote-required`);
   }
 
   const guildId = readField(formData, "guild_id");
   if (!guildId) {
-    redirect("/settings?error=missing-guild");
+    redirect(`/settings?tab=${tab}&error=missing-guild`);
   }
 
   const settings = await getGuildSettingsById(guildId);
   if (!settings) {
-    redirect("/settings?error=missing-settings");
+    redirect(`/settings?tab=${tab}&error=missing-settings`);
   }
 
   const approvedRows = await listApprovedVerifications(guildId);
@@ -181,7 +193,7 @@ export async function runYearPromotionNowAction(formData: FormData) {
 
   revalidatePath("/settings");
   revalidatePath("/verifications");
-  redirect(`/settings?success=years-promoted&count=${promotedCount}`);
+  redirect(`/settings?tab=${tab}&success=years-promoted&count=${promotedCount}`);
 }
 
 function buildDefaultDomainRules(dekCmuRoleId: string | null): AdminEmailDomainRule[] {
@@ -210,6 +222,7 @@ function normalizeDomainInput(raw: string): string {
 export async function saveEmailDomainRuleAction(formData: FormData) {
   await requireAdminSession();
 
+  const tab = safeSettingsTab(formData, "domains");
   const guildId = readField(formData, "guild_id");
   const originalDomain = normalizeDomainInput(readField(formData, "original_domain"));
   const domain = normalizeDomainInput(readField(formData, "domain"));
@@ -219,7 +232,7 @@ export async function saveEmailDomainRuleAction(formData: FormData) {
   const enabled = readField(formData, "enabled") === "on";
 
   if (!guildId || !domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/u.test(domain)) {
-    redirect("/settings?error=invalid-domain");
+    redirect(`/settings?tab=${tab}&error=invalid-domain`);
   }
 
   const settings = await getGuildSettingsById(guildId);
@@ -268,21 +281,22 @@ export async function saveEmailDomainRuleAction(formData: FormData) {
       guild_id: guildId
     });
   } catch {
-    redirect("/settings?error=domain-migration-required");
+    redirect(`/settings?tab=${tab}&error=domain-migration-required`);
   }
 
   revalidatePath("/settings");
-  redirect("/settings?success=domain-saved");
+  redirect(`/settings?tab=${tab}&success=domain-saved`);
 }
 
 export async function deleteEmailDomainRuleAction(formData: FormData) {
   await requireAdminSession();
 
+  const tab = safeSettingsTab(formData, "domains");
   const guildId = readField(formData, "guild_id");
   const domain = normalizeDomainInput(readField(formData, "domain"));
 
   if (!guildId || !domain) {
-    redirect("/settings?error=invalid-domain");
+    redirect(`/settings?tab=${tab}&error=invalid-domain`);
   }
 
   const settings = await getGuildSettingsById(guildId);
@@ -301,9 +315,9 @@ export async function deleteEmailDomainRuleAction(formData: FormData) {
       guild_id: guildId
     });
   } catch {
-    redirect("/settings?error=domain-migration-required");
+    redirect(`/settings?tab=${tab}&error=domain-migration-required`);
   }
 
   revalidatePath("/settings");
-  redirect("/settings?success=domain-deleted");
+  redirect(`/settings?tab=${tab}&success=domain-deleted`);
 }

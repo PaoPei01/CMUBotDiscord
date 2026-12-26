@@ -152,6 +152,7 @@ export default async function SettingsPage({
         <section className="panel">
           <h2>{t.settings.guildConfigTitle}</h2>
           <form action={saveGuildSettingsAction} className="form-grid">
+            <input name="tab" type="hidden" value="guild" />
             <label className="field">
               {t.settings.guildId}
               <input
@@ -368,6 +369,7 @@ export default async function SettingsPage({
                   </span>
                 </div>
                 <form action={saveEmailDomainRuleAction}>
+                  <input name="tab" type="hidden" value="domains" />
                   <input
                     name="guild_id"
                     type="hidden"
@@ -447,6 +449,7 @@ export default async function SettingsPage({
           <hr />
           <h3 style={{ fontSize: 16, margin: "0 0 12px" }}>{t.settings.domainAddTitle}</h3>
           <form action={saveEmailDomainRuleAction} className="form-grid">
+            <input name="tab" type="hidden" value="domains" />
             <input
               name="guild_id"
               type="hidden"
@@ -493,6 +496,7 @@ export default async function SettingsPage({
               : t.settings.notPromotedYet}
           </p>
           <form action={saveYearSettingsAction} className="form-grid">
+            <input name="tab" type="hidden" value="years" />
             <input
               name="guild_id"
               type="hidden"
@@ -536,6 +540,7 @@ export default async function SettingsPage({
 
           <hr />
           <form action={runYearPromotionNowAction} className="field">
+            <input name="tab" type="hidden" value="years" />
             <input
               name="guild_id"
               type="hidden"
@@ -633,6 +638,7 @@ export default async function SettingsPage({
                     </span>
                   </summary>
                   <form action={saveFacultyMappingAction} className="form-grid" style={{ marginTop: 14 }}>
+                    <input name="tab" type="hidden" value="faculties" />
                     <input name="code" type="hidden" value={faculty.code} />
                     <label className="field">
                       Discord Role ID

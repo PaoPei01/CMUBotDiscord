@@ -112,11 +112,11 @@ export function AdminHeader({ adminIdentity, initialLang, initialTheme }: AdminH
     },
     {
       items: [
-        { href: "/bot-chat", label: lang === "th" ? "แชทในนามบอท" : "Bot Chat" },
+        { href: "/bot-chat", label: t.nav.botChat },
         { href: "/verifications", label: t.nav.verifications },
-        { href: "/role-panels", label: lang === "th" ? "แผงรับยศ" : "Role Panels" },
-        { href: "/partners", label: lang === "th" ? "พาร์ทเนอร์ & รีวิว" : "Partners & Reviews" },
-        { href: "/calendar", label: lang === "th" ? "ปฏิทิน มช." : "Calendar" },
+        { href: "/role-panels", label: t.nav.rolePanels },
+        { href: "/partners", label: t.nav.partners },
+        { href: "/calendar", label: t.nav.calendar },
         { href: "/tickets", label: t.nav.tickets }
       ],
       label: t.nav.groupCommunity

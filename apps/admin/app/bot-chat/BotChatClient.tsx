@@ -141,17 +141,24 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
     try {
       const response = await fetch("/api/bot-chat/channels");
       if (!response.ok) {
+        setStatusBanner({
+          text: isTh ? "โหลดรายชื่อห้องไม่สำเร็จ" : "Failed to load channels",
+          type: "error"
+        });
         return;
       }
       const data = (await response.json()) as { channels: ChannelItem[] };
       setChannels(data.channels ?? []);
       setSelectedChannelId((prev) => prev || data.channels?.[0]?.id || "");
     } catch {
-      // ignore initial error
+      setStatusBanner({
+        text: isTh ? "เชื่อมต่อเซิร์ฟเวอร์เพื่อโหลดรายชื่อห้องไม่สำเร็จ" : "Network error while loading channels",
+        type: "error"
+      });
     } finally {
       setLoadingChannels(false);
     }
-  }, []);
+  }, [isTh]);
 
   const loadMessages = useCallback(async (channelId: string, silent = false) => {
     if (!channelId) {
@@ -356,13 +363,19 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
     ) {
       return;
     }
-    const res = await fetch(
-      `/api/bot-chat/messages/${encodeURIComponent(messageId)}?channelId=${encodeURIComponent(selectedChannelId)}`,
-      { method: "DELETE" }
-    );
-    if (res.ok) {
-      setMessages((prev) => prev.filter((msg) => msg.id !== messageId));
-      setStatusBanner({ text: isTh ? "ลบข้อความเรียบร้อย" : "Message deleted", type: "success" });
+    try {
+      const res = await fetch(
+        `/api/bot-chat/messages/${encodeURIComponent(messageId)}?channelId=${encodeURIComponent(selectedChannelId)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        setMessages((prev) => prev.filter((msg) => msg.id !== messageId));
+        setStatusBanner({ text: isTh ? "ลบข้อความเรียบร้อย" : "Message deleted", type: "success" });
+      } else {
+        setStatusBanner({ text: isTh ? "ลบข้อความไม่สำเร็จ" : "Failed to delete message", type: "error" });
+      }
+    } catch {
+      setStatusBanner({ text: isTh ? "เกิดข้อผิดพลาดระหว่างลบข้อความ" : "Network error deleting message", type: "error" });
     }
   }
 
@@ -370,17 +383,35 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
     if (!selectedChannelId) {
       return;
     }
-    const res = await fetch("/api/bot-chat/pins", {
-      body: JSON.stringify({
-        channelId: selectedChannelId,
-        messageId: msg.id,
-        pin: !msg.pinned
-      }),
-      headers: { "Content-Type": "application/json" },
-      method: "POST"
-    });
-    if (res.ok) {
-      await loadMessages(selectedChannelId, true);
+    try {
+      const res = await fetch("/api/bot-chat/pins", {
+        body: JSON.stringify({
+          channelId: selectedChannelId,
+          messageId: msg.id,
+          pin: !msg.pinned
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST"
+      });
+      if (res.ok) {
+        setStatusBanner({
+          text: msg.pinned
+            ? isTh ? "ยกเลิกปักหมุดข้อความแล้ว" : "Message unpinned"
+            : isTh ? "ปักหมุดข้อความแล้ว" : "Message pinned",
+          type: "success"
+        });
+        await loadMessages(selectedChannelId, true);
+      } else {
+        setStatusBanner({
+          text: isTh ? "เปลี่ยนสถานะการปักหมุดไม่สำเร็จ" : "Failed to update pin status",
+          type: "error"
+        });
+      }
+    } catch {
+      setStatusBanner({
+        text: isTh ? "เกิดข้อผิดพลาดระหว่างเปลี่ยนสถานะปักหมุด" : "Network error updating pin status",
+        type: "error"
+      });
     }
   }
 
@@ -631,7 +662,11 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                 ↩ {isTh ? "กำลังตอบกลับ" : "Replying to"} <strong>{replyTo.author.displayName}</strong>:{" "}
                 {replyTo.content.slice(0, 60)}
               </span>
-              <button onClick={() => setReplyTo(null)} type="button">
+              <button
+                aria-label={isTh ? "ยกเลิกการตอบกลับ" : "Cancel reply"}
+                onClick={() => setReplyTo(null)}
+                type="button"
+              >
                 ✕
               </button>
             </div>
@@ -642,6 +677,7 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                 ✏️ {isTh ? "กำลังแก้ไขข้อความของบอท" : "Editing bot message"}
               </span>
               <button
+                aria-label={isTh ? "ยกเลิกการแก้ไข" : "Cancel edit"}
                 onClick={() => {
                   setEditingMsg(null);
                   setContent("");
@@ -786,6 +822,7 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                       value={btn.url}
                     />
                     <button
+                      aria-label={isTh ? `ลบปุ่มลิงก์ที่ ${idx + 1}` : `Remove link button ${idx + 1}`}
                       className="button button-danger button-sm"
                       onClick={() => setButtons((prev) => prev.filter((_, i) => i !== idx))}
                       type="button"

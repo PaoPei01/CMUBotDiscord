@@ -30,7 +30,9 @@ export type AdminDictionary = {
     status: string;
   };
   nav: {
+    botChat: string;
     brand: string;
+    calendar: string;
     drafts: string;
     faqs: string;
     freshness: string;
@@ -45,7 +47,9 @@ export type AdminDictionary = {
     logs: string;
     missing: string;
     overview: string;
+    partners: string;
     reviews: string;
+    rolePanels: string;
     settings: string;
     themeToDark: string;
     themeToLight: string;
@@ -390,7 +394,9 @@ const TH_DICT: AdminDictionary = {
     status: "สถานะ"
   },
   nav: {
+    botChat: "แชทในนามบอท",
     brand: "Hello CMU Admin",
+    calendar: "ปฏิทิน มช.",
     drafts: "ฉบับร่าง (Drafts)",
     faqs: "คลังคำถาม (FAQs)",
     freshness: "ความสดใหม่ข้อมูล",
@@ -405,7 +411,9 @@ const TH_DICT: AdminDictionary = {
     logs: "ประวัติคำถาม",
     missing: "คำถามที่ต้องทบทวน",
     overview: "ภาพรวมระบบ",
+    partners: "พาร์ทเนอร์ & รีวิว",
     reviews: "คิวตรวจคำถาม",
+    rolePanels: "แผงรับยศ",
     settings: "ตั้งค่าเซิร์ฟเวอร์",
     themeToDark: "เปลี่ยนเป็นโหมดมืด",
     themeToLight: "เปลี่ยนเป็นโหมดสว่าง",
@@ -755,7 +763,9 @@ const EN_DICT: AdminDictionary = {
     status: "Status"
   },
   nav: {
+    botChat: "Bot Chat",
     brand: "Hello CMU Admin",
+    calendar: "Calendar",
     drafts: "Drafts",
     faqs: "FAQs",
     freshness: "Freshness",
@@ -770,7 +780,9 @@ const EN_DICT: AdminDictionary = {
     logs: "Logs",
     missing: "Missing",
     overview: "Overview",
+    partners: "Partners & Reviews",
     reviews: "Reviews",
+    rolePanels: "Role Panels",
     settings: "Settings",
     themeToDark: "Switch to dark mode",
     themeToLight: "Switch to light mode",

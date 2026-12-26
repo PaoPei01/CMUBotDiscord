@@ -15,7 +15,7 @@ describe("guildOps embeds", () => {
       guild: { memberCount: 2173 } as never,
       id: "123456"
     }).toJSON();
-    expect(welcome.title).toContain("ยินดีต้อนฮับจ้าว");
+    expect(welcome.title).toContain("ยินดีต้อนฮับสู่ Hello CMU จ้าว!");
     expect(welcome.description).toContain("<@123456>");
     expect(welcome.footer?.text).toContain("2173");
 

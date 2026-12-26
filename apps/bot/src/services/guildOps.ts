@@ -64,9 +64,9 @@ export function createSupabaseGuildOpsStore({
 export function buildWelcomeEmbed(member: Pick<GuildMember, "displayName" | "id" | "guild">): EmbedBuilder {
   return new EmbedBuilder()
     .setColor(0x7c3aed)
-    .setTitle("🐘 ยินดีต้อนฮับจ้าว! สู่ Hello CMU")
+    .setTitle("🐘 ยินดีต้อนฮับสู่ Hello CMU จ้าว!")
     .setDescription(
-      `สวัสดี <@${member.id}> (**${member.displayName}**) ยินดีต้อนรับสู่ **Hello CMU** 💜\nเริ่มต้นง่าย ๆ ไม่ถึง 1 นาที:\n• ยืนยันตัวตนรับยศคณะและเปิดห้องที่ <#1372464410605523105>\n• ดูคู่มือและคำสั่งบอทได้ที่ <#1367824105239482388>`
+      `สวัสดี <@${member.id}> ยินดีต้อนรับสู่ **Hello CMU** 💜\nเริ่มต้นง่าย ๆ ไม่ถึง 1 นาที:\n• ยืนยันตัวตนรับยศคณะและเปิดห้องที่ <#1372464410605523105>\n• ดูคู่มือและคำสั่งบอทได้ที่ <#1367824105239482388>`
     )
     .setFooter({ text: `สมาชิกคนที่ ${member.guild.memberCount}` })
     .setTimestamp();

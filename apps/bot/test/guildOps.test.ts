@@ -1,3 +1,4 @@
+import { parseEnv } from "@campus-qa/shared";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -49,5 +50,23 @@ describe("guildOps embeds", () => {
     expect(edited?.title).toContain("ถูกแก้ไข");
     expect(edited?.fields?.[2]?.value).toBe("old");
     expect(edited?.fields?.[3]?.value).toBe("new");
+  });
+
+  it("preserves WELCOME_CHANNEL_ID and guildOps env vars in parseEnv", () => {
+    const parsed = parseEnv({
+      MEMBER_LOG_CHANNEL_ID: "222",
+      MESSAGE_LOG_CHANNEL_ID: "333",
+      NODE_ENV: "production",
+      PORT: "10000",
+      UNVERIFIED_ROLE_ID: "555",
+      VOICE_LOG_CHANNEL_ID: "444",
+      WELCOME_CHANNEL_ID: "1586216863275290685"
+    });
+    expect(parsed.WELCOME_CHANNEL_ID).toBe("1586216863275290685");
+    expect(parsed.MEMBER_LOG_CHANNEL_ID).toBe("222");
+    expect(parsed.MESSAGE_LOG_CHANNEL_ID).toBe("333");
+    expect(parsed.VOICE_LOG_CHANNEL_ID).toBe("444");
+    expect(parsed.UNVERIFIED_ROLE_ID).toBe("555");
+    expect(parsed.PORT).toBe("10000");
   });
 });

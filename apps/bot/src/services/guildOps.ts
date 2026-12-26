@@ -161,6 +161,12 @@ export async function handleGuildMemberAdd(
     }
   }
   await sendLogEmbed(member.guild, config.welcomeChannelId, buildWelcomeEmbed(member), logger);
+  if (config.welcomeChannelId) {
+    logger.info(
+      { channelId: config.welcomeChannelId, userId: member.id },
+      "Sent welcome embed for new member"
+    );
+  }
 }
 
 export async function handleGuildMemberRemove(

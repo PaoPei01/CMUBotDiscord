@@ -107,8 +107,11 @@ try {
     {
       aiProvider: aiProvider?.providerName ?? null,
       environment: config.NODE_ENV,
+      memberLogEnabled: Boolean(config.MEMBER_LOG_CHANNEL_ID?.trim()),
+      messageLogEnabled: Boolean(config.MESSAGE_LOG_CHANNEL_ID?.trim()),
       naturalQaEnabled: naturalQa.enabled,
-      tempVoiceEnabled: tempVoice.enabled
+      tempVoiceEnabled: tempVoice.enabled,
+      welcomeChannelId: config.WELCOME_CHANNEL_ID?.trim() || null
     },
     "Starting Campus Discord Q&A Bot"
   );

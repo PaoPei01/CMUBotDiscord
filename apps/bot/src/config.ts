@@ -10,17 +10,23 @@ const requiredBotEnvSchema = z.object({
   GEMINI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]),
+  MEMBER_LOG_CHANNEL_ID: z.string().optional(),
+  MESSAGE_LOG_CHANNEL_ID: z.string().optional(),
   NATURAL_QA_ENABLED: z.string().default("false"),
   NATURAL_QA_MIN_QUESTION_LENGTH: z.string().default("4"),
   NATURAL_QA_PREFIXES: z.string().default("ถาม:,ถาม "),
   NATURAL_QA_REQUIRE_MENTION: z.string().default("true"),
   NODE_ENV: z.enum(["development", "test", "production"]),
+  PORT: z.string().default("8080"),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   SUPABASE_URL: z.string().url(),
   TEMP_VOICE_CATEGORY_ID: z.string().optional(),
   TEMP_VOICE_CREATOR_CHANNEL_ID: z.string().optional(),
   TEMP_VOICE_ENABLED: z.string().default("true"),
-  TEMP_VOICE_STUDY_CHANNEL_ID: z.string().optional()
+  TEMP_VOICE_STUDY_CHANNEL_ID: z.string().optional(),
+  UNVERIFIED_ROLE_ID: z.string().optional(),
+  VOICE_LOG_CHANNEL_ID: z.string().optional(),
+  WELCOME_CHANNEL_ID: z.string().optional()
 });
 
 export type BotConfig = z.infer<typeof requiredBotEnvSchema>;

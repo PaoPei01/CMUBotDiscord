@@ -6,6 +6,15 @@ import { handleReady } from "../events/ready.js";
 import type { NaturalQaRuntimeConfig } from "../config.js";
 import type { BotContext } from "./commandRegistry.js";
 import {
+  type GuildOpsChannelConfig,
+  type GuildOpsStore,
+  handleGuildMemberAdd,
+  handleGuildMemberRemove,
+  handleMessageDeleteLog,
+  handleMessageUpdateLog,
+  handleVoiceLog
+} from "./guildOps.js";
+import {
   cleanupEmptyTempVoiceChannelsOnReady,
   handleVoiceStateUpdate,
   type TempVoiceDeps
@@ -14,11 +23,13 @@ import {
 export function createDiscordClient(
   context: BotContext,
   naturalQaConfig: NaturalQaRuntimeConfig,
-  tempVoice?: { deps: TempVoiceDeps; guildId: string }
+  tempVoice?: { deps: TempVoiceDeps; guildId: string },
+  guildOps?: { config: GuildOpsChannelConfig; store: GuildOpsStore }
 ): Client {
   const client = new Client({
     intents: [
       GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMembers,
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.GuildVoiceStates,
       GatewayIntentBits.MessageContent
@@ -45,11 +56,29 @@ export function createDiscordClient(
     void handleMessageCreate(message, context, naturalQaConfig);
   });
 
-  if (tempVoice?.deps.fallbackConfig.enabled) {
-    client.on("voiceStateUpdate", (oldState, newState) => {
-      void handleVoiceStateUpdate(oldState, newState, tempVoice.deps);
+  if (guildOps) {
+    client.on("guildMemberAdd", (member) => {
+      void handleGuildMemberAdd(member, guildOps.config, guildOps.store, context.logger);
+    });
+    client.on("guildMemberRemove", (member) => {
+      void handleGuildMemberRemove(member, guildOps.config, context.logger);
+    });
+    client.on("messageDelete", (message) => {
+      void handleMessageDeleteLog(message, guildOps.config, context.logger);
+    });
+    client.on("messageUpdate", (oldMsg, newMsg) => {
+      void handleMessageUpdateLog(oldMsg, newMsg, guildOps.config, context.logger);
     });
   }
+
+  client.on("voiceStateUpdate", (oldState, newState) => {
+    if (tempVoice?.deps.fallbackConfig.enabled) {
+      void handleVoiceStateUpdate(oldState, newState, tempVoice.deps);
+    }
+    if (guildOps) {
+      void handleVoiceLog(oldState, newState, guildOps.config, context.logger);
+    }
+  });
 
   return client;
 }

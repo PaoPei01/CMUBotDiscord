@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+
 import { createAIProviderFromEnv } from "@campus-qa/ai";
 import { createSupabaseDatabaseService, getKnowledgeEntries } from "@campus-qa/database";
 import { KnowledgeEngine } from "@campus-qa/knowledge";
@@ -5,6 +7,7 @@ import { createLogger } from "@campus-qa/shared";
 
 import { loadConfig, naturalQaConfig, tempVoiceConfig } from "./config.js";
 import { createDiscordClient } from "./services/discordClient.js";
+import { createSupabaseGuildOpsStore } from "./services/guildOps.js";
 import { createSupabaseTempVoiceStore } from "./services/tempVoiceStore.js";
 
 const config = loadConfig();
@@ -12,6 +15,10 @@ const naturalQa = naturalQaConfig(config);
 const tempVoice = tempVoiceConfig(config);
 const logger = createLogger({ level: config.LOG_LEVEL, name: "bot" });
 const tempVoiceStore = createSupabaseTempVoiceStore({
+  serviceRoleKey: config.SUPABASE_SERVICE_ROLE_KEY,
+  supabaseUrl: config.SUPABASE_URL
+});
+const guildOpsStore = createSupabaseGuildOpsStore({
   serviceRoleKey: config.SUPABASE_SERVICE_ROLE_KEY,
   supabaseUrl: config.SUPABASE_URL
 });
@@ -30,6 +37,20 @@ const aiProvider = createAIProviderFromEnv({
   GROQ_API_KEY: config.GROQ_API_KEY
 });
 
+const port = Number(config.PORT) || 8080;
+const healthServer = createServer((req, res) => {
+  if (req.url === "/health" || req.url === "/") {
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    res.end("OK");
+    return;
+  }
+  res.writeHead(404);
+  res.end("Not found");
+});
+healthServer.listen(port, "0.0.0.0", () => {
+  logger.info({ port }, "Bot health check server listening");
+});
+
 const client = createDiscordClient(
   { aiProvider, database, knowledge, logger },
   naturalQa,
@@ -40,6 +61,16 @@ const client = createDiscordClient(
       store: tempVoiceStore
     },
     guildId: config.DISCORD_GUILD_ID
+  },
+  {
+    config: {
+      memberLogChannelId: config.MEMBER_LOG_CHANNEL_ID?.trim() || null,
+      messageLogChannelId: config.MESSAGE_LOG_CHANNEL_ID?.trim() || null,
+      unverifiedRoleId: config.UNVERIFIED_ROLE_ID?.trim() || null,
+      voiceLogChannelId: config.VOICE_LOG_CHANNEL_ID?.trim() || null,
+      welcomeChannelId: config.WELCOME_CHANNEL_ID?.trim() || null
+    },
+    store: guildOpsStore
   }
 );
 

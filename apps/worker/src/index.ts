@@ -3,9 +3,12 @@ import { verifyDiscordRequest } from "./discord/verifyDiscordRequest.js";
 import { deferredDiscordResponse, jsonResponse } from "./discord/respond.js";
 import type { DiscordInteraction } from "./discord/types.js";
 import { handleAskInteraction } from "./handlers/askHandler.js";
+import { handleBusCommand, handleBusComponent } from "./handlers/busHandler.js";
 import { handleCalendarCommandAsync } from "./handlers/calendarHandler.js";
 import { handleCampusCommand } from "./handlers/campusHandler.js";
+import { handleEatCommand, handleEatComponent } from "./handlers/eatHandler.js";
 import { handleFeedbackInteraction } from "./handlers/feedbackHandler.js";
+import { handleGpaCommand } from "./handlers/gpaHandler.js";
 import { handlePm25Interaction } from "./handlers/pm25Handler.js";
 import {
   handleRolePanelCommandAsync,
@@ -108,6 +111,18 @@ export default {
       return handleCampusCommand(interaction);
     }
 
+    if (interaction.type === 2 && interaction.data?.name === "bus") {
+      return handleBusCommand(interaction);
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "eat") {
+      return handleEatCommand(interaction);
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "gpa") {
+      return handleGpaCommand(interaction);
+    }
+
     if (interaction.type === 2 && interaction.data?.name === "role-panel") {
       ctx.waitUntil(handleRolePanelCommandAsync(interaction, env));
       return deferredDiscordResponse();
@@ -145,6 +160,14 @@ export default {
       if (customId.startsWith("rolepanel:")) {
         ctx.waitUntil(handleRolePanelSelectAsync(interaction, env));
         return deferredDiscordResponse(true);
+      }
+
+      if (customId.startsWith("bus:")) {
+        return handleBusComponent(interaction);
+      }
+
+      if (customId.startsWith("eat:")) {
+        return handleEatComponent(interaction);
       }
 
       return handleFeedbackInteraction(interaction, env);

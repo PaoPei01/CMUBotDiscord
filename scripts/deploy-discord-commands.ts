@@ -78,9 +78,94 @@ const commands: DiscordCommand[] = [
     type: 1
   },
   {
-    description: "เช็กค่าฝุ่น PM2.5 ล่าสุดที่มหาวิทยาลัยเชียงใหม่",
+    description: "เช็กค่าฝุ่น PM2.5 และพยากรณ์อากาศล่าสุดที่มหาวิทยาลัยเชียงใหม่",
     name: "pm25",
     options: [],
+    type: 1
+  },
+  {
+    description: "เช็กเส้นทางและจุดจอดรถม่วง มช. (CMU Transit)",
+    name: "bus",
+    options: [
+      {
+        choices: [
+          { name: "🗺️ ภาพรวมทุกสาย", value: "all" },
+          { name: "🚌 สาย 1 — รอบ มช. (สวนสัก)", value: "1" },
+          { name: "🚌 สาย 2 — เกษตร / แม่เหียะ", value: "2" },
+          { name: "🚌 สาย 3 — สวนดอก (สายสุขภาพ)", value: "3" },
+          { name: "🚌 สาย 4 — หอใน / นิติ / รัฐศาสตร์ / บริหาร", value: "4" },
+          { name: "🚌 สาย 5 — CAMT / ศึกษาฯ / แมสคอม", value: "5" }
+        ],
+        description: "เลือกสายรถม่วงที่ต้องการดู",
+        name: "route",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
+  },
+  {
+    description: "สุ่มร้านอาหารรอบ มช. (หลังมอ / หน้ามอ / กาดฝายหิน / ในมอ / นิมมาน)",
+    name: "eat",
+    options: [
+      {
+        choices: [
+          { name: "🎲 สุ่มทุกโซน", value: "all" },
+          { name: "🍜 หลังมอ (ซอยวัดอุโมงค์ – สุเทพ)", value: "langmor" },
+          { name: "🛍️ หน้ามอ / กาดมาลิน", value: "namor" },
+          { name: "🍚 กาดฝายหิน", value: "faihin" },
+          { name: "🌊 ในมอ / อ่างแก้ว / โรงอาหาร", value: "inmor" },
+          { name: "✨ นิมมาน / ศิริมังคลาจารย์", value: "nimman" }
+        ],
+        description: "เลือกโซนร้านอาหาร",
+        name: "zone",
+        required: false,
+        type: 3
+      },
+      {
+        choices: [
+          { name: "ทุกงบประมาณ", value: "all" },
+          { name: "ประหยัด (<60฿)", value: "low" },
+          { name: "กลาง ๆ (60–150฿)", value: "mid" },
+          { name: "จัดเต็ม (>150฿)", value: "high" }
+        ],
+        description: "เลือกช่วงราคา",
+        name: "budget",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
+  },
+  {
+    description: "คำนวณเกรดเฉลี่ย GPA / GPAX ระบบเกรด มช. (เห็นคนเดียวเป็นส่วนตัว)",
+    name: "gpa",
+    options: [
+      {
+        description: "รายวิชาในรูปแบบ หน่วยกิต:เกรด คั่นด้วยคอมมา เช่น 3:A, 3:B+, 2:A, 3:B",
+        name: "courses",
+        required: true,
+        type: 3
+      },
+      {
+        description: "GPAX สะสมเดิมก่อนเทอมนี้ (เช่น 3.42)",
+        name: "prev_gpax",
+        required: false,
+        type: 10
+      },
+      {
+        description: "หน่วยกิตสะสมเดิมก่อนเทอมนี้ (เช่น 60)",
+        name: "prev_credits",
+        required: false,
+        type: 10
+      },
+      {
+        description: "GPAX เป้าหมายที่อยากได้ (เช่น 3.50 หรือ 3.25)",
+        name: "target_gpax",
+        required: false,
+        type: 10
+      }
+    ],
     type: 1
   },
   {

@@ -8,7 +8,10 @@ export type Pm25Reading = {
   measuredAt: string;
   pm10: number | null;
   pm25: number;
+  rainChancePct?: number | null;
+  temperatureC?: number | null;
   usAqi: number | null;
+  weatherCode?: number | null;
 };
 
 export type Pm25LevelInfo = {
@@ -62,13 +65,58 @@ export function classifyPm25Level(pm25: number): Pm25LevelInfo {
   };
 }
 
+function describeWeatherCode(code: number | null | undefined): string {
+  if (typeof code !== "number") {
+    return "สภาพอากาศ มช.";
+  }
+  if (code === 0) return "☀️ ท้องฟ้าแจ่มใส";
+  if (code <= 3) return "⛅ มีเมฆบางส่วน";
+  if (code <= 48) return "🌫️ มีหมอก/ฟ้าหลัว";
+  if (code <= 67) return "🌧️ มีฝนตก";
+  if (code <= 82) return "🌦️ มีฝนฟ้าคะนอง/ฝนโปรย";
+  return "⛈️ พายุฝนฟ้าคะนอง";
+}
+
+async function fetchCmuWeather(): Promise<{
+  rainChancePct: number | null;
+  temperatureC: number | null;
+  weatherCode: number | null;
+}> {
+  try {
+    const url =
+      `https://api.open-meteo.com/v1/forecast` +
+      `?latitude=${CMU_LATITUDE}&longitude=${CMU_LONGITUDE}` +
+      `&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FBangkok`;
+    const response = await fetch(url);
+    if (!response.ok) {
+      return { rainChancePct: null, temperatureC: null, weatherCode: null };
+    }
+    const data: {
+      current?: { temperature_2m?: number; weather_code?: number };
+      hourly?: { precipitation_probability?: number[] };
+    } = await response.json();
+    const probs = data.hourly?.precipitation_probability ?? [];
+    const maxRain =
+      probs.length > 0 ? Math.max(...probs.filter((n) => typeof n === "number")) : null;
+    return {
+      rainChancePct: typeof maxRain === "number" && Number.isFinite(maxRain) ? maxRain : null,
+      temperatureC:
+        typeof data.current?.temperature_2m === "number" ? data.current.temperature_2m : null,
+      weatherCode:
+        typeof data.current?.weather_code === "number" ? data.current.weather_code : null
+    };
+  } catch {
+    return { rainChancePct: null, temperatureC: null, weatherCode: null };
+  }
+}
+
 export async function fetchCmuPm25(): Promise<Pm25Reading> {
   const url =
     `https://air-quality-api.open-meteo.com/v1/air-quality` +
     `?latitude=${CMU_LATITUDE}&longitude=${CMU_LONGITUDE}` +
     `&current=pm2_5,pm10,us_aqi&timezone=Asia%2FBangkok`;
 
-  const response = await fetch(url);
+  const [response, weather] = await Promise.all([fetch(url), fetchCmuWeather()]);
   if (!response.ok) {
     throw new Error(`Open-Meteo Air Quality API failed with status ${response.status}`);
   }
@@ -91,40 +139,60 @@ export async function fetchCmuPm25(): Promise<Pm25Reading> {
     measuredAt: data.current?.time ?? new Date().toISOString(),
     pm10: typeof data.current?.pm10 === "number" ? data.current.pm10 : null,
     pm25,
-    usAqi: typeof data.current?.us_aqi === "number" ? data.current.us_aqi : null
+    rainChancePct: weather.rainChancePct,
+    temperatureC: weather.temperatureC,
+    usAqi: typeof data.current?.us_aqi === "number" ? data.current.us_aqi : null,
+    weatherCode: weather.weatherCode
   };
 }
 
 export function buildPm25Embed(reading: Pm25Reading, isScheduled = false): DiscordEmbed {
   const level = classifyPm25Level(reading.pm25);
+  const weatherParts: string[] = [];
+  if (typeof reading.temperatureC === "number") {
+    weatherParts.push(
+      `🌡️ **${reading.temperatureC.toFixed(1)}°C** (${describeWeatherCode(reading.weatherCode)})`
+    );
+  }
+  if (typeof reading.rainChancePct === "number") {
+    const rainTip = reading.rainChancePct >= 50 ? " • ☔ อย่าลืมพกร่ม/เสื้อกันฝน!" : "";
+    weatherParts.push(`🌧️ โอกาสฝนวันนี้สูงสุด **${Math.round(reading.rainChancePct)}%**${rainTip}`);
+  }
+  const fields: NonNullable<DiscordEmbed["fields"]> = [
+    {
+      inline: true,
+      name: "PM2.5",
+      value: `**${reading.pm25.toFixed(1)} µg/m³**`
+    },
+    {
+      inline: true,
+      name: "PM10",
+      value: reading.pm10 !== null ? `${reading.pm10.toFixed(1)} µg/m³` : "-"
+    },
+    {
+      inline: true,
+      name: "US AQI",
+      value: reading.usAqi !== null ? `${Math.round(reading.usAqi)}` : "-"
+    }
+  ];
+  if (weatherParts.length > 0) {
+    fields.push({
+      name: "🌤️ พยากรณ์อากาศ มช. วันนี้",
+      value: weatherParts.join("\n")
+    });
+  }
+  fields.push({
+    name: "พิกัด / เวลาตรวจวัด",
+    value: `มหาวิทยาลัยเชียงใหม่ (สวนสัก) • ${reading.measuredAt} (Asia/Bangkok)`
+  });
 
   return {
     color: level.color,
     description: `${level.emoji} ระดับคุณภาพอากาศ: **${level.label}**\n${level.advice}`,
-    fields: [
-      {
-        inline: true,
-        name: "PM2.5",
-        value: `**${reading.pm25.toFixed(1)} µg/m³**`
-      },
-      {
-        inline: true,
-        name: "PM10",
-        value: reading.pm10 !== null ? `${reading.pm10.toFixed(1)} µg/m³` : "-"
-      },
-      {
-        inline: true,
-        name: "US AQI",
-        value: reading.usAqi !== null ? `${Math.round(reading.usAqi)}` : "-"
-      },
-      {
-        name: "พิกัด / เวลาตรวจวัด",
-        value: `มหาวิทยาลัยเชียงใหม่ (สวนสัก) • ${reading.measuredAt} (Asia/Bangkok)`
-      }
-    ],
+    fields,
     title: isScheduled
-      ? "🌫️ รายงานค่าฝุ่น PM2.5 มช. ประจำเช้านี้"
-      : "🌫️ ค่าฝุ่น PM2.5 มหาวิทยาลัยเชียงใหม่ (ล่าสุด)"
+      ? "🌫️ รายงานค่าฝุ่น PM2.5 & อากาศ มช. ประจำเช้านี้"
+      : "🌫️ ค่าฝุ่น PM2.5 & อากาศ มช. (ล่าสุด)"
   };
 }
 

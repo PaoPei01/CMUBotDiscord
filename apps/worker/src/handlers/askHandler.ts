@@ -8,6 +8,7 @@ import { editOriginalInteractionResponse } from "../discord/respond.js";
 import type { DiscordInteraction } from "../discord/types.js";
 import { formatAnswerEmbed } from "../discord/formatAnswerEmbed.js";
 import { composeWorkerAnswer } from "../services/aiComposer.js";
+import { buildCalendarEmbed, listUpcomingAcademicEvents } from "../services/calendarService.js";
 import { searchKnowledge, logQuestion } from "../services/knowledgeSearch.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 
@@ -38,6 +39,13 @@ function createAIProvider(env: WorkerEnv): AIProvider | null {
   } catch {
     return null;
   }
+}
+
+const CALENDAR_QUERY_PATTERN =
+  /(สอบ|มิดเทอม|midterm|ไฟนอล|final|ลงทะเบียน|ถอน\s*w|เปิดเทอม|ปิดเทอม|ปฏิทิน|กำหนดการ|วันหยุด|วันไหน|เมื่อไหร่)/iu;
+
+function isCalendarQuestion(question: string): boolean {
+  return CALENDAR_QUERY_PATTERN.test(question);
 }
 
 export async function handleAskInteraction(
@@ -90,6 +98,26 @@ export async function handleAskInteraction(
     });
 
     if (!composition.shouldAnswer || !composition.answer) {
+      if (interaction.guild_id && isCalendarQuestion(question)) {
+        try {
+          const upcomingEvents = await listUpcomingAcademicEvents(supabase, interaction.guild_id);
+          if (upcomingEvents.length > 0) {
+            await editOriginalInteractionResponse({
+              applicationId: interaction.application_id,
+              payload: {
+                components: feedbackComponents(questionLogId),
+                content: "📅 ข้อมูลกำหนดการจากปฏิทินการศึกษา มช. ที่กำลังจะมาถึงครับ (ดูเพิ่มเติมได้ด้วย `/calendar`):",
+                embeds: [buildCalendarEmbed(upcomingEvents)]
+              },
+              token: interaction.token
+            });
+            return;
+          }
+        } catch {
+          // Fall back to standard not-found message
+        }
+      }
+
       await editOriginalInteractionResponse({
         applicationId: interaction.application_id,
         payload: {

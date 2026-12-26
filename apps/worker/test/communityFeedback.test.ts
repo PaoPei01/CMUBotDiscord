@@ -39,16 +39,29 @@ describe("communityFeedbackHandler", () => {
     expect(parseAnonymousFlag("ไม่")).toBe(false);
   });
 
-  it("builds modal with optional category prefill", async () => {
+  it("builds modal with optional category prefill and Discord-valid label lengths (<=45)", async () => {
     const res = buildFeedbackModalResponse("bug");
     const json = (await res.json()) as {
-      data: { components: Array<{ components: Array<{ custom_id: string; value?: string }> }>; custom_id: string };
+      data: {
+        components: Array<{
+          components: Array<{ custom_id: string; label: string; placeholder?: string; value?: string }>;
+        }>;
+        custom_id: string;
+        title: string;
+      };
       type: number;
     };
     expect(json.type).toBe(9);
     expect(json.data.custom_id).toBe("community_feedback:submit");
+    expect(json.data.title.length).toBeLessThanOrEqual(45);
     expect(json.data.components).toHaveLength(4);
     expect(json.data.components[0]?.components[0]?.value).toBe("แจ้งบัค");
+    for (const row of json.data.components) {
+      for (const input of row.components) {
+        expect(input.label.length).toBeLessThanOrEqual(45);
+        expect((input.placeholder ?? "").length).toBeLessThanOrEqual(100);
+      }
+    }
   });
 
   it("saves anonymous feedback with null discord_user_id and sends log embed", async () => {

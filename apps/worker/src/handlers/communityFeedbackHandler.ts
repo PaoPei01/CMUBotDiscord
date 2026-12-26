@@ -143,9 +143,9 @@ export function buildFeedbackModalResponse(defaultCategory?: string): Response {
         components: [
           {
             custom_id: "anonymous",
-            label: "ส่งแบบไม่ระบุตัวตนไหม? (พิมพ์ ใช่ หรือเว้นว่าง)",
+            label: "ส่งแบบไม่ระบุตัวตนไหม? (ไม่บังคับ)",
             max_length: 20,
-            placeholder: "เว้นว่าง = แสดงชื่อ / พิมพ์ ใช่ = ไม่ระบุตัวตน",
+            placeholder: "พิมพ์ ใช่ เพื่อไม่ระบุตัวตน หรือเว้นว่าง",
             required: false,
             style: 1,
             type: 4

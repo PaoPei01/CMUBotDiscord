@@ -466,7 +466,7 @@ function isNotFoundQuestion(log: QuestionLogRow): boolean {
 }
 
 function isLowConfidenceQuestion(log: QuestionLogRow): boolean {
-  return Boolean(log.matched_faq_id) && (log.confidence ?? 0) >= 70 && (log.confidence ?? 0) < 90;
+  return Boolean(log.matched_faq_id) && (log.confidence ?? 0) >= 70 && (log.confidence ?? 0) < 75;
 }
 
 function createFaqCode(prefix: string): string {
@@ -938,7 +938,7 @@ export function createSupabaseAdminDatabase(options: AdminOptions): AdminDatabas
         .is("reviewed_at", null)
         .not("matched_faq_id", "is", null)
         .gte("confidence", 70)
-        .lt("confidence", 90)
+        .lt("confidence", 75)
         .order("created_at", { ascending: false })
         .limit(50),
       client

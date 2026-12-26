@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 import { formatSearchMethod } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
@@ -13,7 +13,7 @@ export default async function LogsPage({
 }: {
   searchParams?: { match?: string; page?: string; q?: string };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
   const locale = isTh ? "th-TH" : "en-US";
@@ -100,7 +100,8 @@ export default async function LogsPage({
         {pageLogs.length === 0 ? (
           <p className="muted">{t.logs.empty}</p>
         ) : (
-          <div className="table-wrap">
+          <>
+          <div className="table-wrap desktop-only-table">
             <table>
               <thead>
                 <tr>
@@ -122,7 +123,7 @@ export default async function LogsPage({
                         <div className="sub-meta">{log.confidence}%</div>
                       ) : null}
                     </td>
-                    <td>{log.response_time_ms ?? "-"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{log.response_time_ms ?? "-"}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       {new Date(log.created_at).toLocaleString(locale)}
                     </td>
@@ -131,6 +132,30 @@ export default async function LogsPage({
               </tbody>
             </table>
           </div>
+
+          <div className="mobile-only-cards card-list">
+            {pageLogs.map((log) => (
+              <article className="domain-card" key={`m-${log.id}`}>
+                <div style={{ fontWeight: 600, fontSize: 14.5 }}>{log.user_question}</div>
+                <div className="sub-meta" style={{ marginTop: 6 }}>
+                  <strong>{t.logs.colMatchedFaq}:</strong> {log.matched_faq?.question ?? "-"}
+                </div>
+                <div className="header-list" style={{ marginTop: 8, gap: 6, flexWrap: "wrap" }}>
+                  <span className="header-chip">
+                    {formatSearchMethod(log.method, lang)}
+                    {log.confidence !== null && log.confidence !== undefined ? ` (${log.confidence}%)` : ""}
+                  </span>
+                  <span className="header-chip" style={{ whiteSpace: "nowrap" }}>
+                    {log.response_time_ms ?? "-"} ms
+                  </span>
+                </div>
+                <div className="sub-meta" style={{ marginTop: 6 }}>
+                  {new Date(log.created_at).toLocaleString(locale)}
+                </div>
+              </article>
+            ))}
+          </div>
+          </>
         )}
 
         <Pagination

@@ -1,20 +1,89 @@
 import Link from "next/link";
 
-import { requireAdmin } from "./lib/auth";
+import { requireAdminSession } from "./lib/auth";
 import { getAdminDatabase } from "./lib/database";
 import { getServerPrefs } from "./lib/prefs";
 import { listTickets, listVerifications } from "./lib/verificationDb";
 
+type HealthSnapshot = {
+  gateway: {
+    botReady: boolean;
+    memoryMb: number | null;
+    ok: boolean;
+    uptimeSeconds: number | null;
+  };
+  workerOk: boolean;
+};
+
+async function fetchHealthSnapshot(): Promise<HealthSnapshot> {
+  const [workerRes, gatewayRes] = await Promise.allSettled([
+    fetch("https://campus-discord-qa-bot.paopei2706.workers.dev/health", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(2500)
+    }),
+    fetch("https://cmu-bot-gateway.onrender.com/health", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(2500)
+    })
+  ]);
+
+  let workerOk = false;
+  if (workerRes.status === "fulfilled" && workerRes.value.ok) {
+    workerOk = true;
+  }
+
+  let gateway: HealthSnapshot["gateway"] = {
+    botReady: false,
+    memoryMb: null,
+    ok: false,
+    uptimeSeconds: null
+  };
+  if (gatewayRes.status === "fulfilled" && gatewayRes.value.ok) {
+    try {
+      const data = (await gatewayRes.value.json()) as {
+        botReady?: boolean;
+        memoryMb?: number;
+        ok?: boolean;
+        uptimeSeconds?: number;
+      };
+      gateway = {
+        botReady: Boolean(data.botReady),
+        memoryMb: typeof data.memoryMb === "number" ? data.memoryMb : null,
+        ok: Boolean(data.ok),
+        uptimeSeconds: typeof data.uptimeSeconds === "number" ? data.uptimeSeconds : null
+      };
+    } catch {
+      gateway = { botReady: false, memoryMb: null, ok: false, uptimeSeconds: null };
+    }
+  }
+
+  return { gateway, workerOk };
+}
+
+function formatUptime(seconds: number | null, isTh: boolean): string {
+  if (seconds === null || seconds < 0) {
+    return "-";
+  }
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (h > 0) {
+    return isTh ? `${h} ชม. ${m} นาที` : `${h}h ${m}m`;
+  }
+  return isTh ? `${m} นาที` : `${m}m`;
+}
+
 export default async function DashboardPage() {
-  requireAdmin();
-  const { t } = getServerPrefs();
+  await requireAdminSession();
+  const { lang, t } = getServerPrefs();
+  const isTh = lang === "th";
 
   const database = getAdminDatabase();
-  const [activeFaqs, logs, verifications, tickets] = await Promise.all([
+  const [activeFaqs, logs, verifications, tickets, health] = await Promise.all([
     database.listFaqs({ status: "active" }),
     database.listQuestionLogs(),
     listVerifications(200),
-    listTickets(100)
+    listTickets(100),
+    fetchHealthSnapshot()
   ]);
 
   const pendingVerifications = verifications.filter((row) => row.status === "pending");
@@ -35,8 +104,8 @@ export default async function DashboardPage() {
           <Link className="button" href="/faq/new">
             {t.dashboard.newFaq}
           </Link>
-          <Link className="button button-secondary" href="/settings">
-            {t.dashboard.settingsBtn}
+          <Link className="button button-secondary" href="/bot-chat">
+            {isTh ? "แชทในนามบอท" : "Bot Chat"}
           </Link>
         </div>
       </div>
@@ -64,7 +133,7 @@ export default async function DashboardPage() {
           </div>
         </Link>
 
-        <Link className="panel stat-card" href="/logs">
+        <Link className="panel stat-card" href="/reviews">
           <div className="stat-label">{t.dashboard.unansweredLabel}</div>
           <div className="stat-value">{unansweredLogs.length}</div>
           <div className="muted">
@@ -75,9 +144,59 @@ export default async function DashboardPage() {
 
       <section className="panel section-gap">
         <div className="section-heading">
+          <h2>{isTh ? "สถานะระบบสด (Live System Health)" : "Live System Health"}</h2>
+        </div>
+        <div className="header-list" style={{ gap: 12, flexWrap: "wrap" }}>
+          <div className="header-chip">
+            <span aria-hidden="true">{health.workerOk ? "🟢" : "🔴"}</span>{" "}
+            Cloudflare Worker:{" "}
+            <strong>
+              {health.workerOk
+                ? isTh
+                  ? "ออนไลน์"
+                  : "Online"
+                : isTh
+                  ? "ออฟไลน์"
+                  : "Offline"}
+            </strong>
+          </div>
+          <div className="header-chip">
+            <span aria-hidden="true">{health.gateway.ok && health.gateway.botReady ? "🟢" : "🔴"}</span>{" "}
+            Render Gateway:{" "}
+            <strong>
+              {health.gateway.ok && health.gateway.botReady
+                ? isTh
+                  ? "ออนไลน์"
+                  : "Ready"
+                : isTh
+                  ? "ตรวจสอบ"
+                  : "Check"}
+            </strong>
+            {health.gateway.memoryMb !== null ? ` · ${health.gateway.memoryMb} MB` : ""}
+            {health.gateway.uptimeSeconds !== null
+              ? ` · ${formatUptime(health.gateway.uptimeSeconds, isTh)}`
+              : ""}
+          </div>
+        </div>
+      </section>
+
+      <section className="panel section-gap">
+        <div className="section-heading">
           <h2>{t.dashboard.quickNavTitle}</h2>
         </div>
         <div className="actions" style={{ marginTop: 0 }}>
+          <Link className="button button-secondary" href="/bot-chat">
+            {isTh ? "แชทในนามบอท" : "Bot Chat"}
+          </Link>
+          <Link className="button button-secondary" href="/role-panels">
+            {isTh ? "แผงรับยศ" : "Role Panels"}
+          </Link>
+          <Link className="button button-secondary" href="/partners">
+            {isTh ? "พาร์ทเนอร์ & รีวิว" : "Partners & Reviews"}
+          </Link>
+          <Link className="button button-secondary" href="/calendar">
+            {isTh ? "ปฏิทิน มช." : "Calendar"}
+          </Link>
           <Link className="button button-secondary" href="/faq">
             {t.dashboard.quickFaqs} ({activeFaqs.length})
           </Link>
@@ -96,8 +215,8 @@ export default async function DashboardPage() {
           <Link className="button button-secondary" href="/logs">
             {t.dashboard.quickLogs} ({logs.length})
           </Link>
-          <Link className="button button-secondary" href="/missing">
-            {t.dashboard.quickMissing}
+          <Link className="button button-secondary" href="/reviews">
+            {t.nav.reviews}
           </Link>
           <Link className="button button-secondary" href="/settings">
             {t.dashboard.quickSettings}

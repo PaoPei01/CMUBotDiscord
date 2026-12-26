@@ -66,7 +66,7 @@ export function buildWelcomeEmbed(member: Pick<GuildMember, "displayName" | "id"
     .setColor(0x7c3aed)
     .setTitle("🐘 ยินดีต้อนฮับจ้าว! สู่ Hello CMU")
     .setDescription(
-      `สวัสดี <@${member.id}> (**${member.displayName}**)\nเริ่มต้นใช้งานง่าย ๆ ภายใน 1 นาที:\n• กดยืนยันตัวตนที่ห้อง **#✔-ยืนยันตัวตน** (รองรับเมล มช. ทั้งแบบชื่อและรหัส 9 หลักรุ่น 69+)\n• อ่านคู่มือและคำสั่งบอทได้ที่ **#📖-คู่มือและคำสั่งบอท**`
+      `สวัสดี <@${member.id}> (**${member.displayName}**) ยินดีต้อนรับสู่ **Hello CMU** 💜\nเริ่มต้นง่าย ๆ ไม่ถึง 1 นาที:\n• ยืนยันตัวตนรับยศคณะและเปิดห้องที่ <#1372464410605523105>\n• ดูคู่มือและคำสั่งบอทได้ที่ <#1367824105239482388>`
     )
     .setFooter({ text: `สมาชิกคนที่ ${member.guild.memberCount}` })
     .setTimestamp();
@@ -146,18 +146,18 @@ async function sendLogEmbed(
 export async function handleGuildMemberAdd(
   member: GuildMember,
   config: GuildOpsChannelConfig,
-  store: GuildOpsStore,
+  _store: GuildOpsStore,
   logger: BotLogger
 ): Promise<void> {
   if (member.user.bot) {
     return;
   }
-  const roleId = config.unverifiedRoleId ?? (await store.getUnverifiedRoleId(member.guild.id));
-  if (roleId) {
+  // Only assign AutoRole when explicitly configured via env (avoids duplicating Carl-bot AutoRole)
+  if (config.unverifiedRoleId) {
     try {
-      await member.roles.add(roleId, "AutoRole for new member");
+      await member.roles.add(config.unverifiedRoleId, "AutoRole for new member");
     } catch (error) {
-      logger.warn({ error, roleId, userId: member.id }, "AutoRole failed");
+      logger.warn({ error, roleId: config.unverifiedRoleId, userId: member.id }, "AutoRole failed");
     }
   }
   await sendLogEmbed(member.guild, config.welcomeChannelId, buildWelcomeEmbed(member), logger);

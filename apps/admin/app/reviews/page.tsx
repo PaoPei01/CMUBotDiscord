@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 import { formatSearchMethod } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
@@ -37,7 +37,7 @@ export default async function ReviewsPage({
 }: {
   searchParams?: { error?: string; page?: string; q?: string; reason?: string; success?: string };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
   const locale = isTh ? "th-TH" : "en-US";
@@ -118,7 +118,7 @@ export default async function ReviewsPage({
           <label className="field">
             {isTh ? "สาเหตุ" : "Reason"}
             <select defaultValue={reasonFilter} name="reason">
-              <option value="">{t.common.allStatuses}</option>
+              <option value="">{isTh ? "ทุกสาเหตุ" : "All reasons"}</option>
               <option value="unanswered">{reasonLabels.unanswered}</option>
               <option value="low_confidence">{reasonLabels.low_confidence}</option>
               <option value="negative_feedback">{reasonLabels.negative_feedback}</option>

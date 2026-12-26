@@ -1,9 +1,9 @@
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getServerPrefs } from "../lib/prefs";
 import { BotChatClient } from "./BotChatClient";
 
-export default function BotChatPage() {
-  requireAdmin();
+export default async function BotChatPage() {
+  await requireAdminSession();
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
 

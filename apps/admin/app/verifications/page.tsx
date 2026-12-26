@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
 import { Pagination } from "../components/Pagination";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { fetchDiscordUserProfiles } from "../lib/discordAdmin";
 import {
   formatUserType,
@@ -93,7 +93,7 @@ export default async function VerificationsPage({
     success?: string;
   };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
   const locale = isTh ? "th-TH" : "en-US";
@@ -523,7 +523,7 @@ export default async function VerificationsPage({
                 name="eventType"
                 style={{ fontSize: 13, minWidth: 160, padding: "6px 10px", width: "auto" }}
               >
-                <option value="">{t.common.allStatuses}</option>
+                <option value="">{isTh ? "ทุกเหตุการณ์" : "All events"}</option>
                 <option value="otp_approved">{getEventBadge("otp_approved", lang).label}</option>
                 <option value="outsider_approved">
                   {getEventBadge("outsider_approved", lang).label}
@@ -549,7 +549,8 @@ export default async function VerificationsPage({
         ) : filteredEvents.length === 0 ? (
           <p className="muted">{t.verifications.timelineEmpty}</p>
         ) : (
-          <div className="table-wrap">
+          <>
+          <div className="table-wrap desktop-only-table">
             <table>
               <thead>
                 <tr>
@@ -606,6 +607,31 @@ export default async function VerificationsPage({
               </tbody>
             </table>
           </div>
+
+          <div className="mobile-only-cards card-list">
+            {filteredEvents.slice(0, 30).map((event) => {
+              const badge = getEventBadge(event.event_type, lang);
+              const profile = profileMap.get(event.discord_user_id);
+              const faculty = event.faculty_code ? facultyByCode.get(event.faculty_code) : undefined;
+              return (
+                <article className="domain-card" key={`ev-m-${event.id}`}>
+                  <div className="domain-card-header">
+                    <span className={`status ${badge.className}`}>{badge.label}</span>
+                    <span className="sub-meta">{formatDate(event.created_at, locale)}</span>
+                  </div>
+                  <div style={{ marginTop: 8, fontWeight: 600 }}>
+                    {profile?.displayName ?? event.nickname ?? event.discord_user_id}
+                  </div>
+                  <div className="sub-meta">
+                    {faculty ? (isTh ? faculty.name_th : faculty.name_en) : event.faculty_code ?? "-"}
+                    {event.year_level ? ` · ${getYearLevelLabel(event.year_level, lang)}` : ""}
+                  </div>
+                  {event.note ? <div className="sub-meta" style={{ marginTop: 4 }}>{event.note}</div> : null}
+                </article>
+              );
+            })}
+          </div>
+          </>
         )}
       </section>
 

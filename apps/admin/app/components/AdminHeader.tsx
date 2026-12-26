@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import {
@@ -12,6 +12,7 @@ import {
   type AdminTheme
 } from "../lib/i18n";
 import { logoutAction } from "../login/actions";
+import { setLanguageAction } from "../lib/prefActions";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -26,7 +27,6 @@ type AdminHeaderProps = {
 
 export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const [lang, setLang] = useState<AdminLang>(initialLang);
   const [theme, setTheme] = useState<AdminTheme>(initialTheme);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -59,14 +59,18 @@ export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
   const t = getDictionary(lang);
   const isLogin = pathname === "/login";
 
-  function handleLangChange(nextLang: AdminLang) {
+  async function handleLangChange(nextLang: AdminLang) {
     if (nextLang === lang) {
       return;
     }
     setLang(nextLang);
     writeCookie(LANG_COOKIE, nextLang);
     document.documentElement.lang = nextLang;
-    router.refresh();
+    try {
+      await setLanguageAction(nextLang);
+    } finally {
+      window.location.reload();
+    }
   }
 
   function handleThemeToggle() {
@@ -86,8 +90,7 @@ export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
         { href: "/faq", label: t.nav.faqs },
         { href: "/import", label: t.nav.import },
         { href: "/drafts", label: t.nav.drafts },
-        { href: "/logs", label: t.nav.logs },
-        { href: "/missing", label: t.nav.missing }
+        { href: "/logs", label: t.nav.logs }
       ],
       label: t.nav.groupKnowledge
     },

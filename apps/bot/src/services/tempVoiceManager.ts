@@ -89,12 +89,56 @@ export async function handleVoiceStateUpdate(
     const channelName = buildTempVoiceChannelName(newState.member.displayName, mode);
     const parentId = mergedConfig.categoryId ?? newState.channel?.parentId ?? undefined;
 
+    // Preserve parent category permission overwrites so @everyone / unverified role denies stay intact
+    const channelsManager = newState.guild.channels as {
+      cache?: { get?: (id: string) => unknown };
+      fetch?: (id: string) => Promise<unknown>;
+    };
+    const parentChannel = parentId
+      ? (channelsManager.cache?.get?.(parentId) ??
+        (channelsManager.fetch ? await channelsManager.fetch(parentId).catch(() => null) : null))
+      : null;
+
+    const inheritedOverwrites =
+      parentChannel &&
+      typeof parentChannel === "object" &&
+      "permissionOverwrites" in parentChannel &&
+      (parentChannel as { permissionOverwrites?: { cache?: { filter: (fn: (o: { id: string }) => boolean) => { map: (fn: (o: { allow: { bitfield: bigint }; deny: { bitfield: bigint }; id: string; type: number }) => unknown) => unknown[] } } } }).permissionOverwrites?.cache
+        ? (
+            parentChannel as {
+              permissionOverwrites: {
+                cache: {
+                  filter: (fn: (o: { id: string }) => boolean) => {
+                    map: (
+                      fn: (o: {
+                        allow: { bitfield: bigint };
+                        deny: { bitfield: bigint };
+                        id: string;
+                        type: number;
+                      }) => { allow: bigint; deny: bigint; id: string; type: number }
+                    ) => Array<{ allow: bigint; deny: bigint; id: string; type: number }>;
+                  };
+                };
+              };
+            }
+          ).permissionOverwrites.cache
+            .filter((overwrite) => overwrite.id !== newState.member!.id)
+            .map((overwrite) => ({
+              allow: overwrite.allow.bitfield,
+              deny: overwrite.deny.bitfield,
+              id: overwrite.id,
+              type: overwrite.type
+            }))
+        : [];
+
     const created = await newState.guild.channels.create({
       name: channelName,
       parent: parentId,
       permissionOverwrites: [
+        ...inheritedOverwrites,
         {
           allow: [
+            PermissionFlagsBits.ViewChannel,
             PermissionFlagsBits.Connect,
             PermissionFlagsBits.ManageChannels,
             PermissionFlagsBits.MoveMembers

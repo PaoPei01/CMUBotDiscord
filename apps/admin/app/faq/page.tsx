@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 import { normalizeExternalUrl } from "../lib/forms";
 import { formatFaqCategory, formatFaqStatus } from "../lib/labels";
@@ -20,7 +20,7 @@ type FAQPageProps = {
 };
 
 export default async function FAQPage({ searchParams }: FAQPageProps) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const locale = lang === "th" ? "th-TH" : "en-US";
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ConfirmSubmitButton } from "../../components/ConfirmSubmitButton";
-import { requireAdmin } from "../../lib/auth";
+import { requireAdminSession } from "../../lib/auth";
 import { getAdminDatabase } from "../../lib/database";
 import { formatFaqStatus } from "../../lib/labels";
 import { getServerPrefs } from "../../lib/prefs";
@@ -15,7 +15,7 @@ export default async function DraftDetailPage({
   params: { id: string };
   searchParams: { success?: string };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
 

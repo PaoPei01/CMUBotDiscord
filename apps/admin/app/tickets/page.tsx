@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { fetchDiscordUserProfiles, type DiscordUserProfile } from "../lib/discordAdmin";
 import { getServerPrefs } from "../lib/prefs";
 import { listTickets } from "../lib/verificationDb";
@@ -38,7 +38,7 @@ export default async function TicketsPage({
 }: {
   searchParams?: { page?: string; q?: string; status?: string };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
   const locale = isTh ? "th-TH" : "en-US";

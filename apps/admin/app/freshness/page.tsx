@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Pagination } from "../components/Pagination";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 import { formatFaqStatus, formatPriority } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
@@ -21,7 +21,7 @@ export default async function FreshnessPage({
 }: {
   searchParams?: { page?: string; success?: string };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const locale = lang === "th" ? "th-TH" : "en-US";
 

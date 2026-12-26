@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getServerPrefs } from "../lib/prefs";
 import {
   createAcademicEventAction,
@@ -15,7 +15,7 @@ export default async function CalendarPage({
 }: {
   searchParams?: { category?: string; error?: string; q?: string; success?: string };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
 

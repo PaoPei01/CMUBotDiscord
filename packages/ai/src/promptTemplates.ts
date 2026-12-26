@@ -42,7 +42,7 @@ export function buildAnswerPrompt({
     "Verified knowledge:",
     formatVerifiedContexts(contexts),
     "",
-    "Return a concise Thai answer.",
+    "Reply in the same language as the user's question (concise English if the question is in English, otherwise concise and friendly Thai).",
     "Include source names when possible."
   ].join("\n");
 }

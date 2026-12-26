@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { formatFacultyCluster } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
 import {
@@ -34,7 +34,7 @@ export default async function SettingsPage({
     tab?: string;
   };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const isTh = lang === "th";
 

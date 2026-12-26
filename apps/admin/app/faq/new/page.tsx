@@ -1,10 +1,10 @@
 import { FaqForm } from "../../components/FaqForm";
-import { requireAdmin } from "../../lib/auth";
+import { requireAdminSession } from "../../lib/auth";
 import { getServerPrefs } from "../../lib/prefs";
 import { createFaqAction } from "../actions";
 
-export default function NewFAQPage() {
-  requireAdmin();
+export default async function NewFAQPage() {
+  await requireAdminSession();
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
 

@@ -65,6 +65,13 @@ const commands: DiscordCommand[] = [
   },
   {
     default_member_permissions: "8",
+    description: "โพสต์แผงควบคุมห้องเสียงอัตโนมัติ (เฉพาะแอดมิน)",
+    name: "voice-panel",
+    options: [],
+    type: 1
+  },
+  {
+    default_member_permissions: "8",
     description: "โพสต์แผงเลือกรับยศด้วยตัวเอง (เฉพาะแอดมิน)",
     name: "role-panel",
     options: [

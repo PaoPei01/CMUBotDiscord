@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getServerPrefs } from "../lib/prefs";
 import {
   listPartnerData,
@@ -16,7 +16,7 @@ export default async function PartnersPage({
 }: {
   searchParams?: { error?: string; success?: string; tab?: string };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
   const tab =

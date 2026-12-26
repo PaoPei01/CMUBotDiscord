@@ -1,4 +1,4 @@
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getServerPrefs } from "../lib/prefs";
 import { listRolePanels } from "./actions";
 import { RolePanelsClient } from "./RolePanelsClient";
@@ -8,7 +8,7 @@ export default async function RolePanelsPage({
 }: {
   searchParams?: { error?: string; success?: string };
 }) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
 

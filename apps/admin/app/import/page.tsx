@@ -1,12 +1,12 @@
 import { faqCsvHeaders } from "@campus-qa/database";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getServerPrefs } from "../lib/prefs";
 import { CsvImportForm } from "./CsvImportForm";
 import { SourceImportForm } from "./SourceImportForm";
 
-export default function ImportPage() {
-  requireAdmin();
+export default async function ImportPage() {
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
 
   return (

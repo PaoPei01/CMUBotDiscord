@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 import { getServerPrefs } from "../lib/prefs";
 
@@ -17,7 +17,7 @@ function formatResponseTime(value: number | null, locale: string): string {
 }
 
 export default async function InsightsPage() {
-  requireAdmin();
+  await requireAdminSession();
   const { lang, t } = getServerPrefs();
   const locale = lang === "th" ? "th-TH" : "en-US";
 

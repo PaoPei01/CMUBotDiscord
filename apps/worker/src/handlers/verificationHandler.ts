@@ -383,7 +383,7 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
               label: "อีเมลมหาวิทยาลัย (@cmu.ac.th)",
               max_length: 120,
               min_length: 10,
-              placeholder: "เช่น username@cmu.ac.th หรือ 69xxxxxxx@cmu.ac.th",
+              placeholder: "username@cmu.ac.th หรือ 69xxxxxxx@cmu.ac.th",
               required: true,
               style: 1,
               type: 4

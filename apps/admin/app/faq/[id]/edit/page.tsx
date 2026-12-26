@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { ConfirmSubmitButton } from "../../../components/ConfirmSubmitButton";
 import { FaqForm } from "../../../components/FaqForm";
-import { requireAdmin } from "../../../lib/auth";
+import { requireAdminSession } from "../../../lib/auth";
 import { getAdminDatabase } from "../../../lib/database";
 import { getServerPrefs } from "../../../lib/prefs";
 import { deactivateFaqAction, updateFaqAction } from "../../actions";
@@ -20,7 +20,7 @@ export default async function EditFAQPage({
   params,
   searchParams
 }: EditFAQPageProps) {
-  requireAdmin();
+  await requireAdminSession();
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
 

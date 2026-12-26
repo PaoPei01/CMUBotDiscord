@@ -691,19 +691,7 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                 </label>
                 <label className="field field-full">
                   {isTh ? "เนื้อหา Embed (Description)" : "Embed Description"}
-                  {isSelectedForum ? (
-            <label className="field" style={{ marginBottom: 10 }}>
-              {isTh ? "ชื่อกระทู้ใหม่ (Forum Thread Title)" : "New Forum Thread Title"}
-              <input
-                maxLength={100}
-                onChange={(e) => setThreadName(e.target.value)}
-                placeholder={isTh ? "เช่น 🛡️ นโยบายชุมชน & การยืนยันตัวตน" : "Thread title..."}
-                value={threadName}
-              />
-            </label>
-          ) : null}
-
-          <textarea
+                  <textarea
                     onChange={(e) => setEmbedDescription(e.target.value)}
                     placeholder={isTh ? "รายละเอียดประกาศ..." : "Details..."}
                     rows={3}

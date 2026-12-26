@@ -164,10 +164,47 @@ export async function POST(request: NextRequest) {
 
   if (!response.ok) {
     const text = await response.text();
-    return NextResponse.json(
-      { error: `Discord send failed (${response.status}): ${text.slice(0, 200)}` },
-      { status: 502 }
-    );
+    if (isForumThread && response.status === 400 && text.includes("40067")) {
+      const chRes = await fetch(`${DISCORD_API_BASE}/channels/${encodeURIComponent(channelId)}`, {
+        headers: { Authorization: `Bot ${botToken}` }
+      });
+      if (chRes.ok) {
+        const chData = (await chRes.json()) as { available_tags?: Array<{ id: string }> };
+        const firstTagId = chData.available_tags?.[0]?.id;
+        if (firstTagId) {
+          const retryPayload = { ...(requestBodyPayload as Record<string, unknown>), applied_tags: [firstTagId] };
+          if (uploadedFiles.length > 0) {
+            const retryOutbound = new FormData();
+            retryOutbound.append("payload_json", JSON.stringify(retryPayload));
+            uploadedFiles.forEach((file, index) => {
+              retryOutbound.append(`files[${index}]`, file, file.name);
+            });
+            response = await fetch(targetEndpoint, {
+              body: retryOutbound,
+              headers: { Authorization: `Bot ${botToken}` },
+              method: "POST"
+            });
+          } else {
+            response = await fetch(targetEndpoint, {
+              body: JSON.stringify(retryPayload),
+              headers: {
+                Authorization: `Bot ${botToken}`,
+                "Content-Type": "application/json"
+              },
+              method: "POST"
+            });
+          }
+        }
+      }
+    }
+
+    if (!response.ok) {
+      const errText = response.bodyUsed ? text : await response.text();
+      return NextResponse.json(
+        { error: `Discord send failed (${response.status}): ${errText.slice(0, 200)}` },
+        { status: 502 }
+      );
+    }
   }
 
   const created = (await response.json()) as { id: string };

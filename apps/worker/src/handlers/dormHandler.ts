@@ -97,7 +97,7 @@ export function buildDormModalResponse(): Response {
         components: [
           {
             custom_id: "sub_type",
-            label: "ประเภท (หาหอพัก / หารูมเมท / ปล่อยสัญญาหอ)",
+            label: "ประเภท (หาหอพัก/หารูมเมท/ปล่อยสัญญา)",
             max_length: 30,
             placeholder: "หารูมเมท",
             required: true,
@@ -111,7 +111,7 @@ export function buildDormModalResponse(): Response {
         components: [
           {
             custom_id: "zone",
-            label: "โซน (หลังมอ / หน้ามอ / สวนดอก / แม่เหียะ / นิมมาน)",
+            label: "โซน (หลังมอ/หน้ามอ/สวนดอก/แม่เหียะ/นิมมาน)",
             max_length: 40,
             placeholder: "หลังมอ",
             required: true,
@@ -139,7 +139,7 @@ export function buildDormModalResponse(): Response {
         components: [
           {
             custom_id: "details",
-            label: "สไตล์การอยู่ร่วม / รายละเอียด / ช่องทางติดต่อ",
+            label: "สไตล์การอยู่ & รายละเอียดติดต่อ",
             max_length: 600,
             placeholder: "เวลานอน, แอร์/พัดลม, สัตว์เลี้ยง, รวมค่าน้ำไฟไหม...",
             required: true,
@@ -151,7 +151,7 @@ export function buildDormModalResponse(): Response {
       }
     ],
     customId: "dorm:submit_modal",
-    title: "🏠 โพสต์หาหอ / หารูมเมท (PaoTown × Hello CMU)"
+    title: "🏠 โพสต์หาหอ / รูมเมท (PaoTown)"
   });
 }
 

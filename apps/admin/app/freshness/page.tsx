@@ -1,22 +1,25 @@
 import Link from "next/link";
 
+import { Pagination } from "../components/Pagination";
 import { requireAdmin } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
+import { formatFaqStatus, formatPriority } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
 import { markSourceReviewedAction } from "./actions";
+
+const PAGE_SIZE = 20;
 
 function formatDate(value: string | null, locale: string): string {
   if (!value) {
     return "-";
   }
-
   return new Date(value).toLocaleDateString(locale);
 }
 
 export default async function FreshnessPage({
   searchParams
 }: {
-  searchParams?: { success?: string };
+  searchParams?: { page?: string; success?: string };
 }) {
   requireAdmin();
   const { lang, t } = getServerPrefs();
@@ -33,6 +36,8 @@ export default async function FreshnessPage({
   };
 
   const items = await getAdminDatabase().listFreshnessItems();
+  const currentPage = Math.max(1, Number.parseInt(searchParams?.page ?? "1", 10) || 1);
+  const pageItems = items.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const success = searchParams?.success ? successMessages[searchParams.success] : null;
 
   return (
@@ -54,27 +59,29 @@ export default async function FreshnessPage({
             {items.length} {t.freshness.flaggedChip}
           </span>
         </div>
-        {items.length === 0 ? (
+        {pageItems.length === 0 ? (
           <p className="muted">{t.freshness.empty}</p>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>{t.freshness.colReason}</th>
-                  <th>{t.freshness.colQuestion}</th>
-                  <th>{t.freshness.colCategory}</th>
-                  <th>{t.freshness.colSource}</th>
-                  <th>{t.freshness.colLastVerified}</th>
-                  <th>{t.freshness.colValidFrom}</th>
+                  <th>
+                    {t.freshness.colReason} / {t.freshness.colStatus}
+                  </th>
+                  <th>
+                    {t.freshness.colQuestion} / {t.freshness.colCategory}
+                  </th>
+                  <th>
+                    {t.freshness.colSource} / {t.freshness.colLastVerified}
+                  </th>
                   <th>{t.freshness.colValidUntil}</th>
-                  <th>{t.freshness.colStatus}</th>
                   <th>{t.freshness.colPriority}</th>
                   <th>{t.freshness.colActions}</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
+                {pageItems.map((item) => (
                   <tr key={item.id}>
                     <td>
                       <div className="header-list">
@@ -84,34 +91,40 @@ export default async function FreshnessPage({
                           </span>
                         ))}
                       </div>
+                      <div className="sub-meta">{formatFaqStatus(item.status, lang)}</div>
                     </td>
-                    <td>{item.question}</td>
-                    <td>{item.category}</td>
                     <td>
-                      {item.source?.url ? (
-                        <a href={item.source.url} rel="noreferrer" target="_blank">
-                          {item.source.name}
-                        </a>
-                      ) : (
-                        item.source?.name ?? t.common.noSource
-                      )}
+                      <div>{item.question}</div>
+                      <div className="sub-meta">{item.category}</div>
                     </td>
-                    <td>{formatDate(item.source?.last_verified_at ?? null, locale)}</td>
-                    <td>{formatDate(item.valid_from, locale)}</td>
-                    <td>{formatDate(item.valid_until, locale)}</td>
                     <td>
-                      <span className={`status status-${item.status}`}>{item.status}</span>
+                      <div>
+                        {item.source?.url ? (
+                          <a href={item.source.url} rel="noreferrer" target="_blank">
+                            {item.source.name}
+                          </a>
+                        ) : (
+                          item.source?.name ?? t.common.noSource
+                        )}
+                      </div>
+                      <div className="sub-meta">
+                        {t.freshness.colLastVerified}:{" "}
+                        {formatDate(item.source?.last_verified_at ?? null, locale)}
+                      </div>
                     </td>
-                    <td>{item.priority}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {formatDate(item.valid_until, locale)}
+                    </td>
+                    <td>{formatPriority(item.priority, lang)}</td>
                     <td>
-                      <div className="review-actions">
-                        <Link className="button button-secondary" href={`/faq/${item.id}/edit`}>
+                      <div className="header-list">
+                        <Link className="button button-secondary button-sm" href={`/faq/${item.id}/edit`}>
                           {t.common.editFaq}
                         </Link>
                         {item.source?.id ? (
                           <form action={markSourceReviewedAction}>
                             <input name="sourceId" type="hidden" value={item.source.id} />
-                            <button className="button button-secondary" type="submit">
+                            <button className="button button-secondary button-sm" type="submit">
                               {t.freshness.markReviewedBtn}
                             </button>
                           </form>
@@ -124,6 +137,14 @@ export default async function FreshnessPage({
             </table>
           </div>
         )}
+
+        <Pagination
+          basePath="/freshness"
+          currentPage={currentPage}
+          lang={lang}
+          pageSize={PAGE_SIZE}
+          totalItems={items.length}
+        />
       </section>
     </main>
   );

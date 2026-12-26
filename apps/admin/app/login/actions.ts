@@ -1,20 +1,40 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { clearAdminSession, createAdminSession } from "../lib/auth";
+import {
+  clearAdminSession,
+  clearLoginFailures,
+  createAdminSession,
+  isLoginRateLimited,
+  recordLoginFailure,
+  verifyPassword
+} from "../lib/auth";
 
 export async function loginAction(formData: FormData): Promise<void> {
-  await Promise.resolve();
+  const ip =
+    headers().get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    headers().get("x-real-ip")?.trim() ||
+    "global";
+
+  if (isLoginRateLimited(ip)) {
+    redirect("/login?error=ratelimit");
+  }
 
   const password = formData.get("password");
-
-  if (typeof password !== "string" || password !== process.env.ADMIN_PASSWORD) {
+  if (typeof password !== "string" || !verifyPassword(password)) {
+    recordLoginFailure(ip);
     redirect("/login?error=1");
   }
 
-  createAdminSession();
-  redirect("/faq");
+  clearLoginFailures(ip);
+  await createAdminSession({
+    name: "admin-password",
+    provider: "password",
+    sub: "admin-password"
+  });
+  redirect("/");
 }
 
 export async function logoutAction(): Promise<void> {

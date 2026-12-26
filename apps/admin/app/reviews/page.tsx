@@ -1,5 +1,7 @@
+import { Pagination } from "../components/Pagination";
 import { requireAdmin } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
+import { formatSearchMethod } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
 import {
   addAliasFromQuestionAction,
@@ -9,6 +11,8 @@ import {
   markReviewedAction
 } from "./actions";
 
+const PAGE_SIZE = 10;
+
 function formatDate(value: string, locale: string): string {
   return new Date(value).toLocaleString(locale);
 }
@@ -16,11 +20,9 @@ function formatDate(value: string, locale: string): string {
 function suggestedKeyword(question: string): string {
   const normalized = question.trim().replace(/\s+/gu, " ");
   const words = normalized.split(" ").filter((word) => word.length >= 2);
-
   if (words.length === 0) {
     return normalized.length <= 40 ? normalized : "";
   }
-
   return words
     .sort((left, right) => right.length - left.length)
     .slice(0, 3)
@@ -31,11 +33,12 @@ function suggestedKeyword(question: string): string {
 export default async function ReviewsPage({
   searchParams
 }: {
-  searchParams?: { error?: string; success?: string };
+  searchParams?: { error?: string; page?: string; success?: string };
 }) {
   requireAdmin();
   const { lang, t } = getServerPrefs();
-  const locale = lang === "th" ? "th-TH" : "en-US";
+  const isTh = lang === "th";
+  const locale = isTh ? "th-TH" : "en-US";
 
   const reasonLabels = {
     low_confidence: t.reviews.reasonLowConfidence,
@@ -57,6 +60,10 @@ export default async function ReviewsPage({
     database.listReviews(),
     database.listImportLogs()
   ]);
+
+  const currentPage = Math.max(1, Number.parseInt(searchParams?.page ?? "1", 10) || 1);
+  const pageItems = reviewItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   const success = searchParams?.success ? successMessages[searchParams.success] : null;
   const error = searchParams?.error ? decodeURIComponent(searchParams.error) : null;
 
@@ -70,6 +77,7 @@ export default async function ReviewsPage({
       </div>
       {success ? <div className="message message-success">{success}</div> : null}
       {error ? <div className="message message-error">{error}</div> : null}
+
       <section className="panel">
         <div className="section-heading">
           <div>
@@ -80,207 +88,211 @@ export default async function ReviewsPage({
             {reviewItems.length} {t.reviews.openChip}
           </span>
         </div>
-        {reviewItems.length === 0 ? (
+
+        {pageItems.length === 0 ? (
           <p className="muted">{t.reviews.emptyQueue}</p>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t.reviews.colReason}</th>
-                  <th>{t.reviews.colQuestion}</th>
-                  <th>{t.reviews.colMatchedFaq}</th>
-                  <th>{t.reviews.colConfidence}</th>
-                  <th>{t.reviews.colMethod}</th>
-                  <th>{t.reviews.colGuild}</th>
-                  <th>{t.reviews.colCreated}</th>
-                  <th>{t.reviews.colActions}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reviewItems.map((item) => (
-                  <tr key={item.id}>
-                    <td>
+          <div className="card-list">
+            {pageItems.map((item) => (
+              <div className="domain-card" key={item.id}>
+                <div className="domain-card-header">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="header-list" style={{ marginBottom: 6 }}>
                       <span className={`status status-${item.reason.replace("_", "-")}`}>
                         {reasonLabels[item.reason]}
                       </span>
-                    </td>
-                    <td>{item.user_question}</td>
-                    <td>{item.matched_faq?.question ?? "-"}</td>
-                    <td>{item.confidence ?? "-"}</td>
-                    <td>{item.method ?? "-"}</td>
-                    <td>{item.discord_guild_id ?? "-"}</td>
-                    <td>{formatDate(item.created_at, locale)}</td>
-                    <td>
-                      <div className="review-actions">
-                        <form action={markReviewedAction}>
-                          <input
-                            name="questionLogId"
-                            type="hidden"
-                            value={item.question_log_id}
-                          />
-                          <button className="button button-secondary" type="submit">
-                            {t.reviews.markReviewedBtn}
-                          </button>
-                        </form>
-                        <form action={createDraftFromReviewAction}>
-                          <input
-                            name="questionLogId"
-                            type="hidden"
-                            value={item.question_log_id}
-                          />
-                          <button className="button" type="submit">
-                            {t.reviews.createDraftBtn}
-                          </button>
-                        </form>
-                        <form action={linkQuestionToFaqAction} className="review-link-form">
-                          <input
-                            name="questionLogId"
-                            type="hidden"
-                            value={item.question_log_id}
-                          />
-                          <select
-                            aria-label={t.reviews.selectFaq}
-                            defaultValue={item.matched_faq?.id ?? ""}
-                            name="faqId"
-                            required
-                          >
-                            <option value="">{t.reviews.selectFaq}</option>
-                            {faqs.map((faq) => (
-                              <option key={faq.id} value={faq.id}>
-                                {faq.question}
-                              </option>
-                            ))}
-                          </select>
-                          <button className="button button-secondary" type="submit">
-                            {t.reviews.linkBtn}
-                          </button>
-                        </form>
-                        <form action={addAliasFromQuestionAction} className="review-link-form">
-                          <input
-                            name="questionLogId"
-                            type="hidden"
-                            value={item.question_log_id}
-                          />
-                          <select
-                            aria-label={t.reviews.selectFaq}
-                            defaultValue={item.matched_faq?.id ?? ""}
-                            name="faqId"
-                            required
-                          >
-                            <option value="">{t.reviews.selectFaq}</option>
-                            {faqs.map((faq) => (
-                              <option key={faq.id} value={faq.id}>
-                                {faq.question}
-                              </option>
-                            ))}
-                          </select>
-                          <label className="field">
-                            {t.reviews.aliasLabel}
-                            <input
-                              defaultValue={item.user_question}
-                              maxLength={200}
-                              minLength={2}
-                              name="alias"
-                              required
-                              type="text"
-                            />
-                          </label>
-                          <button className="button button-secondary" type="submit">
-                            {t.reviews.saveAliasBtn}
-                          </button>
-                        </form>
-                        <form action={addKeywordFromQuestionAction} className="review-link-form">
-                          <input
-                            name="questionLogId"
-                            type="hidden"
-                            value={item.question_log_id}
-                          />
-                          <select
-                            aria-label={t.reviews.selectFaq}
-                            defaultValue={item.matched_faq?.id ?? ""}
-                            name="faqId"
-                            required
-                          >
-                            <option value="">{t.reviews.selectFaq}</option>
-                            {faqs.map((faq) => (
-                              <option key={faq.id} value={faq.id}>
-                                {faq.question}
-                              </option>
-                            ))}
-                          </select>
-                          <label className="field">
-                            {t.reviews.keywordLabel}
-                            <input
-                              defaultValue={suggestedKeyword(item.user_question)}
-                              maxLength={200}
-                              minLength={2}
-                              name="keyword"
-                              placeholder={t.reviews.keywordPlaceholder}
-                              required
-                              type="text"
-                            />
-                          </label>
-                          <button className="button button-secondary" type="submit">
-                            {t.reviews.saveKeywordBtn}
-                          </button>
-                        </form>
+                      <span className="header-chip">
+                        {formatSearchMethod(item.method, lang)}
+                        {item.confidence !== null && item.confidence !== undefined
+                          ? ` (${item.confidence}%)`
+                          : ""}
+                      </span>
+                      <span className="sub-meta">{formatDate(item.created_at, locale)}</span>
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{item.user_question}</div>
+                    {item.matched_faq ? (
+                      <div className="sub-meta">
+                        {t.reviews.colMatchedFaq}: {item.matched_faq.question}
                       </div>
-                    </td>
+                    ) : null}
+                  </div>
+                  <div className="header-list">
+                    <form action={createDraftFromReviewAction}>
+                      <input name="questionLogId" type="hidden" value={item.question_log_id} />
+                      <button className="button button-sm" type="submit">
+                        {t.reviews.createDraftBtn}
+                      </button>
+                    </form>
+                    <form action={markReviewedAction}>
+                      <input name="questionLogId" type="hidden" value={item.question_log_id} />
+                      <button className="button button-secondary button-sm" type="submit">
+                        {t.reviews.markReviewedBtn}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                <details className="review-details">
+                  <summary>
+                    {isTh
+                      ? "เชื่อมโยง FAQ / เพิ่ม Alias / เพิ่มคีย์เวิร์ด"
+                      : "Link FAQ / Add Alias / Add Keyword"}
+                  </summary>
+                  <div className="review-details-body">
+                    <form action={linkQuestionToFaqAction} className="form-grid">
+                      <input name="questionLogId" type="hidden" value={item.question_log_id} />
+                      <label className="field">
+                        {t.reviews.selectFaq}
+                        <select defaultValue={item.matched_faq?.id ?? ""} name="faqId" required>
+                          <option value="">{t.reviews.selectFaq}</option>
+                          {faqs.map((faq) => (
+                            <option key={faq.id} value={faq.id}>
+                              {faq.question}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div>
+                        <button className="button button-secondary button-sm" type="submit">
+                          {t.reviews.linkBtn}
+                        </button>
+                      </div>
+                    </form>
+
+                    <form action={addAliasFromQuestionAction} className="form-grid">
+                      <input name="questionLogId" type="hidden" value={item.question_log_id} />
+                      <label className="field">
+                        {t.reviews.selectFaq}
+                        <select defaultValue={item.matched_faq?.id ?? ""} name="faqId" required>
+                          <option value="">{t.reviews.selectFaq}</option>
+                          {faqs.map((faq) => (
+                            <option key={faq.id} value={faq.id}>
+                              {faq.question}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        {t.reviews.aliasLabel}
+                        <input
+                          defaultValue={item.user_question}
+                          maxLength={200}
+                          minLength={2}
+                          name="alias"
+                          required
+                          type="text"
+                        />
+                      </label>
+                      <div>
+                        <button className="button button-secondary button-sm" type="submit">
+                          {t.reviews.saveAliasBtn}
+                        </button>
+                      </div>
+                    </form>
+
+                    <form action={addKeywordFromQuestionAction} className="form-grid">
+                      <input name="questionLogId" type="hidden" value={item.question_log_id} />
+                      <label className="field">
+                        {t.reviews.selectFaq}
+                        <select defaultValue={item.matched_faq?.id ?? ""} name="faqId" required>
+                          <option value="">{t.reviews.selectFaq}</option>
+                          {faqs.map((faq) => (
+                            <option key={faq.id} value={faq.id}>
+                              {faq.question}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        {t.reviews.keywordLabel}
+                        <input
+                          defaultValue={suggestedKeyword(item.user_question)}
+                          maxLength={200}
+                          minLength={2}
+                          name="keyword"
+                          placeholder={t.reviews.keywordPlaceholder}
+                          required
+                          type="text"
+                        />
+                      </label>
+                      <div>
+                        <button className="button button-secondary button-sm" type="submit">
+                          {t.reviews.saveKeywordBtn}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </details>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Pagination
+          basePath="/reviews"
+          currentPage={currentPage}
+          lang={lang}
+          pageSize={PAGE_SIZE}
+          totalItems={reviewItems.length}
+        />
+      </section>
+
+      <section className="panel section-gap">
+        <details className="section-details">
+          <summary>
+            {t.reviews.historyTitle} ({reviews.length})
+          </summary>
+          <div className="table-wrap" style={{ marginTop: 14 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t.reviews.colAction}</th>
+                  <th>{t.reviews.colDraft}</th>
+                  <th>{t.reviews.colProdFaq}</th>
+                  <th>{t.reviews.colCreated}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reviews.slice(0, 25).map((review) => (
+                  <tr key={review.id}>
+                    <td>{review.action}</td>
+                    <td>{review.draft_faq?.question ?? review.draft_faq_id ?? "-"}</td>
+                    <td>{review.production_faq_id ?? "-"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{formatDate(review.created_at, locale)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
+        </details>
       </section>
+
       <section className="panel section-gap">
-        <h2>{t.reviews.historyTitle}</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t.reviews.colAction}</th>
-                <th>{t.reviews.colDraft}</th>
-                <th>{t.reviews.colProdFaq}</th>
-                <th>{t.reviews.colCreated}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reviews.map((review) => (
-                <tr key={review.id}>
-                  <td>{review.action}</td>
-                  <td>{review.draft_faq?.question ?? review.draft_faq_id ?? "n/a"}</td>
-                  <td>{review.production_faq_id ?? "n/a"}</td>
-                  <td>{formatDate(review.created_at, locale)}</td>
+        <details className="section-details">
+          <summary>
+            {t.reviews.importLogsTitle} ({logs.length})
+          </summary>
+          <div className="table-wrap" style={{ marginTop: 14 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t.reviews.colAction}</th>
+                  <th>{t.reviews.colMessage}</th>
+                  <th>{t.reviews.colCreated}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section className="panel section-gap">
-        <h2>{t.reviews.importLogsTitle}</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t.reviews.colAction}</th>
-                <th>{t.reviews.colMessage}</th>
-                <th>{t.reviews.colCreated}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map((log) => (
-                <tr key={log.id}>
-                  <td>{log.action}</td>
-                  <td>{log.message}</td>
-                  <td>{formatDate(log.created_at, locale)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {logs.slice(0, 25).map((log) => (
+                  <tr key={log.id}>
+                    <td>{log.action}</td>
+                    <td>{log.message}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{formatDate(log.created_at, locale)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </section>
     </main>
   );

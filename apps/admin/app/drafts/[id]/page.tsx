@@ -1,12 +1,12 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ConfirmSubmitButton } from "../../components/ConfirmSubmitButton";
 import { requireAdmin } from "../../lib/auth";
 import { getAdminDatabase } from "../../lib/database";
-import {
-  approveDraftAction,
-  editDraftAction,
-  rejectDraftAction
-} from "../actions";
+import { formatFaqStatus } from "../../lib/labels";
+import { getServerPrefs } from "../../lib/prefs";
+import { approveDraftAction, editDraftAction, rejectDraftAction } from "../actions";
 
 export default async function DraftDetailPage({
   params,
@@ -16,6 +16,8 @@ export default async function DraftDetailPage({
   searchParams: { success?: string };
 }) {
   requireAdmin();
+  const { lang } = getServerPrefs();
+  const isTh = lang === "th";
 
   const database = getAdminDatabase();
   const draft = await database.getDraft(params.id);
@@ -32,20 +34,23 @@ export default async function DraftDetailPage({
     <main className="page">
       <div className="page-header">
         <div>
-          <h1>Review Draft</h1>
+          <h1>{isTh ? "ตรวจสอบฉบับร่าง FAQ" : "Review Draft"}</h1>
           <p className="muted">{draft.knowledge_source.name}</p>
         </div>
+        <Link className="button button-secondary" href="/drafts">
+          {isTh ? "← กลับหน้ารายการฉบับร่าง" : "← Back to Drafts"}
+        </Link>
       </div>
       {searchParams.success ? (
         <div className="message message-success">{searchParams.success}</div>
       ) : null}
       <form action={editAction} className="panel form-grid">
         <label className="field">
-          Category
+          {isTh ? "หมวดหมู่" : "Category"}
           <input defaultValue={draft.category} name="category" required />
         </label>
         <label className="field">
-          Confidence
+          {isTh ? "ความมั่นใจ (%)" : "Confidence"}
           <input
             defaultValue={draft.confidence}
             max="100"
@@ -55,31 +60,37 @@ export default async function DraftDetailPage({
           />
         </label>
         <label className="field field-full">
-          Question
+          {isTh ? "คำถาม" : "Question"}
           <input defaultValue={draft.question} name="question" required />
         </label>
         <label className="field field-full">
-          Answer
+          {isTh ? "คำตอบ" : "Answer"}
           <textarea defaultValue={draft.answer} name="answer" required />
         </label>
         <label className="field field-full">
-          Keywords
+          {isTh ? "คีย์เวิร์ด (Keywords)" : "Keywords"}
           <textarea
             defaultValue={draft.keywords.map((keyword) => keyword.keyword).join("\n")}
             name="keywords"
           />
         </label>
         <div className="field">
-          <span className={`status status-${draft.status}`}>{draft.status}</span>
+          <span className="muted">{isTh ? "สถานะ" : "Status"}</span>
+          <div>
+            <span className={`status status-${draft.status}`}>
+              {formatFaqStatus(draft.status, lang)}
+            </span>
+          </div>
         </div>
         <div className="field">
           <span className="muted">
-            Duplicate confidence: {draft.duplicate_confidence ?? 0}
+            {isTh ? "โอกาสซ้ำกับ FAQ เดิม:" : "Duplicate confidence:"}{" "}
+            <strong>{draft.duplicate_confidence ?? 0}%</strong>
           </span>
         </div>
         <div className="actions field-full">
           <button className="button button-secondary" type="submit">
-            Save edit
+            {isTh ? "บันทึกการแก้ไข" : "Save edit"}
           </button>
           <button
             className="button"
@@ -87,16 +98,20 @@ export default async function DraftDetailPage({
             formAction={approveAction}
             type="submit"
           >
-            Approve
+            {isTh ? "อนุมัติเผยแพร่" : "Approve"}
           </button>
-          <button
-            className="button button-secondary"
+          <ConfirmSubmitButton
+            className="button button-danger"
+            confirmMessage={
+              isTh
+                ? "ยืนยันปฏิเสธฉบับร่างนี้? รายการจะถูกเก็บเป็นสถานะปฏิเสธ"
+                : "Reject this draft FAQ?"
+            }
             disabled={draft.status === "approved" || draft.status === "rejected"}
             formAction={rejectAction}
-            type="submit"
           >
-            Reject
-          </button>
+            {isTh ? "ปฏิเสธฉบับร่าง" : "Reject"}
+          </ConfirmSubmitButton>
         </div>
       </form>
     </main>

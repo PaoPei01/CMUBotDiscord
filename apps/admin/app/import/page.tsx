@@ -7,7 +7,7 @@ import { SourceImportForm } from "./SourceImportForm";
 
 export default function ImportPage() {
   requireAdmin();
-  const { t } = getServerPrefs();
+  const { lang, t } = getServerPrefs();
 
   return (
     <main className="page">
@@ -25,7 +25,7 @@ export default function ImportPage() {
             <p className="muted">{t.import.aiDesc}</p>
           </div>
         </div>
-        <SourceImportForm />
+        <SourceImportForm lang={lang} />
       </section>
 
       <section className="section-gap">
@@ -35,7 +35,7 @@ export default function ImportPage() {
             <p className="muted">{t.import.csvDesc}</p>
           </div>
         </div>
-        <CsvImportForm requiredHeaders={[...faqCsvHeaders]} />
+        <CsvImportForm lang={lang} requiredHeaders={[...faqCsvHeaders]} />
       </section>
     </main>
   );

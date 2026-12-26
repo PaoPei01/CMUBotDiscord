@@ -10,7 +10,7 @@ import {
   createGuildTextChannel,
   deleteChannel,
   type DiscordPermissionOverwrite,
-  fetchChannelMessages,
+  fetchAllChannelMessages,
   sendChannelMessage
 } from "../services/discordRest.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
@@ -19,6 +19,7 @@ import {
   claimTicketRecord,
   closeTicketRecord,
   createTicketRecord,
+  findOpenTicketByOpener,
   getTicketByChannelId,
   sanitizeTicketChannelName,
   type TicketCategory
@@ -49,6 +50,16 @@ function hasAdministratorPermission(interaction: DiscordInteraction): boolean {
   } catch {
     return false;
   }
+}
+
+function isStaffMember(interaction: DiscordInteraction, staffRoleId: string | null | undefined): boolean {
+  if (hasAdministratorPermission(interaction)) {
+    return true;
+  }
+  if (!staffRoleId) {
+    return false;
+  }
+  return Boolean(interaction.member?.roles?.includes(staffRoleId));
 }
 
 function getModalValue(interaction: DiscordInteraction, fieldId: string): string {
@@ -135,6 +146,40 @@ export function handleTicketPanelCommand(interaction: DiscordInteraction): Respo
 
 export function handleTicketComponentSync(interaction: DiscordInteraction): Response | null {
   const customId = interaction.data?.custom_id ?? "";
+  if (customId === "ticket:close") {
+    return jsonResponse({
+      data: {
+        components: [
+          {
+            components: [
+              {
+                custom_id: "ticket:close_confirm",
+                label: "✅ ยืนยันปิดตั๋วและลบห้อง",
+                style: 4,
+                type: 2
+              },
+              {
+                custom_id: "ticket:close_cancel",
+                label: "ยกเลิก",
+                style: 2,
+                type: 2
+              }
+            ],
+            type: 1
+          }
+        ],
+        content:
+          "⚠️ คุณแน่ใจหรือไม่ว่าต้องการปิดตั๋วนี้? ระบบจะบันทึก Transcript (สูงสุด 500 ข้อความ) และลบห้องส่วนตัวทันทีครับ",
+        flags: 64
+      },
+      type: 4
+    });
+  }
+
+  if (customId === "ticket:close_cancel") {
+    return ephemeralDiscordResponse("ยกเลิกการปิดตั๋วแล้วครับ");
+  }
+
   if (!customId.startsWith("ticket:open:")) {
     return null;
   }
@@ -216,6 +261,18 @@ export async function handleTicketModalAsync(
   const supabase = createSupabaseClient(env);
 
   try {
+    const existingOpen = await findOpenTicketByOpener(supabase, guildId, userId);
+    if (existingOpen) {
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          content: `⚠️ คุณมี Ticket ที่ยังเปิดอยู่แล้วที่ <#${existingOpen.channel_id}> (Ticket #${existingOpen.ticket_number}) กรุณาใช้งานหรือปิดตั๋วเดิมก่อนเปิดห้องใหม่ครับ`
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
     const settings = await getGuildSettings(supabase, guildId);
     const channelName = sanitizeTicketChannelName(category, userId);
 
@@ -342,7 +399,21 @@ export async function handleTicketActionAsync(
       return;
     }
 
+    const settings = await getGuildSettings(supabase, guildId);
+    const isStaff = isStaffMember(interaction, settings?.staff_role_id);
+
     if (customId === "ticket:claim") {
+      if (!isStaff) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: "❌ เฉพาะทีมงาน (Staff / Admin) เท่านั้นที่กดรับเรื่องได้ครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
       await claimTicketRecord(supabase, ticket.id, userId);
       await sendChannelMessage({
         botToken: env.DISCORD_BOT_TOKEN,
@@ -357,11 +428,22 @@ export async function handleTicketActionAsync(
       return;
     }
 
-    if (customId === "ticket:close") {
-      const messages = await fetchChannelMessages({
+    if (customId === "ticket:close_confirm") {
+      if (!isStaff && ticket.opener_id !== userId) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: "❌ เฉพาะเจ้าของตั๋วหรือทีมงาน (Staff / Admin) เท่านั้นที่ปิดตั๋วนี้ได้ครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      const messages = await fetchAllChannelMessages({
         botToken: env.DISCORD_BOT_TOKEN,
         channelId,
-        limit: 100
+        maxMessages: 500
       });
 
       const transcript = buildTranscriptMarkdown({
@@ -376,7 +458,6 @@ export async function handleTicketActionAsync(
         transcriptMarkdown: transcript
       });
 
-      const settings = await getGuildSettings(supabase, guildId);
       if (settings?.ticket_log_channel_id) {
         await sendChannelMessage({
           botToken: env.DISCORD_BOT_TOKEN,

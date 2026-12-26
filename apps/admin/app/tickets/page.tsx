@@ -1,7 +1,12 @@
+import Link from "next/link";
+
+import { Pagination } from "../components/Pagination";
 import { requireAdmin } from "../lib/auth";
 import { fetchDiscordUserProfiles, type DiscordUserProfile } from "../lib/discordAdmin";
 import { getServerPrefs } from "../lib/prefs";
 import { listTickets } from "../lib/verificationDb";
+
+const PAGE_SIZE = 20;
 
 function formatDate(value: string | null, locale: string): string {
   if (!value) {
@@ -28,12 +33,17 @@ function renderDiscordUser(userId: string, profile: DiscordUserProfile | undefin
   );
 }
 
-export default async function TicketsPage() {
+export default async function TicketsPage({
+  searchParams
+}: {
+  searchParams?: { page?: string; q?: string; status?: string };
+}) {
   requireAdmin();
   const { lang, t } = getServerPrefs();
-  const locale = lang === "th" ? "th-TH" : "en-US";
+  const isTh = lang === "th";
+  const locale = isTh ? "th-TH" : "en-US";
 
-  const tickets = await listTickets(100);
+  const tickets = await listTickets(200);
   const userIds: string[] = [];
   for (const ticket of tickets) {
     userIds.push(ticket.opener_id);
@@ -47,6 +57,27 @@ export default async function TicketsPage() {
   const openCount = tickets.filter((item) => item.status === "open").length;
   const closedCount = tickets.filter((item) => item.status === "closed").length;
 
+  const query = (searchParams?.q ?? "").trim().toLowerCase();
+  const statusFilter = searchParams?.status ?? "";
+  const filtered = tickets.filter((ticket) => {
+    if (statusFilter && ticket.status !== statusFilter) {
+      return false;
+    }
+    if (!query) {
+      return true;
+    }
+    const openerProfile = profileMap.get(ticket.opener_id);
+    return (
+      ticket.subject.toLowerCase().includes(query) ||
+      ticket.category.toLowerCase().includes(query) ||
+      ticket.opener_id.toLowerCase().includes(query) ||
+      (openerProfile?.username ?? "").toLowerCase().includes(query)
+    );
+  });
+
+  const currentPage = Math.max(1, Number.parseInt(searchParams?.page ?? "1", 10) || 1);
+  const pageTickets = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   return (
     <main className="page">
       <div className="page-header">
@@ -56,9 +87,38 @@ export default async function TicketsPage() {
         </div>
       </div>
 
-      <section className="panel">
+      <form className="panel filters">
+        <label className="field">
+          {t.common.search}
+          <input
+            defaultValue={searchParams?.q ?? ""}
+            name="q"
+            placeholder={isTh ? "หัวข้อ, หมวดหมู่ หรือผู้เปิดตั๋ว..." : "Subject, category, or opener..."}
+          />
+        </label>
+        <label className="field">
+          {t.common.status}
+          <select defaultValue={statusFilter} name="status">
+            <option value="">{t.common.allStatuses}</option>
+            <option value="open">{t.tickets.openLabel}</option>
+            <option value="closed">{t.tickets.closedLabel}</option>
+          </select>
+        </label>
+        <div className="actions">
+          <button className="button" type="submit">
+            {t.common.filter}
+          </button>
+          <Link className="button button-secondary" href="/tickets">
+            {t.common.reset}
+          </Link>
+        </div>
+      </form>
+
+      <section className="panel section-gap">
         <div className="section-heading">
-          <h2>{t.tickets.historyTitle}</h2>
+          <h2>
+            {t.tickets.historyTitle} ({filtered.length})
+          </h2>
           <div className="header-list">
             <span className="header-chip">
               {t.tickets.openLabel}: {openCount}
@@ -69,7 +129,7 @@ export default async function TicketsPage() {
           </div>
         </div>
 
-        {tickets.length === 0 ? (
+        {pageTickets.length === 0 ? (
           <p className="muted">{t.tickets.empty}</p>
         ) : (
           <div className="table-wrap">
@@ -77,38 +137,38 @@ export default async function TicketsPage() {
               <thead>
                 <tr>
                   <th>{t.tickets.colNumber}</th>
-                  <th>{t.tickets.colCategory}</th>
-                  <th>{t.tickets.colSubject}</th>
+                  <th>
+                    {t.tickets.colSubject} / {t.tickets.colCategory}
+                  </th>
                   <th>{t.tickets.colOpener}</th>
                   <th>{t.tickets.colClaimedBy}</th>
                   <th>{t.tickets.colStatus}</th>
-                  <th>{t.tickets.colDates}</th>
                   <th>{t.tickets.colTranscript}</th>
                 </tr>
               </thead>
               <tbody>
-                {tickets.map((ticket) => (
+                {pageTickets.map((ticket) => (
                   <tr key={ticket.id}>
                     <td>
                       <code>#{ticket.ticket_number}</code>
                     </td>
-                    <td>{ticket.category}</td>
-                    <td>{ticket.subject}</td>
+                    <td>
+                      <div>{ticket.subject}</div>
+                      <div className="sub-meta">{ticket.category}</div>
+                    </td>
                     <td>{renderDiscordUser(ticket.opener_id, profileMap.get(ticket.opener_id))}</td>
                     <td>
                       {ticket.claimed_by
                         ? renderDiscordUser(ticket.claimed_by, profileMap.get(ticket.claimed_by))
                         : "-"}
                     </td>
-                    <td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       <span className={`status status-${ticket.status}`}>
                         {ticket.status === "open" ? t.tickets.openLabel : t.tickets.closedLabel}
                       </span>
-                    </td>
-                    <td>
-                      <div>{formatDate(ticket.created_at, locale)}</div>
+                      <div className="sub-meta">{formatDate(ticket.created_at, locale)}</div>
                       {ticket.closed_at ? (
-                        <div className="muted">
+                        <div className="sub-meta">
                           {t.tickets.closedLabel}: {formatDate(ticket.closed_at, locale)}
                         </div>
                       ) : null}
@@ -117,9 +177,8 @@ export default async function TicketsPage() {
                       {ticket.transcript_markdown ? (
                         <div style={{ display: "grid", gap: "6px" }}>
                           <a
-                            className="button button-secondary"
+                            className="button button-secondary button-sm"
                             href={`/api/tickets/${ticket.id}/transcript`}
-                            style={{ fontSize: "12px", padding: "6px 12px" }}
                           >
                             {t.tickets.downloadMd}
                           </a>
@@ -138,6 +197,15 @@ export default async function TicketsPage() {
             </table>
           </div>
         )}
+
+        <Pagination
+          basePath="/tickets"
+          currentPage={currentPage}
+          lang={lang}
+          pageSize={PAGE_SIZE}
+          query={{ q: searchParams?.q, status: statusFilter || undefined }}
+          totalItems={filtered.length}
+        />
       </section>
     </main>
   );

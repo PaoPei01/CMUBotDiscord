@@ -1,13 +1,18 @@
 import Link from "next/link";
 
+import { Pagination } from "../components/Pagination";
 import { requireAdmin } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
+import { formatFaqStatus } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
 import { SyncEmbeddingsButton } from "./SyncEmbeddingsButton";
+
+const PAGE_SIZE = 25;
 
 type FAQPageProps = {
   searchParams: {
     category?: string;
+    page?: string;
     q?: string;
     status?: "active" | "inactive";
   };
@@ -28,6 +33,9 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
     database.listCategories()
   ]);
 
+  const currentPage = Math.max(1, Number.parseInt(searchParams.page ?? "1", 10) || 1);
+  const pageFaqs = faqs.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   return (
     <main className="page">
       <div className="page-header">
@@ -36,7 +44,7 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
           <p className="muted">{t.faq.subtitle}</p>
         </div>
         <div className="header-list" style={{ alignItems: "flex-start" }}>
-          <SyncEmbeddingsButton />
+          <SyncEmbeddingsButton lang={lang} />
           <Link className="button" href="/faq/new">
             {t.faq.newFaq}
           </Link>
@@ -82,7 +90,7 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
       </form>
 
       <div className="panel section-gap">
-        {faqs.length === 0 ? (
+        {pageFaqs.length === 0 ? (
           <p className="muted">{t.faq.empty}</p>
         ) : (
           <div className="table-wrap">
@@ -98,13 +106,13 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
                 </tr>
               </thead>
               <tbody>
-                {faqs.map((faq) => (
+                {pageFaqs.map((faq) => (
                   <tr key={faq.id}>
                     <td>{faq.category}</td>
                     <td>{faq.question}</td>
                     <td>
                       <span className={`status status-${faq.status}`}>
-                        {faq.status === "active" ? t.faq.statusActive : t.faq.statusInactive}
+                        {formatFaqStatus(faq.status, lang)}
                       </span>
                     </td>
                     <td>
@@ -116,9 +124,13 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
                         faq.source?.name ?? t.common.noSource
                       )}
                     </td>
-                    <td>{new Date(faq.updated_at).toLocaleString(locale)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {new Date(faq.updated_at).toLocaleString(locale)}
+                    </td>
                     <td>
-                      <Link href={`/faq/${faq.id}/edit`}>{t.common.edit}</Link>
+                      <Link className="button button-secondary button-sm" href={`/faq/${faq.id}/edit`}>
+                        {t.common.edit}
+                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -126,6 +138,19 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
             </table>
           </div>
         )}
+
+        <Pagination
+          basePath="/faq"
+          currentPage={currentPage}
+          lang={lang}
+          pageSize={PAGE_SIZE}
+          query={{
+            category: searchParams.category,
+            q: searchParams.q,
+            status: searchParams.status
+          }}
+          totalItems={faqs.length}
+        />
       </div>
     </main>
   );

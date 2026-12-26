@@ -119,16 +119,22 @@ export async function createGuildTextChannel({
 }
 
 export async function fetchChannelMessages({
+  before,
   botToken,
   channelId,
   limit = 100
 }: {
+  before?: string;
   botToken: string;
   channelId: string;
   limit?: number;
 }): Promise<DiscordChannelMessage[]> {
+  const params = new URLSearchParams({ limit: String(Math.min(limit, 100)) });
+  if (before) {
+    params.set("before", before);
+  }
   const response = await fetch(
-    `${DISCORD_API_BASE}/channels/${channelId}/messages?limit=${Math.min(limit, 100)}`,
+    `${DISCORD_API_BASE}/channels/${channelId}/messages?${params.toString()}`,
     {
       headers: {
         Authorization: `Bot ${botToken}`
@@ -143,6 +149,43 @@ export async function fetchChannelMessages({
 
   const messages: DiscordChannelMessage[] = await response.json();
   return messages;
+}
+
+export async function fetchAllChannelMessages({
+  botToken,
+  channelId,
+  maxMessages = 500
+}: {
+  botToken: string;
+  channelId: string;
+  maxMessages?: number;
+}): Promise<DiscordChannelMessage[]> {
+  const collected: DiscordChannelMessage[] = [];
+  let before: string | undefined;
+
+  while (collected.length < maxMessages) {
+    const batchSize = Math.min(100, maxMessages - collected.length);
+    const batch = await fetchChannelMessages({
+      before,
+      botToken,
+      channelId,
+      limit: batchSize
+    });
+    if (batch.length === 0) {
+      break;
+    }
+    collected.push(...batch);
+    if (batch.length < batchSize) {
+      break;
+    }
+    const oldest = batch[batch.length - 1];
+    if (!oldest?.id || oldest.id === before) {
+      break;
+    }
+    before = oldest.id;
+  }
+
+  return collected;
 }
 
 export async function deleteChannel({

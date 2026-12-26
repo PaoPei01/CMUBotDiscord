@@ -1,7 +1,9 @@
 import Link from "next/link";
 
+import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
 import { requireAdmin } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
+import { formatFaqStatus } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
 import { bulkApproveDraftsAction, bulkRejectDraftsAction } from "./actions";
 
@@ -11,17 +13,28 @@ export default async function DraftsPage({
   searchParams: { count?: string; status?: string; success?: string };
 }) {
   requireAdmin();
-  const { t } = getServerPrefs();
+  const { lang, t } = getServerPrefs();
+  const isTh = lang === "th";
 
-  const status =
-    searchParams.status === "approved" ||
-    searchParams.status === "rejected" ||
-    searchParams.status === "duplicate" ||
-    searchParams.status === "pending"
-      ? searchParams.status
+  const requestedStatus = searchParams.status ?? "pending";
+  const statusFilter =
+    requestedStatus === "approved" ||
+    requestedStatus === "rejected" ||
+    requestedStatus === "duplicate" ||
+    requestedStatus === "pending"
+      ? requestedStatus
       : undefined;
+
   const database = getAdminDatabase();
-  const drafts = await database.listDrafts(status);
+  const drafts = await database.listDrafts(statusFilter);
+
+  const filterTabs: Array<{ id: string; label: string }> = [
+    { id: "pending", label: isTh ? "รอตรวจ" : "Pending" },
+    { id: "all", label: isTh ? "ทั้งหมด" : "All" },
+    { id: "approved", label: isTh ? "อนุมัติแล้ว" : "Approved" },
+    { id: "rejected", label: isTh ? "ปฏิเสธแล้ว" : "Rejected" },
+    { id: "duplicate", label: isTh ? "ซ้ำกัน" : "Duplicate" }
+  ];
 
   return (
     <main className="page">
@@ -39,18 +52,35 @@ export default async function DraftsPage({
           {searchParams.success} {searchParams.count ? `(${searchParams.count})` : ""}
         </div>
       ) : null}
+
+      <nav aria-label={isTh ? "กรองสถานะฉบับร่าง" : "Filter draft status"} className="tabs-bar">
+        {filterTabs.map((tab) => (
+          <Link
+            className={`tab-link${requestedStatus === tab.id ? " tab-link-active" : ""}`}
+            href={`/drafts?status=${tab.id}`}
+            key={tab.id}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+
       <form action={bulkApproveDraftsAction} className="panel">
         <div className="actions actions-tight">
-          <button className="button" type="submit">
+          <button className="button button-sm" type="submit">
             {t.drafts.bulkApprove}
           </button>
-          <button
-            className="button button-secondary"
+          <ConfirmSubmitButton
+            className="button button-danger button-sm"
+            confirmMessage={
+              isTh
+                ? "ยืนยันปฏิเสธฉบับร่างที่เลือกทั้งหมด?"
+                : "Reject all selected draft FAQs?"
+            }
             formAction={bulkRejectDraftsAction}
-            type="submit"
           >
             {t.drafts.bulkReject}
-          </button>
+          </ConfirmSubmitButton>
         </div>
         {drafts.length === 0 ? (
           <p className="muted">{t.drafts.empty}</p>
@@ -81,14 +111,16 @@ export default async function DraftsPage({
                     <td>
                       <Link href={`/drafts/${draft.id}`}>{draft.question}</Link>
                       {draft.duplicate_confidence ? (
-                        <div className="muted">
+                        <div className="sub-meta">
                           {t.drafts.duplicateLabel} {draft.duplicate_confidence}%
                         </div>
                       ) : null}
                     </td>
                     <td>{draft.category}</td>
                     <td>
-                      <span className={`status status-${draft.status}`}>{draft.status}</span>
+                      <span className={`status status-${draft.status}`}>
+                        {formatFaqStatus(draft.status, lang)}
+                      </span>
                     </td>
                     <td>{draft.knowledge_source.name}</td>
                     <td>{draft.confidence}</td>

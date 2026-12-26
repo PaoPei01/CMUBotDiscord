@@ -147,12 +147,13 @@ export async function updateVerificationDecision(input: {
   facultyCode?: string | null;
   id: string;
   reviewNote?: string | null;
+  reviewedBy?: string;
   status: "approved" | "rejected";
   yearLevel?: string | null;
 }): Promise<void> {
   const payload: Record<string, unknown> = {
     review_note: input.reviewNote ?? null,
-    reviewed_by: "admin-web",
+    reviewed_by: input.reviewedBy ?? "admin-web",
     status: input.status,
     updated_at: new Date().toISOString(),
     verified_at: input.status === "approved" ? new Date().toISOString() : null
@@ -171,12 +172,16 @@ export async function updateVerificationDecision(input: {
   });
 }
 
-export async function revokeVerification(id: string, note = "Revoked by admin"): Promise<void> {
+export async function revokeVerification(
+  id: string,
+  note = "Revoked by admin",
+  reviewedBy = "admin-web"
+): Promise<void> {
   await supabaseRest(`verifications?id=eq.${encodeURIComponent(id)}`, {
     body: JSON.stringify({
       email_hash: null,
       review_note: note,
-      reviewed_by: "admin-web",
+      reviewed_by: reviewedBy,
       status: "rejected",
       updated_at: new Date().toISOString(),
       verified_at: null,

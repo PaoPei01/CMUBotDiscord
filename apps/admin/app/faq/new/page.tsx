@@ -1,19 +1,30 @@
 import { FaqForm } from "../../components/FaqForm";
-import { createFaqAction } from "../actions";
 import { requireAdmin } from "../../lib/auth";
+import { getServerPrefs } from "../../lib/prefs";
+import { createFaqAction } from "../actions";
 
 export default function NewFAQPage() {
   requireAdmin();
+  const { lang } = getServerPrefs();
+  const isTh = lang === "th";
 
   return (
     <main className="page">
       <div className="page-header">
         <div>
-          <h1>Create FAQ</h1>
-          <p className="muted">Add a verified answer with source citation metadata.</p>
+          <h1>{isTh ? "เพิ่ม FAQ ใหม่" : "Create FAQ"}</h1>
+          <p className="muted">
+            {isTh
+              ? "เพิ่มคำตอบที่ผ่านการตรวจสอบแล้วพร้อมแหล่งอ้างอิงสำหรับบอทช้างน้อย CMU"
+              : "Add a verified answer with source citation metadata."}
+          </p>
         </div>
       </div>
-      <FaqForm action={createFaqAction} submitLabel="Create FAQ" />
+      <FaqForm
+        action={createFaqAction}
+        lang={lang}
+        submitLabel={isTh ? "บันทึก FAQ ใหม่" : "Create FAQ"}
+      />
     </main>
   );
 }

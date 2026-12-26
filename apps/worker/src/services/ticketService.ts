@@ -98,6 +98,17 @@ export async function getTicketByChannelId(
   return rows[0] ?? null;
 }
 
+export async function findOpenTicketByOpener(
+  supabase: SupabaseFetchClient,
+  guildId: string,
+  openerId: string
+): Promise<TicketRecord | null> {
+  const rows = await supabase.request<TicketRecord[]>(
+    `tickets?guild_id=eq.${encodeURIComponent(guildId)}&opener_id=eq.${encodeURIComponent(openerId)}&status=eq.open&order=created_at.desc&limit=1`
+  );
+  return rows[0] ?? null;
+}
+
 export async function claimTicketRecord(
   supabase: SupabaseFetchClient,
   ticketId: string,

@@ -63,13 +63,6 @@ const commands: DiscordCommand[] = [
     type: 1
   },
   {
-    default_member_permissions: "8",
-    description: "โพสต์แผงปุ่มควบคุมห้องเสียงชั่วคราว (เฉพาะแอดมิน)",
-    name: "voice-panel",
-    options: [],
-    type: 1
-  },
-  {
     description: "เช็กค่าฝุ่น PM2.5 ล่าสุดที่มหาวิทยาลัยเชียงใหม่",
     name: "pm25",
     options: [],

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { getAdminSession, requireAdmin } from "../lib/auth";
 import {
   grantVerificationRoles,
   revokeVerificationRoles,
@@ -26,6 +26,8 @@ function readField(formData: FormData, key: string): string {
 
 export async function decideVerificationAction(formData: FormData) {
   requireAdmin();
+  const session = await getAdminSession();
+  const actorName = session?.name ?? "admin-web";
 
   const id = readField(formData, "id");
   const decision = readField(formData, "decision");
@@ -41,6 +43,7 @@ export async function decideVerificationAction(formData: FormData) {
     facultyCode: decision === "approved" ? facultyCode : null,
     id,
     reviewNote,
+    reviewedBy: actorName,
     status: decision,
     yearLevel: decision === "approved" ? yearLevel : null
   });
@@ -69,7 +72,7 @@ export async function decideVerificationAction(formData: FormData) {
       roleSyncParam = `&roleSync=${syncResult.status}`;
 
       await insertVerificationEvent({
-        actorId: "admin-web",
+        actorId: actorName,
         discordUserId: verification.discord_user_id,
         emailDomain: verification.email_domain ?? null,
         eventType: "admin_approved",
@@ -101,7 +104,7 @@ export async function decideVerificationAction(formData: FormData) {
     const verification = await getVerificationById(id);
     if (verification) {
       await insertVerificationEvent({
-        actorId: "admin-web",
+        actorId: actorName,
         discordUserId: verification.discord_user_id,
         emailDomain: verification.email_domain ?? null,
         eventType: "admin_rejected",
@@ -122,6 +125,8 @@ export async function decideVerificationAction(formData: FormData) {
 
 export async function revokeVerificationAction(formData: FormData) {
   requireAdmin();
+  const session = await getAdminSession();
+  const actorName = session?.name ?? "admin-web";
 
   const id = readField(formData, "id");
   if (!id) {
@@ -154,9 +159,9 @@ export async function revokeVerificationAction(formData: FormData) {
     yearRoleId
   });
 
-  await revokeVerification(id);
+  await revokeVerification(id, "Revoked by admin", actorName);
   await insertVerificationEvent({
-    actorId: "admin-web",
+    actorId: actorName,
     discordUserId: verification.discord_user_id,
     emailDomain: verification.email_domain ?? null,
     eventType: "admin_revoked",
@@ -187,6 +192,8 @@ export async function revokeVerificationAction(formData: FormData) {
 
 export async function bulkRevokeApprovedAction(formData: FormData) {
   requireAdmin();
+  const session = await getAdminSession();
+  const actorName = session?.name ?? "admin-web";
 
   if (readField(formData, "confirm_bulk_revoke") !== "on") {
     redirect("/verifications?error=confirm-required");
@@ -229,9 +236,9 @@ export async function bulkRevokeApprovedAction(formData: FormData) {
       failedSync += 1;
     }
 
-    await revokeVerification(row.id, "Bulk reset by admin");
+    await revokeVerification(row.id, "Bulk reset by admin", actorName);
     await insertVerificationEvent({
-      actorId: "admin-web",
+      actorId: actorName,
       discordUserId: row.discord_user_id,
       emailDomain: row.email_domain ?? null,
       eventType: "bulk_revoked",

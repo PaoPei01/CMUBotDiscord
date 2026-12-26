@@ -1,10 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { WorkerEnv } from "../src/env.js";
 import {
   buildTicketPanelPayload,
+  handleTicketActionAsync,
   handleTicketComponentSync,
+  handleTicketModalAsync,
   handleTicketPanelCommand
 } from "../src/handlers/ticketHandler.js";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 import { buildPm25Embed, classifyPm25Level } from "../src/services/pm25Service.js";
 import {
   buildTranscriptMarkdown,
@@ -71,6 +78,122 @@ describe("ticketService & ticketHandler", () => {
     const modalBody: { data: { custom_id: string }; type: number } | undefined = await modal?.json();
     expect(modalBody?.type).toBe(9);
     expect(modalBody?.data.custom_id).toBe("ticket:modal:report");
+  });
+
+  it("requires confirmation before closing a ticket and blocks non-staff claim or duplicate open tickets", async () => {
+    const confirmResp = handleTicketComponentSync({
+      application_id: "app-1",
+      data: { custom_id: "ticket:close" },
+      id: "i3",
+      token: "t3",
+      type: 3
+    });
+    const confirmBody = (await confirmResp?.json()) as {
+      data: { components: Array<{ components: Array<{ custom_id?: string }> }>; flags?: number };
+    };
+    expect(confirmBody.data.flags).toBe(64);
+    expect(confirmBody.data.components[0]?.components[0]?.custom_id).toBe("ticket:close_confirm");
+
+    const env: WorkerEnv = {
+      DISCORD_APPLICATION_ID: "app-1",
+      DISCORD_BOT_TOKEN: "bot-tok",
+      DISCORD_PUBLIC_KEY: "pub-1",
+      SUPABASE_SERVICE_ROLE_KEY: "srk",
+      SUPABASE_URL: "https://example.supabase.co"
+    };
+
+    const claimMock = vi
+      .fn()
+      // 1. getTicketByChannelId
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              category: "general",
+              channel_id: "ch-1",
+              claimed_by: null,
+              guild_id: "g1",
+              id: "tk-1",
+              opener_id: "u1",
+              status: "open",
+              subject: "test",
+              ticket_number: 1
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 2. getGuildSettings
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ guild_id: "g1", staff_role_id: "r-staff" }]), { status: 200 })
+      )
+      // 3. editOriginalInteractionResponse
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", claimMock);
+
+    await handleTicketActionAsync(
+      {
+        application_id: "app-1",
+        channel_id: "ch-1",
+        data: { custom_id: "ticket:claim" },
+        guild_id: "g1",
+        id: "i4",
+        member: { permissions: "0", roles: [], user: { id: "u1" } },
+        token: "t4",
+        type: 3
+      },
+      env
+    );
+
+    const claimReply = claimMock.mock.calls[2] as [string, RequestInit];
+    expect(typeof claimReply[1].body === "string" ? claimReply[1].body : "").toContain(
+      "เฉพาะทีมงาน"
+    );
+
+    // Duplicate open ticket guard
+    const dupMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              category: "general",
+              channel_id: "ch-existing",
+              guild_id: "g1",
+              id: "tk-existing",
+              opener_id: "u1",
+              status: "open",
+              subject: "existing",
+              ticket_number: 7
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", dupMock);
+
+    await handleTicketModalAsync(
+      {
+        application_id: "app-1",
+        data: {
+          components: [
+            { components: [{ custom_id: "subject", type: 4, value: "อีกเรื่อง" }], type: 1 },
+            { components: [{ custom_id: "details", type: 4, value: "รายละเอียดทดสอบ" }], type: 1 }
+          ],
+          custom_id: "ticket:modal:general"
+        },
+        guild_id: "g1",
+        id: "i5",
+        member: { user: { id: "u1" } },
+        token: "t5",
+        type: 5
+      },
+      env
+    );
+
+    const dupReply = dupMock.mock.calls[1] as [string, RequestInit];
+    expect(typeof dupReply[1].body === "string" ? dupReply[1].body : "").toContain("ch-existing");
   });
 });
 

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import type { AdminLang } from "../lib/i18n";
+
 type SyncResponse = {
   error?: string;
   failed?: number;
@@ -11,7 +13,8 @@ type SyncResponse = {
   total?: number;
 };
 
-export function SyncEmbeddingsButton() {
+export function SyncEmbeddingsButton({ lang = "th" }: { lang?: AdminLang }) {
+  const isTh = lang === "th";
   const [status, setStatus] = useState<"idle" | "running" | "done" | "error">("idle");
   const [message, setMessage] = useState<string>("");
 
@@ -31,31 +34,41 @@ export function SyncEmbeddingsButton() {
 
       setStatus("done");
       setMessage(
-        `Synced ${data.generated ?? 0} new, ${data.skipped ?? 0} cached (${data.failed ?? 0} failed) — ${data.model ?? "gemini-embedding-001"}`
+        isTh
+          ? `ซิงก์ใหม่ ${data.generated ?? 0} รายการ, ข้ามของเดิม ${data.skipped ?? 0} (ผิดพลาด ${data.failed ?? 0})`
+          : `Synced ${data.generated ?? 0} new, ${data.skipped ?? 0} cached (${data.failed ?? 0} failed)`
       );
     } catch (error) {
       setStatus("error");
-      setMessage(error instanceof Error ? error.message : "Failed to sync embeddings");
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : isTh
+            ? "ซิงก์ embeddings ไม่สำเร็จ"
+            : "Failed to sync embeddings"
+      );
     }
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px" }}>
+    <div style={{ alignItems: "flex-end", display: "flex", flexDirection: "column", gap: "4px" }}>
       <button
         className="button button-secondary"
         disabled={status === "running"}
         onClick={() => void handleSync()}
         type="button"
       >
-        {status === "running" ? "Syncing..." : "Sync Vector Embeddings"}
+        {status === "running"
+          ? isTh
+            ? "กำลังซิงก์..."
+            : "Syncing..."
+          : isTh
+            ? "ซิงก์ AI Embeddings"
+            : "Sync Vector Embeddings"}
       </button>
       {message ? (
         <span
-          className="muted"
-          style={{
-            color: status === "error" ? "#9b1c1c" : "#176c38",
-            fontSize: "12px"
-          }}
+          className={`sync-btn-status${status === "error" ? " sync-btn-status-error" : ""}`}
         >
           {message}
         </span>

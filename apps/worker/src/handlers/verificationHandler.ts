@@ -143,7 +143,7 @@ export function buildVerificationPanelPayload(): {
           {
             name: "1️⃣ นักศึกษา มช. / ศิษย์เก่าที่มีเมล มช. (`Dek CMU`)",
             value:
-              "ใช้อีเมล `@cmu.ac.th` รับรหัส OTP 6 หลัก (กรอกรหัส นศ. **5 หลักแรก** แบบไม่บังคับเพื่อให้ระบบเลือกคณะและชั้นปีให้อัตโนมัติ) — ศิษย์เก่าที่ยังมีเมล มช. กดปุ่มนี้แล้วเลือก `🏛️ ศิษย์เก่า มช.` ได้เลย"
+              "รองรับทั้งเมลชื่อ (`somchai_k@cmu.ac.th`) และเมลรหัส 9 หลักรุ่น 69+ (`690610661@cmu.ac.th` — แกะคณะ+ชั้นปีให้อัตโนมัติ!) รับรหัส OTP 6 หลัก ไม่ต้องรอแอดมิน"
           },
           {
             name: "2️⃣ บุคคลภายนอก / เฟรชชี่ที่ยังไม่มีเมล มช.",
@@ -1010,10 +1010,32 @@ export async function handleVerificationModalAsync(
       if (submittedHash !== latestOtp.otp_hash) {
         const nextAttempts = latestOtp.attempts + 1;
         await incrementOtpAttempts(supabase, latestOtp.id, nextAttempts);
+        const otpSuffix = customId.startsWith("verify:modal_cmu_otp:")
+          ? customId.slice("verify:modal_cmu_otp".length)
+          : "";
         await editOriginalInteractionResponse({
           applicationId: interaction.application_id,
           payload: {
-            content: `❌ รหัส OTP ไม่ถูกต้อง (ลองไปแล้ว ${nextAttempts}/${MAX_OTP_ATTEMPTS} ครั้ง) กรุณาตรวจสอบอีเมลและลองใหม่อีกครั้งครับ`
+            components:
+              nextAttempts < MAX_OTP_ATTEMPTS
+                ? [
+                    {
+                      components: [
+                        {
+                          custom_id: `verify:open_otp_modal${otpSuffix}`,
+                          label: "🔐 ลองกรอก OTP อีกครั้ง",
+                          style: 3,
+                          type: 2
+                        }
+                      ],
+                      type: 1
+                    }
+                  ]
+                : [],
+            content:
+              nextAttempts < MAX_OTP_ATTEMPTS
+                ? `❌ รหัส OTP ไม่ถูกต้อง (ลองไปแล้ว ${nextAttempts}/${MAX_OTP_ATTEMPTS} ครั้ง) กรุณาตรวจสอบอีเมลและกดปุ่มด้านล่างเพื่อลองใหม่ครับ`
+                : `🚫 รหัส OTP ไม่ถูกต้องครบ ${MAX_OTP_ATTEMPTS} ครั้งแล้ว กรุณากดปุ่ม **นักศึกษา มช.** เพื่อขอรหัสใหม่ครับ`
           },
           token: interaction.token
         });
@@ -1193,6 +1215,22 @@ export async function handleVerificationModalAsync(
         return;
       }
 
+      const existingVerification = await getVerificationByUser(supabase, guildId, userId);
+      if (
+        existingVerification?.status === "approved" &&
+        existingVerification.user_type === "dek_cmu"
+      ) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content:
+              "✅ คุณยืนยันตัวตนเป็น **Dek CMU** เรียบร้อยแล้ว ไม่จำเป็นต้องยืนยันเป็นบุคคลภายนอกครับ (หากต้องการเปลี่ยนคณะหรือชั้นปี ใช้คำสั่ง `/faculty` หรือ `/year`)"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
       const autoApprove = settings?.outsider_auto_approve ?? true;
 
       await upsertVerification(supabase, {
@@ -1268,6 +1306,19 @@ export async function handleVerificationModalAsync(
       const reason = getModalValue(interaction, "reason");
       const combinedNote = `${profileHint} | ${reason}`;
 
+      const existingSpecial = await getVerificationByUser(supabase, guildId, userId);
+      if (existingSpecial?.status === "pending") {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content:
+              "⏳ คุณมีคำขอเคสพิเศษที่รอแอดมินตรวจสอบอยู่แล้ว กรุณารอทีมงานติดต่อกลับหรือเปิดตั๋วสอบถามเพิ่มเติมที่ห้อง `#🎫-เปิดตั๋วติดต่อแอดมิน` ครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
       await upsertVerification(supabase, {
         discordUserId: userId,
         guildId,
@@ -1295,6 +1346,19 @@ export async function handleVerificationModalAsync(
           botToken: env.DISCORD_BOT_TOKEN,
           channelId: settings.verify_review_channel_id,
           payload: {
+            components: [
+              {
+                components: [
+                  {
+                    label: "🌐 เปิดหน้าอนุมัติ (Admin Web)",
+                    style: 5,
+                    type: 2,
+                    url: "https://cmu-bot-discord-admin.vercel.app/verifications?status=pending"
+                  }
+                ],
+                type: 1
+              }
+            ],
             embeds: [
               {
                 color: 0xf59e0b,

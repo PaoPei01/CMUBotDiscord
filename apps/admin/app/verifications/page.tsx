@@ -1,7 +1,14 @@
 import Link from "next/link";
 
+import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
+import { Pagination } from "../components/Pagination";
 import { requireAdmin } from "../lib/auth";
 import { fetchDiscordUserProfiles } from "../lib/discordAdmin";
+import {
+  formatUserType,
+  formatVerificationStatus,
+  formatVerifyMethod
+} from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
 import {
   listFaculties,
@@ -14,6 +21,8 @@ import {
   decideVerificationAction,
   revokeVerificationAction
 } from "./actions";
+
+const PAGE_SIZE = 20;
 
 function formatDate(value: string | null, locale: string): string {
   if (!value) {
@@ -50,9 +59,17 @@ function getEventBadge(
   };
 
   let className = "status-pending";
-  if (eventType === "otp_approved" || eventType === "outsider_approved" || eventType === "admin_approved") {
+  if (
+    eventType === "otp_approved" ||
+    eventType === "outsider_approved" ||
+    eventType === "admin_approved"
+  ) {
     className = "status-active";
-  } else if (eventType === "admin_rejected" || eventType === "admin_revoked" || eventType === "bulk_revoked") {
+  } else if (
+    eventType === "admin_rejected" ||
+    eventType === "admin_revoked" ||
+    eventType === "bulk_revoked"
+  ) {
     className = "status-rejected";
   } else if (eventType === "special_requested") {
     className = "status-open";
@@ -68,6 +85,8 @@ export default async function VerificationsPage({
   searchParams?: {
     count?: string;
     error?: string;
+    eventType?: string;
+    page?: string;
     q?: string;
     roleSync?: string;
     status?: string;
@@ -76,7 +95,8 @@ export default async function VerificationsPage({
 }) {
   requireAdmin();
   const { lang, t } = getServerPrefs();
-  const locale = lang === "th" ? "th-TH" : "en-US";
+  const isTh = lang === "th";
+  const locale = isTh ? "th-TH" : "en-US";
 
   const [allRows, faculties, eventResult] = await Promise.all([
     listVerifications(200),
@@ -93,8 +113,9 @@ export default async function VerificationsPage({
 
   const query = (searchParams?.q ?? "").trim().toLowerCase();
   const statusFilter = (searchParams?.status ?? "").trim().toLowerCase();
+  const eventTypeFilter = (searchParams?.eventType ?? "").trim();
 
-  const rows = allRows.filter((row) => {
+  const filteredRows = allRows.filter((row) => {
     if (statusFilter && row.status !== statusFilter) {
       return false;
     }
@@ -114,6 +135,13 @@ export default async function VerificationsPage({
       (profile?.displayName ?? "").toLowerCase().includes(query)
     );
   });
+
+  const currentPage = Math.max(1, Number.parseInt(searchParams?.page ?? "1", 10) || 1);
+  const pageRows = filteredRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const filteredEvents = eventTypeFilter
+    ? eventResult.events.filter((event) => event.event_type === eventTypeFilter)
+    : eventResult.events;
 
   const approvedCmu = allRows.filter(
     (r) => r.status === "approved" && r.user_type === "dek_cmu"
@@ -145,7 +173,7 @@ export default async function VerificationsPage({
             </>
           ) : (
             <>
-              {t.verifications.statusUpdatedPrefix} <strong>{searchParams.success}</strong>.
+              {t.verifications.statusUpdatedPrefix} <strong>{formatVerificationStatus(searchParams.success, lang)}</strong>.
               {searchParams.roleSync === "synced"
                 ? searchParams.success === "revoked"
                   ? ` ${t.verifications.roleSyncRevoked}`
@@ -176,9 +204,9 @@ export default async function VerificationsPage({
           {t.common.status}
           <select defaultValue={searchParams?.status ?? ""} name="status">
             <option value="">{t.common.allStatuses}</option>
-            <option value="approved">approved</option>
-            <option value="pending">pending</option>
-            <option value="rejected">rejected</option>
+            <option value="approved">{formatVerificationStatus("approved", lang)}</option>
+            <option value="pending">{formatVerificationStatus("pending", lang)}</option>
+            <option value="rejected">{formatVerificationStatus("rejected", lang)}</option>
           </select>
         </label>
         <div className="actions">
@@ -194,7 +222,7 @@ export default async function VerificationsPage({
       <section className="panel section-gap">
         <div className="section-heading">
           <h2>
-            {t.verifications.summaryTitle} ({rows.length} / {allRows.length})
+            {t.verifications.summaryTitle} ({filteredRows.length} / {allRows.length})
           </h2>
           <div className="header-list">
             <span className="header-chip">
@@ -209,7 +237,7 @@ export default async function VerificationsPage({
           </div>
         </div>
 
-        {rows.length === 0 ? (
+        {pageRows.length === 0 ? (
           <p className="muted">{t.verifications.empty}</p>
         ) : (
           <div className="table-wrap">
@@ -217,19 +245,19 @@ export default async function VerificationsPage({
               <thead>
                 <tr>
                   <th>{t.verifications.colUserId}</th>
-                  <th>{t.verifications.colNickname}</th>
-                  <th>{t.verifications.colType}</th>
-                  <th>{t.verifications.colFaculty}</th>
-                  <th>{t.verifications.colYear}</th>
-                  <th>{t.verifications.colMethod}</th>
+                  <th>
+                    {t.verifications.colType} / {t.verifications.colMethod}
+                  </th>
+                  <th>
+                    {t.verifications.colFaculty} / {t.verifications.colYear}
+                  </th>
                   <th>{t.verifications.colStatus}</th>
                   <th>{t.verifications.colNotes}</th>
-                  <th>{t.verifications.colVerifiedAt}</th>
                   <th>{t.verifications.colActions}</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => {
+                {pageRows.map((row) => {
                   const profile = profileMap.get(row.discord_user_id);
                   const faculty = row.faculty_code
                     ? facultyByCode.get(row.faculty_code)
@@ -238,56 +266,74 @@ export default async function VerificationsPage({
                   return (
                     <tr key={row.id}>
                       <td>
-                        {profile ? (
-                          <div className="discord-user-cell">
-                            <span className="discord-display-name">
-                              {profile.displayName ?? `@${profile.username}`}
-                            </span>
-                            {profile.displayName && profile.displayName !== profile.username ? (
-                              <span className="discord-handle">@{profile.username}</span>
-                            ) : null}
-                            <code className="user-id-code">{row.discord_user_id}</code>
+                        <div className="discord-user-cell">
+                          {profile ? (
+                            <>
+                              <span className="discord-display-name">
+                                {profile.displayName ?? `@${profile.username}`}
+                              </span>
+                              {profile.displayName && profile.displayName !== profile.username ? (
+                                <span className="discord-handle">@{profile.username}</span>
+                              ) : null}
+                            </>
+                          ) : null}
+                          <div className="sub-meta">
+                            {t.verifications.colNickname}: <strong>{row.nickname}</strong>
                           </div>
-                        ) : (
-                          <code>{row.discord_user_id}</code>
-                        )}
+                          <code className="user-id-code">{row.discord_user_id}</code>
+                        </div>
                       </td>
-                      <td>{row.nickname}</td>
-                      <td>{row.user_type}</td>
-                      <td>
-                        {faculty ? (
-                          <div className="faculty-cell">
-                            <div>{lang === "th" ? faculty.name_th : faculty.name_en}</div>
-                            <div className="faculty-cell-code">{faculty.code}</div>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div>
+                          <strong>{formatUserType(row.user_type, lang)}</strong>
+                        </div>
+                        <div className="sub-meta">{formatVerifyMethod(row.method, lang)}</div>
+                        {row.email_domain ? (
+                          <div className="sub-meta">
+                            <code>@{row.email_domain}</code>
                           </div>
-                        ) : row.faculty_code ? (
-                          row.faculty_code
-                        ) : (
-                          "-"
-                        )}
+                        ) : null}
                       </td>
-                      <td>{getYearLevelLabel(row.year_level)}</td>
-                      <td>{row.method}</td>
                       <td>
-                        <span className={`status status-${row.status}`}>{row.status}</span>
+                        <div className="faculty-cell">
+                          <div>
+                            {faculty
+                              ? isTh
+                                ? faculty.name_th
+                                : faculty.name_en
+                              : row.faculty_code ?? "-"}
+                          </div>
+                          {faculty ? <div className="faculty-cell-code">{faculty.code}</div> : null}
+                          {row.year_level ? (
+                            <div className="sub-meta">{getYearLevelLabel(row.year_level, lang)}</div>
+                          ) : null}
+                        </div>
                       </td>
-                      <td>{row.source_note ?? row.review_note ?? "-"}</td>
-                      <td>{formatDate(row.verified_at, locale)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <span className={`status status-${row.status}`}>
+                          {formatVerificationStatus(row.status, lang)}
+                        </span>
+                        {row.verified_at ? (
+                          <div className="sub-meta">{formatDate(row.verified_at, locale)}</div>
+                        ) : null}
+                      </td>
+                      <td className="note-cell">{row.source_note ?? row.review_note ?? "-"}</td>
                       <td>
                         {row.status === "pending" ? (
-                          <div className="review-actions">
-                            <form action={decideVerificationAction} className="approve-inline-form">
+                          <div className="review-actions" style={{ minWidth: 200 }}>
+                            <form action={decideVerificationAction} className="approve-inline-form" style={{ minWidth: 200 }}>
                               <input name="id" type="hidden" value={row.id} />
                               <input name="decision" type="hidden" value="approved" />
                               <select
                                 aria-label={t.verifications.colFaculty}
                                 defaultValue={row.faculty_code ?? ""}
                                 name="facultyCode"
+                                style={{ flex: "1 1 180px", minWidth: 160 }}
                               >
                                 <option value="">{t.verifications.noFaculty}</option>
                                 {faculties.map((item) => (
                                   <option key={item.code} value={item.code}>
-                                    {lang === "th" ? item.name_th : item.name_en} ({item.code})
+                                    {isTh ? item.name_th : item.name_en} ({item.code})
                                   </option>
                                 ))}
                               </select>
@@ -299,28 +345,42 @@ export default async function VerificationsPage({
                                 <option value="">{t.verifications.noYear}</option>
                                 {YEAR_LEVEL_OPTIONS.map((option) => (
                                   <option key={option.code} value={option.code}>
-                                    {option.label}
+                                    {isTh ? option.label : option.labelEn}
                                   </option>
                                 ))}
                               </select>
-                              <button className="button" type="submit">
+                              <button className="button button-sm" type="submit">
                                 {t.verifications.approve}
                               </button>
                             </form>
                             <form action={decideVerificationAction}>
                               <input name="id" type="hidden" value={row.id} />
                               <input name="decision" type="hidden" value="rejected" />
-                              <button className="button button-secondary" type="submit">
+                              <ConfirmSubmitButton
+                                className="button button-danger button-sm"
+                                confirmMessage={
+                                  isTh
+                                    ? `ยืนยันปฏิเสธคำขอของ ${row.nickname}?`
+                                    : `Reject verification request for ${row.nickname}?`
+                                }
+                              >
                                 {t.verifications.reject}
-                              </button>
+                              </ConfirmSubmitButton>
                             </form>
                           </div>
                         ) : row.status === "approved" ? (
                           <form action={revokeVerificationAction}>
                             <input name="id" type="hidden" value={row.id} />
-                            <button className="button button-secondary" type="submit">
+                            <ConfirmSubmitButton
+                              className="button button-danger button-sm"
+                              confirmMessage={
+                                isTh
+                                  ? `ยืนยันเพิกถอนการยืนยันตัวตนของ ${row.nickname} และถอดยศใน Discord?`
+                                  : `Revoke verification and strip Discord roles for ${row.nickname}?`
+                              }
+                            >
                               {t.verifications.revoke}
-                            </button>
+                            </ConfirmSubmitButton>
                           </form>
                         ) : (
                           <span className="muted">-</span>
@@ -333,18 +393,54 @@ export default async function VerificationsPage({
             </table>
           </div>
         )}
+
+        <Pagination
+          basePath="/verifications"
+          currentPage={currentPage}
+          lang={lang}
+          pageSize={PAGE_SIZE}
+          query={{ q: searchParams?.q, status: searchParams?.status }}
+          totalItems={filteredRows.length}
+        />
       </section>
 
       <section className="panel section-gap">
         <div className="section-heading">
           <h2>
-            {t.verifications.timelineTitle} ({eventResult.events.length})
+            {t.verifications.timelineTitle} ({filteredEvents.length})
           </h2>
+          {!eventResult.migrationRequired ? (
+            <form className="header-list">
+              <select
+                aria-label={t.verifications.timelineColEvent}
+                defaultValue={eventTypeFilter}
+                name="eventType"
+                style={{ fontSize: 13, minWidth: 160, padding: "6px 10px", width: "auto" }}
+              >
+                <option value="">{t.common.allStatuses}</option>
+                <option value="otp_approved">{getEventBadge("otp_approved", lang).label}</option>
+                <option value="outsider_approved">
+                  {getEventBadge("outsider_approved", lang).label}
+                </option>
+                <option value="faculty_updated">
+                  {getEventBadge("faculty_updated", lang).label}
+                </option>
+                <option value="year_updated">{getEventBadge("year_updated", lang).label}</option>
+                <option value="admin_approved">
+                  {getEventBadge("admin_approved", lang).label}
+                </option>
+                <option value="admin_revoked">{getEventBadge("admin_revoked", lang).label}</option>
+              </select>
+              <button className="button button-secondary button-sm" type="submit">
+                {t.common.filter}
+              </button>
+            </form>
+          ) : null}
         </div>
 
         {eventResult.migrationRequired ? (
           <div className="message message-error">{t.verifications.timelineMigrationNotice}</div>
-        ) : eventResult.events.length === 0 ? (
+        ) : filteredEvents.length === 0 ? (
           <p className="muted">{t.verifications.timelineEmpty}</p>
         ) : (
           <div className="table-wrap">
@@ -354,16 +450,13 @@ export default async function VerificationsPage({
                   <th>{t.verifications.timelineColTime}</th>
                   <th>{t.verifications.timelineColEvent}</th>
                   <th>{t.verifications.colUserId}</th>
-                  <th>{t.verifications.colNickname}</th>
-                  <th>{t.verifications.timelineColDomain}</th>
                   <th>{t.verifications.colFaculty}</th>
-                  <th>{t.verifications.colYear}</th>
                   <th>{t.verifications.colNotes}</th>
                   <th>{t.verifications.timelineColActor}</th>
                 </tr>
               </thead>
               <tbody>
-                {eventResult.events.map((event) => {
+                {filteredEvents.slice(0, 30).map((event) => {
                   const badge = getEventBadge(event.event_type, lang);
                   const profile = profileMap.get(event.discord_user_id);
                   const faculty = event.faculty_code
@@ -377,42 +470,27 @@ export default async function VerificationsPage({
                         <span className={`status ${badge.className}`}>{badge.label}</span>
                       </td>
                       <td>
-                        {profile ? (
-                          <div className="discord-user-cell">
+                        <div className="discord-user-cell">
+                          {profile ? (
                             <span className="discord-display-name">
                               {profile.displayName ?? `@${profile.username}`}
                             </span>
-                            {profile.displayName && profile.displayName !== profile.username ? (
-                              <span className="discord-handle">@{profile.username}</span>
-                            ) : null}
-                            <code className="user-id-code">{event.discord_user_id}</code>
-                          </div>
-                        ) : (
-                          <code>{event.discord_user_id}</code>
-                        )}
-                      </td>
-                      <td>{event.nickname ?? "-"}</td>
-                      <td>
-                        {event.email_domain ? (
-                          <code>@{event.email_domain}</code>
-                        ) : (
-                          event.user_type ?? "-"
-                        )}
+                          ) : null}
+                          <div className="sub-meta">{event.nickname ?? "-"}</div>
+                          <code className="user-id-code">{event.discord_user_id}</code>
+                        </div>
                       </td>
                       <td>
-                        {faculty ? (
-                          <div className="faculty-cell">
-                            <div>{lang === "th" ? faculty.name_th : faculty.name_en}</div>
-                            <div className="faculty-cell-code">{faculty.code}</div>
-                          </div>
-                        ) : event.faculty_code ? (
-                          event.faculty_code
-                        ) : (
-                          "-"
-                        )}
+                        {faculty
+                          ? isTh
+                            ? faculty.name_th
+                            : faculty.name_en
+                          : event.faculty_code ?? "-"}
+                        {event.year_level ? (
+                          <div className="sub-meta">{getYearLevelLabel(event.year_level, lang)}</div>
+                        ) : null}
                       </td>
-                      <td>{getYearLevelLabel(event.year_level)}</td>
-                      <td>{event.note ?? "-"}</td>
+                      <td className="note-cell">{event.note ?? "-"}</td>
                       <td>
                         <code>{event.actor_id ?? "system"}</code>
                       </td>
@@ -438,7 +516,7 @@ export default async function VerificationsPage({
             <span>{t.verifications.bulkCheckbox}</span>
           </label>
           <div className="actions">
-            <button className="button button-secondary" type="submit">
+            <button className="button button-danger" type="submit">
               {t.verifications.bulkSubmit}
             </button>
           </div>

@@ -608,4 +608,124 @@ describe("handleYearCommandAsync and verify:select_year", () => {
       )
     ).toBe(true);
   });
+
+  it("blocks approved Dek CMU from overwriting their status via outsider modal", async () => {
+    const fetchMock = vi
+      .fn()
+      // 1. getGuildSettings
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ guild_id: "g1", outsider_auto_approve: true }]), {
+          status: 200
+        })
+      )
+      // 2. getVerificationByUser
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              discord_user_id: "u-dek",
+              faculty_code: "ENG",
+              guild_id: "g1",
+              status: "approved",
+              user_type: "dek_cmu",
+              year_level: "y2"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 3. editOriginalInteractionResponse
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleVerificationModalAsync(
+      {
+        application_id: "app-1",
+        data: {
+          components: [
+            { components: [{ custom_id: "nickname", type: 4, value: "Test" }], type: 1 },
+            { components: [{ custom_id: "source_note", type: 4, value: "Friend" }], type: 1 },
+            { components: [{ custom_id: "rule_confirm", type: 4, value: "ยอมรับ" }], type: 1 }
+          ],
+          custom_id: "verify:modal_outsider"
+        },
+        guild_id: "g1",
+        id: "m-block",
+        member: { user: { id: "u-dek" } },
+        token: "tok-block",
+        type: 5
+      },
+      env
+    );
+
+    const calls = fetchMock.mock.calls.map((call) => {
+      const init = call[1] as RequestInit | undefined;
+      return {
+        body: typeof init?.body === "string" ? init.body : "",
+        method: init?.method ?? "GET",
+        url: String(call[0])
+      };
+    });
+    expect(calls.some((c) => c.method === "POST" && c.url.includes("verifications"))).toBe(false);
+    expect(calls[2]?.body).toContain("Dek CMU");
+  });
+
+  it("blocks duplicate pending special verification requests", async () => {
+    const fetchMock = vi
+      .fn()
+      // 1. getGuildSettings
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ guild_id: "g1", verify_review_channel_id: "ch-rev" }]), {
+          status: 200
+        })
+      )
+      // 2. getVerificationByUser
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              discord_user_id: "u-pend",
+              guild_id: "g1",
+              status: "pending",
+              user_type: "dek_cmu"
+            }
+          ]),
+          { status: 200 }
+        )
+      )
+      // 3. editOriginalInteractionResponse
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleVerificationModalAsync(
+      {
+        application_id: "app-1",
+        data: {
+          components: [
+            { components: [{ custom_id: "nickname", type: 4, value: "Pend" }], type: 1 },
+            { components: [{ custom_id: "profile_hint", type: 4, value: "ศิษย์เก่า" }], type: 1 },
+            { components: [{ custom_id: "reason", type: 4, value: "เมลหมดอายุ" }], type: 1 }
+          ],
+          custom_id: "verify:modal_special"
+        },
+        guild_id: "g1",
+        id: "m-pend",
+        member: { user: { id: "u-pend" } },
+        token: "tok-pend",
+        type: 5
+      },
+      env
+    );
+
+    const calls = fetchMock.mock.calls.map((call) => {
+      const init = call[1] as RequestInit | undefined;
+      return {
+        body: typeof init?.body === "string" ? init.body : "",
+        method: init?.method ?? "GET",
+        url: String(call[0])
+      };
+    });
+    expect(calls.some((c) => c.method === "POST" && c.url.includes("messages"))).toBe(false);
+    expect(calls[2]?.body).toContain("รอแอดมินตรวจสอบอยู่แล้ว");
+  });
 });

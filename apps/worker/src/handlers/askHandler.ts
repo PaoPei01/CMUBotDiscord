@@ -115,9 +115,10 @@ export async function handleAskInteraction(
       },
       token: interaction.token
     });
-  } catch {
+  } catch (error) {
     safeLog({
       ai_used: false,
+      error: error instanceof Error ? error.message : String(error),
       failure_reason: "worker_ask_failed",
       provider: null
     });

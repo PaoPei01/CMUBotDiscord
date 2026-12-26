@@ -61,10 +61,11 @@ export type DiscordEmbed = {
 };
 
 export type DiscordButtonComponent = {
-  custom_id: string;
+  custom_id?: string;
   label: string;
   style: number;
   type: 2;
+  url?: string;
 };
 
 export type DiscordSelectOption = {

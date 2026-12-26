@@ -10,10 +10,10 @@ export default function ErrorPage({
   return (
     <main className="page">
       <div className="panel">
-        <h1>Something went wrong</h1>
+        <h1>เกิดข้อผิดพลาด / Something went wrong</h1>
         <p className="message message-error">{error.message}</p>
         <button className="button" onClick={reset} type="button">
-          Try again
+          ลองใหม่อีกครั้ง / Try again
         </button>
       </div>
     </main>

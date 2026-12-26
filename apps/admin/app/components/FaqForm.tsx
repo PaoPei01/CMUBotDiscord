@@ -1,8 +1,12 @@
+import Link from "next/link";
 import type { AdminFAQ } from "@campus-qa/database";
+
+import type { AdminLang } from "../lib/i18n";
 
 type FaqFormProps = {
   action: (formData: FormData) => Promise<void>;
   faq?: AdminFAQ;
+  lang: AdminLang;
   submitLabel: string;
 };
 
@@ -10,7 +14,6 @@ function dateValue(value: string | null | undefined): string {
   if (!value) {
     return "";
   }
-
   return value.slice(0, 10);
 }
 
@@ -18,56 +21,63 @@ function answerValue(faq: AdminFAQ | undefined): string {
   return faq?.answer_short ?? faq?.answer ?? "";
 }
 
-export function FaqForm({ action, faq, submitLabel }: FaqFormProps) {
+export function FaqForm({ action, faq, lang, submitLabel }: FaqFormProps) {
+  const isTh = lang === "th";
+
   return (
     <form action={action} className="panel form-grid">
       <label className="field">
-        Category
-        <input defaultValue={faq?.category} name="category" required />
+        {isTh ? "หมวดหมู่" : "Category"}
+        <input
+          defaultValue={faq?.category}
+          name="category"
+          placeholder={isTh ? "เช่น การลงทะเบียน, หอพัก" : "e.g. Registration, Dorm"}
+          required
+        />
       </label>
       <label className="field">
-        Status
+        {isTh ? "สถานะ" : "Status"}
         <select defaultValue={faq?.status ?? "active"} name="status" required>
-          <option value="active">active</option>
-          <option value="draft">draft</option>
-          <option value="expired">expired</option>
-          <option value="inactive">inactive</option>
+          <option value="active">{isTh ? "เปิดใช้งาน (Active)" : "Active"}</option>
+          <option value="draft">{isTh ? "ฉบับร่าง (Draft)" : "Draft"}</option>
+          <option value="expired">{isTh ? "หมดอายุ (Expired)" : "Expired"}</option>
+          <option value="inactive">{isTh ? "ปิดใช้งาน (Inactive)" : "Inactive"}</option>
         </select>
       </label>
       <label className="field field-full">
-        Question
+        {isTh ? "คำถาม" : "Question"}
         <input defaultValue={faq?.question} name="question" required />
       </label>
       <label className="field field-full">
-        Answer
+        {isTh ? "คำตอบ" : "Answer"}
         <textarea defaultValue={answerValue(faq)} name="answer" required />
       </label>
       <label className="field field-full">
-        Aliases
+        {isTh ? "คำถามทางเลือก / ชื่อเรียกอื่น (Aliases)" : "Aliases"}
         <textarea
           defaultValue={faq?.aliases.map((alias) => alias.alias).join("\n")}
           name="aliases"
-          placeholder="One alias per line or comma-separated"
+          placeholder={isTh ? "บรรทัดละ 1 คำ หรือคั่นด้วยจุลภาค (,)" : "One alias per line or comma-separated"}
         />
       </label>
       <label className="field field-full">
-        Keywords
+        {isTh ? "คีย์เวิร์ด (Keywords)" : "Keywords"}
         <textarea
           defaultValue={faq?.keywords.map((keyword) => keyword.keyword).join("\n")}
           name="keywords"
-          placeholder="One keyword per line or comma-separated"
+          placeholder={isTh ? "บรรทัดละ 1 คำ หรือคั่นด้วยจุลภาค (,)" : "One keyword per line or comma-separated"}
         />
       </label>
       <label className="field">
-        Source name
+        {isTh ? "ชื่อแหล่งอ้างอิง" : "Source name"}
         <input defaultValue={faq?.source?.name} name="sourceName" required />
       </label>
       <label className="field">
-        Source URL
+        {isTh ? "ลิงก์แหล่งอ้างอิง (URL)" : "Source URL"}
         <input defaultValue={faq?.source?.url ?? ""} name="sourceUrl" type="url" />
       </label>
       <label className="field">
-        Last verified date
+        {isTh ? "วันที่ตรวจสอบล่าสุด" : "Last verified date"}
         <input
           defaultValue={dateValue(faq?.source?.last_verified_at)}
           name="lastVerifiedAt"
@@ -78,6 +88,9 @@ export function FaqForm({ action, faq, submitLabel }: FaqFormProps) {
         <button className="button" type="submit">
           {submitLabel}
         </button>
+        <Link className="button button-secondary" href="/faq">
+          {isTh ? "← ย้อนกลับ" : "← Back to FAQs"}
+        </Link>
       </div>
     </form>
   );

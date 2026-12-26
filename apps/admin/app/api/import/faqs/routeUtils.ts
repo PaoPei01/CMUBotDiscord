@@ -1,7 +1,7 @@
 import { importFaqs } from "@campus-qa/database";
 import type { FAQImportResult } from "@campus-qa/database";
 
-import { isAdminAuthenticated } from "../../../lib/auth";
+import { assertAdminApiAuth } from "../../../lib/auth";
 
 type ImportResponse =
   | {
@@ -29,7 +29,7 @@ export async function handleFaqCsvImportRequest(
   request: Request,
   dryRun: boolean
 ): Promise<Response> {
-  if (!isAdminAuthenticated()) {
+  if (!(await assertAdminApiAuth())) {
     return jsonResponse({ error: "Admin authentication required" }, 401);
   }
 

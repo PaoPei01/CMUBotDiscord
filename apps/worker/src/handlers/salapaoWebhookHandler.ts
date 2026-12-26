@@ -91,8 +91,8 @@ export async function handleSalapaoWebhook(
       fields: [
         {
           inline: true,
-          name: isSheet ? "แหล่งที่มา" : "พันธมิตร",
-          value: isSheet ? "📚 **PaoLearn (Official Feed)**" : "🏠 **PaoTown (Official Feed)**"
+          name: "แหล่งที่มา",
+          value: isSheet ? "📚 **PaoLearn (Official Feed)**" : "🏠 **ประกาศห้องว่าง (Partner Feed)**"
         },
         {
           inline: true,
@@ -114,7 +114,7 @@ export async function handleSalapaoWebhook(
           {
             components: [
               {
-                label: isSheet ? "📚 ดู / ซื้อชีทบน PaoLearn" : "🏠 ดูรายละเอียดบน PaoTown",
+                label: isSheet ? "📚 ดู / ซื้อชีทบน PaoLearn" : "🏠 ดูรายละเอียดห้องว่าง",
                 style: 5,
                 type: 2,
                 url: safeUrl
@@ -148,7 +148,7 @@ export async function handleSalapaoWebhook(
         is_verified_cmu: true,
         listing_type: isSheet ? "sheet" : "dorm",
         price_thb: priceThb,
-        source: isSheet ? "paolearn" : "paotown",
+        source: isSheet ? "paolearn" : "partner_feed",
         status: "active",
         sub_type: isSheet ? (priceThb === 0 ? "free" : "sell") : "vacant",
         title: body.title.trim(),

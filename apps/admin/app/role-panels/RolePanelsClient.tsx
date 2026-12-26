@@ -263,7 +263,7 @@ export function RolePanelsClient({
               value={discordChannels.some((ch) => ch.id === channelId) ? channelId : ""}
             >
               <option value="">
-                {isTh ? "-- เลือกห้อง หรือพิมพ์ ID ด้านล่าง --" : "-- Select channel or enter ID --"}
+                {isTh ? "-- เลือกห้อง หรือใส่ ID ถัดไป --" : "-- Select channel or enter ID --"}
               </option>
               {discordChannels.map((ch) => (
                 <option key={ch.id} value={ch.id}>
@@ -271,11 +271,13 @@ export function RolePanelsClient({
                 </option>
               ))}
             </select>
+          </label>
+          <label className="field">
+            {isTh ? "Channel ID (ไม่บังคับ)" : "Channel ID (optional)"}
             <input
               name="channel_id"
               onChange={(e) => setChannelId(e.target.value)}
-              placeholder={isTh ? "Channel ID (ไม่บังคับ)" : "Channel ID (optional)"}
-              style={{ marginTop: 6 }}
+              placeholder={isTh ? "เช่น 1372464410605523105" : "e.g. 1372464410605523105"}
               value={channelId}
             />
           </label>
@@ -352,6 +354,7 @@ export function RolePanelsClient({
                   {rows.map((row, idx) => (
                     <div className="role-builder-row" key={`${idx}-${row.role_id}`}>
                       <select
+                        aria-label={isTh ? `เลือกยศแถวที่ ${idx + 1}` : `Select role row ${idx + 1}`}
                         onChange={(e) => {
                           const picked = discordRoles.find((r) => r.id === e.target.value);
                           updateRow(idx, {
@@ -375,16 +378,19 @@ export function RolePanelsClient({
                         ))}
                       </select>
                       <input
+                        aria-label={isTh ? `ชื่อที่แสดงแถวที่ ${idx + 1}` : `Display label row ${idx + 1}`}
                         onChange={(e) => updateRow(idx, { label: e.target.value })}
                         placeholder={isTh ? "ชื่อที่แสดง" : "Label"}
                         value={row.label}
                       />
                       <input
+                        aria-label={isTh ? `อีโมจิแถวที่ ${idx + 1}` : `Emoji row ${idx + 1}`}
                         onChange={(e) => updateRow(idx, { emoji: e.target.value })}
                         placeholder={isTh ? "อีโมจิ" : "Emoji"}
                         value={row.emoji ?? ""}
                       />
                       <input
+                        aria-label={isTh ? `คำอธิบายแถวที่ ${idx + 1}` : `Description row ${idx + 1}`}
                         onChange={(e) => updateRow(idx, { description: e.target.value })}
                         placeholder={isTh ? "คำอธิบาย (ไม่บังคับ)" : "Description (optional)"}
                         value={row.description ?? ""}

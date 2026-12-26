@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { swapYearRoleInDiscord } from "../lib/discordAdmin";
 import {
   type AdminEmailDomainRule,
@@ -29,7 +29,7 @@ function optionalField(formData: FormData, key: string): string | null {
 }
 
 export async function saveGuildSettingsAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
 
   const guildId = readField(formData, "guild_id");
   if (!guildId) {
@@ -82,7 +82,7 @@ export async function saveGuildSettingsAction(formData: FormData) {
 }
 
 export async function saveFacultyMappingAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
 
   const code = readField(formData, "code");
   if (!code) {
@@ -101,7 +101,7 @@ export async function saveFacultyMappingAction(formData: FormData) {
 }
 
 export async function saveYearSettingsAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
 
   const guildId = readField(formData, "guild_id");
   if (!guildId) {
@@ -131,7 +131,7 @@ export async function saveYearSettingsAction(formData: FormData) {
 }
 
 export async function runYearPromotionNowAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
 
   if (readField(formData, "confirm_promote") !== "on") {
     redirect("/settings?error=confirm-promote-required");
@@ -208,7 +208,7 @@ function normalizeDomainInput(raw: string): string {
 }
 
 export async function saveEmailDomainRuleAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
 
   const guildId = readField(formData, "guild_id");
   const originalDomain = normalizeDomainInput(readField(formData, "original_domain"));
@@ -276,7 +276,7 @@ export async function saveEmailDomainRuleAction(formData: FormData) {
 }
 
 export async function deleteEmailDomainRuleAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
 
   const guildId = readField(formData, "guild_id");
   const domain = normalizeDomainInput(readField(formData, "domain"));

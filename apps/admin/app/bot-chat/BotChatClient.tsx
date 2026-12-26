@@ -62,19 +62,32 @@ function intToHex(color: number | undefined): string {
   return `#${color.toString(16).padStart(6, "0")}`;
 }
 
-function renderDiscordMarkdown(text: string, channelNameMap: Map<string, string>): ReactNode[] {
-  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`\n]+`|<#\d{10,25}>)/gu;
+function renderDiscordMarkdown(
+  text: string,
+  channelNameMap: Map<string, string>,
+  keyPrefix = "md"
+): ReactNode[] {
+  const tokenRegex = /(\*\*[\s\S]+?\*\*|\*[^*\n]+\*|`[^`\n]+`|<#\d{10,25}>)/gu;
   const parts = text.split(tokenRegex);
   return parts.map((part, idx) => {
+    const key = `${keyPrefix}-${idx}`;
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+      return (
+        <strong key={key}>
+          {renderDiscordMarkdown(part.slice(2, -2), channelNameMap, `${key}-b`)}
+        </strong>
+      );
     }
     if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return <em key={idx}>{part.slice(1, -1)}</em>;
+      return (
+        <em key={key}>
+          {renderDiscordMarkdown(part.slice(1, -1), channelNameMap, `${key}-i`)}
+        </em>
+      );
     }
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
       return (
-        <code className="discord-inline-code" key={idx}>
+        <code className="discord-inline-code" key={key}>
           {part.slice(1, -1)}
         </code>
       );
@@ -83,12 +96,12 @@ function renderDiscordMarkdown(text: string, channelNameMap: Map<string, string>
     if (chMatch) {
       const chName = channelNameMap.get(chMatch[1]!) ?? chMatch[1]!;
       return (
-        <span className="discord-mention" key={idx}>
+        <span className="discord-mention" key={key}>
           #{chName}
         </span>
       );
     }
-    return <Fragment key={idx}>{part}</Fragment>;
+    return <Fragment key={key}>{part}</Fragment>;
   });
 }
 
@@ -700,10 +713,11 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                   />
                 </label>
                 <label className="field">
-                  {isTh ? "รูปแบนเนอร์ URL (ถ้ามี)" : "Image URL (optional)"}
+                  {isTh ? "รูปแบนเนอร์ URL (ถ้ามี)" : "Banner Image URL (optional)"}
                   <input
+                    aria-label={isTh ? "URL รูปแบนเนอร์ Embed" : "Embed banner image URL"}
                     onChange={(e) => setEmbedImageUrl(e.target.value)}
-                    placeholder="https://..."
+                    placeholder="https://example.com/banner.png"
                     type="url"
                     value={embedImageUrl}
                   />
@@ -735,6 +749,7 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                 {buttons.map((btn, idx) => (
                   <div className="header-list" key={idx} style={{ marginBottom: 6 }}>
                     <input
+                      aria-label={isTh ? `ชื่อปุ่มลิงก์ที่ ${idx + 1}` : `Link button ${idx + 1} label`}
                       onChange={(e) =>
                         setButtons((prev) =>
                           prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
@@ -745,12 +760,13 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                       value={btn.label}
                     />
                     <input
+                      aria-label={isTh ? `URL ปุ่มลิงก์ที่ ${idx + 1}` : `Link button ${idx + 1} URL`}
                       onChange={(e) =>
                         setButtons((prev) =>
                           prev.map((item, i) => (i === idx ? { ...item, url: e.target.value } : item))
                         )
                       }
-                      placeholder="https://..."
+                      placeholder="https://paolearn.salapaostudio.com"
                       style={{ flex: 2, minWidth: 180 }}
                       type="url"
                       value={btn.url}

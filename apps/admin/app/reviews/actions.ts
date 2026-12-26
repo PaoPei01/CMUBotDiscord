@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 
 function stringValue(value: unknown): string {
@@ -43,7 +43,7 @@ function requireFaqReviewInput(formData: FormData): { faqId: string; questionLog
 }
 
 export async function markReviewedAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   await getAdminDatabase().markQuestionReviewed(requireQuestionLogId(formData));
 
@@ -52,7 +52,7 @@ export async function markReviewedAction(formData: FormData): Promise<void> {
 }
 
 export async function createDraftFromReviewAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const draftId = await getAdminDatabase().createDraftFromQuestion(
     requireQuestionLogId(formData)
@@ -64,7 +64,7 @@ export async function createDraftFromReviewAction(formData: FormData): Promise<v
 }
 
 export async function linkQuestionToFaqAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   await getAdminDatabase().linkQuestionToFaq(requireFaqReviewInput(formData));
 
@@ -73,7 +73,7 @@ export async function linkQuestionToFaqAction(formData: FormData): Promise<void>
 }
 
 export async function addAliasFromQuestionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   try {
     await getAdminDatabase().addQuestionAliasToFaq({
@@ -90,7 +90,7 @@ export async function addAliasFromQuestionAction(formData: FormData): Promise<vo
 }
 
 export async function addKeywordFromQuestionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   try {
     await getAdminDatabase().addQuestionKeywordToFaq({

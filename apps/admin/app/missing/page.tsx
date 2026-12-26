@@ -11,7 +11,7 @@ const PAGE_SIZE = 20;
 export default async function MissingPage({
   searchParams
 }: {
-  searchParams?: { page?: string };
+  searchParams?: { page?: string; q?: string; reason?: string };
 }) {
   requireAdmin();
   const { lang, t } = getServerPrefs();
@@ -31,7 +31,21 @@ export default async function MissingPage({
     review_faq: t.missing.actionReviewFaq
   };
 
-  const reviewItems = await getAdminDatabase().listQuestionReviewItems();
+  const query = (searchParams?.q ?? "").trim().toLowerCase();
+  const reasonFilter = (searchParams?.reason ?? "").trim();
+  const allReviewItems = await getAdminDatabase().listQuestionReviewItems();
+  const reviewItems = allReviewItems.filter((item) => {
+    if (reasonFilter && item.reason !== reasonFilter) {
+      return false;
+    }
+    if (!query) {
+      return true;
+    }
+    return (
+      item.user_question.toLowerCase().includes(query) ||
+      (item.matched_faq?.question ?? "").toLowerCase().includes(query)
+    );
+  });
   const currentPage = Math.max(1, Number.parseInt(searchParams?.page ?? "1", 10) || 1);
   const pageItems = reviewItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
@@ -46,6 +60,33 @@ export default async function MissingPage({
           {t.faq.newFaq}
         </Link>
       </div>
+      <form className="panel filters" style={{ marginBottom: 16 }}>
+        <label className="field">
+          {t.common.search}
+          <input
+            defaultValue={searchParams?.q ?? ""}
+            name="q"
+            placeholder={isTh ? "ค้นหาคำถามที่บอทตอบไม่ได้..." : "Search unanswered questions..."}
+          />
+        </label>
+        <label className="field">
+          {t.missing.colReason}
+          <select defaultValue={reasonFilter} name="reason">
+            <option value="">{t.common.allStatuses}</option>
+            <option value="unanswered">{reasonLabels.unanswered}</option>
+            <option value="low_confidence">{reasonLabels.low_confidence}</option>
+            <option value="negative_feedback">{reasonLabels.negative_feedback}</option>
+          </select>
+        </label>
+        <div className="actions">
+          <button className="button" type="submit">
+            {t.common.filter}
+          </button>
+          <Link className="button button-secondary" href="/missing">
+            {t.common.reset}
+          </Link>
+        </div>
+      </form>
       <div className="panel">
         {pageItems.length === 0 ? (
           <p className="muted">{t.missing.empty}</p>
@@ -107,6 +148,7 @@ export default async function MissingPage({
           currentPage={currentPage}
           lang={lang}
           pageSize={PAGE_SIZE}
+          query={{ q: searchParams?.q, reason: searchParams?.reason }}
           totalItems={reviewItems.length}
         />
       </div>

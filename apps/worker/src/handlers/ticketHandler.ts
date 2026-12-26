@@ -144,6 +144,35 @@ export function handleTicketPanelCommand(interaction: DiscordInteraction): Respo
   });
 }
 
+export async function postTicketPanelDirectAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  if (!env.DISCORD_BOT_TOKEN || !interaction.channel_id) {
+    return;
+  }
+  try {
+    await sendChannelMessage({
+      botToken: env.DISCORD_BOT_TOKEN,
+      channelId: interaction.channel_id,
+      payload: buildTicketPanelPayload()
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "✅ โพสต์แผงเปิดตั๋วในนาม **ช้างน้อย CMU** เรียบร้อยแล้วครับ" },
+      token: interaction.token
+    });
+  } catch (error) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        content: `❌ โพสต์แผงเปิดตั๋วไม่สำเร็จ: ${error instanceof Error ? error.message : String(error)}`
+      },
+      token: interaction.token
+    });
+  }
+}
+
 export function handleTicketComponentSync(interaction: DiscordInteraction): Response | null {
   const customId = interaction.data?.custom_id ?? "";
   if (customId === "ticket:close") {

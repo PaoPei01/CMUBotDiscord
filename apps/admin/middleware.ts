@@ -14,12 +14,18 @@ export async function middleware(request: NextRequest) {
 
   const secret = getSessionSecret();
   if (!secret) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     return NextResponse.redirect(new URL("/login", request.url), 307);
   }
 
   const cookieValue = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
   const session = await verifyAdminSession(cookieValue, secret);
   if (!session) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     return NextResponse.redirect(new URL("/login", request.url), 307);
   }
 

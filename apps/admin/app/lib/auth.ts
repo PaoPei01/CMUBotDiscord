@@ -89,6 +89,10 @@ export async function requireAdminSession(): Promise<AdminSessionPayload> {
   return session;
 }
 
+export async function assertAdminApiAuth(): Promise<boolean> {
+  return Boolean(await getAdminSession());
+}
+
 export async function createAdminSession(
   identity: { name: string; provider: "discord" | "password"; sub: string } = {
     name: "admin-password",

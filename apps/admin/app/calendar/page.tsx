@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
 import { requireAdmin } from "../lib/auth";
 import { getServerPrefs } from "../lib/prefs";
@@ -11,13 +13,28 @@ import {
 export default async function CalendarPage({
   searchParams
 }: {
-  searchParams?: { error?: string; success?: string };
+  searchParams?: { category?: string; error?: string; q?: string; success?: string };
 }) {
   requireAdmin();
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
 
-  const { events, migrationRequired } = await listAcademicEvents();
+  const { events: allEvents, migrationRequired } = await listAcademicEvents();
+  const query = (searchParams?.q ?? "").trim().toLowerCase();
+  const catFilter = (searchParams?.category ?? "").trim().toLowerCase();
+  const events = allEvents.filter((event) => {
+    if (catFilter && event.category.toLowerCase() !== catFilter) {
+      return false;
+    }
+    if (!query) {
+      return true;
+    }
+    return (
+      event.title.toLowerCase().includes(query) ||
+      (event.description ?? "").toLowerCase().includes(query) ||
+      event.event_date.includes(query)
+    );
+  });
 
   return (
     <main className="page">
@@ -90,9 +107,40 @@ export default async function CalendarPage({
       </section>
 
       <section className="panel section-gap">
-        <h2>
-          {isTh ? `กำหนดการทั้งหมด (${events.length})` : `All Events (${events.length})`}
-        </h2>
+        <div className="section-heading">
+          <h2>
+            {isTh
+              ? `กำหนดการทั้งหมด (${events.length} / ${allEvents.length})`
+              : `All Events (${events.length} / ${allEvents.length})`}
+          </h2>
+        </div>
+        <form className="filters" style={{ marginBottom: 14 }}>
+          <label className="field">
+            {isTh ? "ค้นหา" : "Search"}
+            <input
+              defaultValue={searchParams?.q ?? ""}
+              name="q"
+              placeholder={isTh ? "ชื่อกำหนดการ หรือวันที่..." : "Title or date..."}
+            />
+          </label>
+          <label className="field">
+            {isTh ? "หมวดหมู่" : "Category"}
+            <select defaultValue={catFilter} name="category">
+              <option value="">{isTh ? "ทุกหมวดหมู่" : "All categories"}</option>
+              <option value="academic">{isTh ? "วิชาการ / ลงทะเบียน" : "Academic / Reg"}</option>
+              <option value="exam">{isTh ? "สอบกลางภาค / ปลายภาค" : "Exams"}</option>
+              <option value="holiday">{isTh ? "วันหยุด / พิธีการ" : "Holiday / Event"}</option>
+            </select>
+          </label>
+          <div className="actions">
+            <button className="button" type="submit">
+              {isTh ? "กรอง" : "Filter"}
+            </button>
+            <Link className="button button-secondary" href="/calendar">
+              {isTh ? "รีเซ็ต" : "Reset"}
+            </Link>
+          </div>
+        </form>
         {events.length === 0 ? (
           <p className="muted">
             {isTh ? "ยังไม่มีกำหนดการที่บันทึกไว้" : "No events recorded yet."}

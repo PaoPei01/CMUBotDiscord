@@ -126,7 +126,7 @@ export function formatFaqCategory(category: string, lang: AdminLang): string {
     การสอบ: "Exams & Grading",
     การเงิน: "Finance & Payments",
     กิจกรรมนักศึกษา: "Student Activities",
-    กำหนดการ: "Academic Calendar",
+    กำหนดการ: "Schedule",
     ข้อมูลคณะ: "Faculties & Units",
     ค่าธรรมเนียม: "Fees",
     ค่าเทอม: "Tuition & Fees",

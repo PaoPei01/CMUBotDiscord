@@ -10,7 +10,7 @@ import { bulkApproveDraftsAction, bulkRejectDraftsAction } from "./actions";
 export default async function DraftsPage({
   searchParams
 }: {
-  searchParams: { count?: string; status?: string; success?: string };
+  searchParams: { count?: string; q?: string; status?: string; success?: string };
 }) {
   requireAdmin();
   const { lang, t } = getServerPrefs();
@@ -25,8 +25,17 @@ export default async function DraftsPage({
       ? requestedStatus
       : undefined;
 
+  const query = (searchParams.q ?? "").trim().toLowerCase();
   const database = getAdminDatabase();
-  const drafts = await database.listDrafts(statusFilter);
+  const allDrafts = await database.listDrafts(statusFilter);
+  const drafts = query
+    ? allDrafts.filter(
+        (d) =>
+          d.question.toLowerCase().includes(query) ||
+          d.category.toLowerCase().includes(query) ||
+          d.knowledge_source.name.toLowerCase().includes(query)
+      )
+    : allDrafts;
 
   const filterTabs: Array<{ id: string; label: string }> = [
     { id: "pending", label: isTh ? "รอตรวจ" : "Pending" },
@@ -57,13 +66,33 @@ export default async function DraftsPage({
         {filterTabs.map((tab) => (
           <Link
             className={`tab-link${requestedStatus === tab.id ? " tab-link-active" : ""}`}
-            href={`/drafts?status=${tab.id}`}
+            href={`/drafts?status=${tab.id}${query ? `&q=${encodeURIComponent(query)}` : ""}`}
             key={tab.id}
           >
             {tab.label}
           </Link>
         ))}
       </nav>
+
+      <form className="panel filters" style={{ marginBottom: 16 }}>
+        <input name="status" type="hidden" value={requestedStatus} />
+        <label className="field">
+          {t.common.search}
+          <input
+            defaultValue={searchParams.q ?? ""}
+            name="q"
+            placeholder={isTh ? "ค้นหาคำถาม, หมวดหมู่ หรือแหล่งที่มา..." : "Search question, category, or source..."}
+          />
+        </label>
+        <div className="actions">
+          <button className="button" type="submit">
+            {t.common.filter}
+          </button>
+          <Link className="button button-secondary" href={`/drafts?status=${requestedStatus}`}>
+            {t.common.reset}
+          </Link>
+        </div>
+      </form>
 
       <form action={bulkApproveDraftsAction} className="panel">
         <div className="actions actions-tight">

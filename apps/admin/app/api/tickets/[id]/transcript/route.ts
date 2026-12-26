@@ -1,11 +1,11 @@
-import { isAdminAuthenticated } from "../../../../lib/auth";
+import { assertAdminApiAuth } from "../../../../lib/auth";
 import { getTicketById } from "../../../../lib/verificationDb";
 
 export async function GET(
   _request: Request,
   { params }: { params: { id: string } }
 ): Promise<Response> {
-  if (!isAdminAuthenticated()) {
+  if (!(await assertAdminApiAuth())) {
     return new Response("Admin authentication required", { status: 401 });
   }
 

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { getAdminSession, requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import {
   grantVerificationRoles,
   revokeVerificationRoles,
@@ -25,8 +25,7 @@ function readField(formData: FormData, key: string): string {
 }
 
 export async function decideVerificationAction(formData: FormData) {
-  requireAdmin();
-  const session = await getAdminSession();
+  const session = await requireAdminSession();
   const actorName = session?.name ?? "admin-web";
 
   const id = readField(formData, "id");
@@ -124,8 +123,7 @@ export async function decideVerificationAction(formData: FormData) {
 }
 
 export async function revokeVerificationAction(formData: FormData) {
-  requireAdmin();
-  const session = await getAdminSession();
+  const session = await requireAdminSession();
   const actorName = session?.name ?? "admin-web";
 
   const id = readField(formData, "id");
@@ -191,8 +189,7 @@ export async function revokeVerificationAction(formData: FormData) {
 }
 
 export async function bulkRevokeApprovedAction(formData: FormData) {
-  requireAdmin();
-  const session = await getAdminSession();
+  const session = await requireAdminSession();
   const actorName = session?.name ?? "admin-web";
 
   if (readField(formData, "confirm_bulk_revoke") !== "on") {

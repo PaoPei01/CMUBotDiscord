@@ -94,7 +94,8 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
         {pageFaqs.length === 0 ? (
           <p className="muted">{t.faq.empty}</p>
         ) : (
-          <div className="table-wrap">
+          <>
+          <div className="table-wrap desktop-only-table">
             <table>
               <thead>
                 <tr>
@@ -141,6 +142,40 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
               </tbody>
             </table>
           </div>
+
+          <div className="mobile-only-cards card-list">
+            {pageFaqs.map((faq) => {
+              const safeUrl = normalizeExternalUrl(faq.source?.url);
+              return (
+                <article className="domain-card" key={`m-${faq.id}`}>
+                  <div className="domain-card-header">
+                    <span className="header-chip">{formatFaqCategory(faq.category, lang)}</span>
+                    <span className={`status status-${faq.status}`}>
+                      {formatFaqStatus(faq.status, lang)}
+                    </span>
+                  </div>
+                  <div style={{ fontWeight: 600, fontSize: 15, marginTop: 8 }}>{faq.question}</div>
+                  <div className="sub-meta" style={{ marginTop: 6 }}>
+                    {safeUrl ? (
+                      <a href={safeUrl} rel="noreferrer" target="_blank">
+                        {faq.source?.name ?? safeUrl}
+                      </a>
+                    ) : (
+                      faq.source?.name ?? t.common.noSource
+                    )}
+                    {" · "}
+                    {new Date(faq.updated_at).toLocaleDateString(locale)}
+                  </div>
+                  <div style={{ marginTop: 10 }}>
+                    <Link className="button button-secondary button-sm" href={`/faq/${faq.id}/edit`}>
+                      {t.common.edit}
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          </>
         )}
 
         <Pagination

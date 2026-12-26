@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 
 const DISCORD_API_BASE = "https://discord.com/api/v10";
 const DEFAULT_GUILD_ID = process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
@@ -162,7 +162,7 @@ function readFormString(formData: FormData, key: string, fallback = ""): string 
 }
 
 export async function saveRolePanelAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
 
   const slug = readFormString(formData, "slug")
     .trim()
@@ -212,7 +212,7 @@ export async function saveRolePanelAction(formData: FormData) {
 }
 
 export async function deleteRolePanelAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
   const id = readFormString(formData, "id").trim();
   if (!id) {
     redirect("/role-panels?error=invalid");
@@ -225,7 +225,7 @@ export async function deleteRolePanelAction(formData: FormData) {
 }
 
 export async function publishRolePanelAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
   const id = readFormString(formData, "id").trim();
   const channelId = readFormString(formData, "channel_id").trim();
   const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
@@ -272,7 +272,7 @@ export async function publishRolePanelAction(formData: FormData) {
 }
 
 export async function updateDiscordRolePanelAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
   const id = readFormString(formData, "id").trim();
   const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
 

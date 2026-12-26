@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { normalizeExternalUrl } from "../lib/forms";
 
 const DEFAULT_GUILD_ID = process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
@@ -63,7 +63,7 @@ function readFormString(formData: FormData, key: string, fallback = ""): string 
 }
 
 export async function createAcademicEventAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
 
   const title = readFormString(formData, "title").trim();
   const category = readFormString(formData, "category", "academic").trim();
@@ -101,7 +101,7 @@ export async function createAcademicEventAction(formData: FormData) {
 }
 
 export async function deleteAcademicEventAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
   const id = readFormString(formData, "id").trim();
   if (!id) {
     redirect("/calendar?error=invalid");
@@ -112,7 +112,7 @@ export async function deleteAcademicEventAction(formData: FormData) {
 }
 
 export async function toggleAcademicEventAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
   const id = readFormString(formData, "id").trim();
   const nextActive = readFormString(formData, "next_active", "true") === "true";
   if (!id) {

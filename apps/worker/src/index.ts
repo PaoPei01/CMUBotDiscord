@@ -42,7 +42,8 @@ import {
   handleTicketActionAsync,
   handleTicketComponentSync,
   handleTicketModalAsync,
-  handleTicketPanelCommand
+  handleTicketPanelCommand,
+  postTicketPanelDirectAsync
 } from "./handlers/ticketHandler.js";
 import {
   handleFacultyCommandAsync,
@@ -50,13 +51,15 @@ import {
   handleVerificationModalAsync,
   handleVerificationSelectAsync,
   handleVerifyPanelCommand,
-  handleYearCommandAsync
+  handleYearCommandAsync,
+  postVerifyPanelDirectAsync
 } from "./handlers/verificationHandler.js";
 import {
   handleVoiceActionAsync,
   handleVoiceComponentSync,
   handleVoiceModalAsync,
-  handleVoicePanelCommand
+  handleVoicePanelCommand,
+  postVoicePanelDirectAsync
 } from "./handlers/voicePanelHandler.js";
 import { runDailyCalendarReminderCron } from "./services/calendarService.js";
 import { evaluateChannelGuard } from "./services/channelGuard.js";
@@ -64,6 +67,18 @@ import { runGatewayKeepAliveCron } from "./services/gatewayKeepAliveService.js";
 import { runDailyPm25Cron } from "./services/pm25Service.js";
 import { runWeeklyDigestCron } from "./services/weeklyDigestService.js";
 import { runAnnualYearPromotionCron } from "./services/yearLevelService.js";
+
+function hasAdminBit(interaction: DiscordInteraction): boolean {
+  const raw = interaction.member?.permissions;
+  if (!raw) {
+    return false;
+  }
+  try {
+    return (BigInt(raw) & 0x8n) === 0x8n;
+  } catch {
+    return false;
+  }
+}
 
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
@@ -109,6 +124,13 @@ export default {
     }
 
     if (interaction.type === 2 && interaction.data?.name === "verify-panel") {
+      if (env.DISCORD_BOT_TOKEN && interaction.channel_id) {
+        if (!hasAdminBit(interaction)) {
+          return ephemeralDiscordResponse("คำสั่งนี้ใช้ได้เฉพาะผู้ดูแลระบบ (Administrator) เท่านั้นครับ");
+        }
+        ctx.waitUntil(postVerifyPanelDirectAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
       return handleVerifyPanelCommand(interaction);
     }
 
@@ -123,10 +145,24 @@ export default {
     }
 
     if (interaction.type === 2 && interaction.data?.name === "ticket-panel") {
+      if (env.DISCORD_BOT_TOKEN && interaction.channel_id) {
+        if (!hasAdminBit(interaction)) {
+          return ephemeralDiscordResponse("คำสั่งนี้ใช้ได้เฉพาะผู้ดูแลระบบ (Administrator) เท่านั้นครับ");
+        }
+        ctx.waitUntil(postTicketPanelDirectAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
       return handleTicketPanelCommand(interaction);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "voice-panel") {
+      if (env.DISCORD_BOT_TOKEN && interaction.channel_id) {
+        if (!hasAdminBit(interaction)) {
+          return ephemeralDiscordResponse("คำสั่งนี้ใช้ได้เฉพาะผู้ดูแลระบบ (Administrator) เท่านั้นครับ");
+        }
+        ctx.waitUntil(postVoicePanelDirectAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
       return handleVoicePanelCommand(interaction);
     }
 
@@ -311,6 +347,16 @@ export default {
 
       if (customId.startsWith("vocab:next:")) {
         return handleVocabNextComponent(interaction);
+      }
+
+      if (customId === "vocab:rank") {
+        ctx.waitUntil(handleVocabComponentAsync(interaction, env));
+        return deferredDiscordResponse();
+      }
+
+      if (customId.startsWith("vocab:ans:")) {
+        ctx.waitUntil(handleVocabComponentAsync(interaction, env));
+        return jsonResponse({ type: 6 });
       }
 
       if (customId.startsWith("vocab:")) {

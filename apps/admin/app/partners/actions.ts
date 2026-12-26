@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 
 const DEFAULT_GUILD_ID = process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
 
@@ -90,7 +90,7 @@ function readFormString(formData: FormData, key: string): string {
 }
 
 export async function removePartnerListingAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
   const id = readFormString(formData, "id");
   if (!id) {
     redirect("/partners?error=invalid");
@@ -105,7 +105,7 @@ export async function removePartnerListingAction(formData: FormData) {
 }
 
 export async function removeCourseReviewAction(formData: FormData) {
-  requireAdmin();
+  await requireAdminSession();
   const id = readFormString(formData, "id");
   if (!id) {
     redirect("/partners?tab=reviews&error=invalid");

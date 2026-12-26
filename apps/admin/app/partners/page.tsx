@@ -189,11 +189,11 @@ export default async function PartnersPage({
       ) : null}
 
       <section className="panel section-gap">
-        <h2>{isTh ? "🔌 คู่มือเชื่อมต่อ Webhook Auto-Feed (สำหรับทีม Salapao Studio)" : "🔌 Webhook Auto-Feed Integration"}</h2>
+        <h2>{isTh ? "🔌 คู่มือเชื่อมต่อ Webhook Auto-Feed (สำหรับ PaoLearn)" : "🔌 Webhook Auto-Feed Integration (PaoLearn)"}</h2>
         <p className="muted" style={{ marginBottom: 10 }}>
           {isTh
-            ? "เมื่อมีชีทใหม่บน PaoLearn (หรือหอพักที่ใช้ระบบ PaoTown แจ้งห้องว่าง) ให้ยิง POST มาที่ Endpoint นี้เพื่อสร้างกระทู้อัตโนมัติใน Discord:"
-            : "POST new PaoLearn sheets (or vacant rooms from PaoTown property owners) to automatically publish Discord forum threads:"}
+            ? "เมื่อมีชีทสรุปใหม่เผยแพร่บน PaoLearn ให้ยิง POST มาที่ Endpoint นี้เพื่อสร้างกระทู้อัตโนมัติใน #📚-ตลาดชีท-paolearn:"
+            : "POST newly published PaoLearn sheets to this endpoint to automatically create threads in #📚-ตลาดชีท-paolearn:"}
         </p>
         <div className="sub-meta" style={{ marginBottom: 8 }}>
           <strong>Endpoint:</strong> <code>POST {WEBHOOK_URL}</code>
@@ -211,14 +211,25 @@ export default async function PartnersPage({
             padding: 14
           }}
         >
-{`{
-  "event": "sheet.published", // หรือ "dorm.vacant"
+          {isTh
+            ? `{
+  "event": "sheet.published",
   "external_id": "sheet-uuid-123",
   "title": "001101 สรุป Eng I ไฟนอลครบชุด",
   "course_code": "001101",
   "category": "languages",
   "price_thb": 59,
   "description": "สรุป 28 หน้า พร้อมแนวข้อสอบจริง",
+  "url": "https://paolearn.salapaostudio.com/sheets/sheet-uuid-123"
+}`
+            : `{
+  "event": "sheet.published",
+  "external_id": "sheet-uuid-123",
+  "title": "001101 Final Exam Summary Pack",
+  "course_code": "001101",
+  "category": "languages",
+  "price_thb": 59,
+  "description": "28-page study notes with practice questions",
   "url": "https://paolearn.salapaostudio.com/sheets/sheet-uuid-123"
 }`}
         </pre>

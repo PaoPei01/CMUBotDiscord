@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 import { parseFaqForm } from "../lib/forms";
 
 export async function createFaqAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const database = getAdminDatabase();
   const input = parseFaqForm(formData);
@@ -22,7 +22,7 @@ export async function updateFaqAction(
   id: string,
   formData: FormData
 ): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const database = getAdminDatabase();
   const input = parseFaqForm(formData);
@@ -34,7 +34,7 @@ export async function updateFaqAction(
 }
 
 export async function deactivateFaqAction(id: string): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const database = getAdminDatabase();
   const existing = await database.getFaq(id);

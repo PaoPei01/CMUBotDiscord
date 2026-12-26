@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 
 function splitValues(value: unknown): string[] {
@@ -25,7 +25,7 @@ function selectedDraftIds(formData: FormData): string[] {
 }
 
 export async function approveDraftAction(id: string): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const database = getAdminDatabase();
   await database.approveDraft(id, "admin");
@@ -36,7 +36,7 @@ export async function approveDraftAction(id: string): Promise<void> {
 }
 
 export async function rejectDraftAction(id: string): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const database = getAdminDatabase();
   await database.rejectDraft(id, "admin");
@@ -47,7 +47,7 @@ export async function rejectDraftAction(id: string): Promise<void> {
 }
 
 export async function editDraftAction(id: string, formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const database = getAdminDatabase();
   await database.editDraft(id, {
@@ -64,7 +64,7 @@ export async function editDraftAction(id: string, formData: FormData): Promise<v
 }
 
 export async function bulkApproveDraftsAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const ids = selectedDraftIds(formData);
   const database = getAdminDatabase();
@@ -75,7 +75,7 @@ export async function bulkApproveDraftsAction(formData: FormData): Promise<void>
 }
 
 export async function bulkRejectDraftsAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const ids = selectedDraftIds(formData);
   const database = getAdminDatabase();

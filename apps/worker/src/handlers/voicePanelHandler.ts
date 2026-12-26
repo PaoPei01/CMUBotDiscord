@@ -6,7 +6,7 @@ import {
   modalDiscordResponse
 } from "../discord/respond.js";
 import type { DiscordActionRowComponent, DiscordInteraction } from "../discord/types.js";
-import { putChannelPermission, updateChannel } from "../services/discordRest.js";
+import { putChannelPermission, sendChannelMessage, updateChannel } from "../services/discordRest.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 import {
   getOwnedTempVoiceChannel,
@@ -111,6 +111,35 @@ export function handleVoicePanelCommand(interaction: DiscordInteraction): Respon
   });
 }
 
+export async function postVoicePanelDirectAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  if (!env.DISCORD_BOT_TOKEN || !interaction.channel_id) {
+    return;
+  }
+  try {
+    await sendChannelMessage({
+      botToken: env.DISCORD_BOT_TOKEN,
+      channelId: interaction.channel_id,
+      payload: buildVoicePanelPayload()
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "✅ โพสต์แผงควบคุมห้องเสียงในนาม **ช้างน้อย CMU** เรียบร้อยแล้วครับ" },
+      token: interaction.token
+    });
+  } catch (error) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        content: `❌ โพสต์แผงควบคุมห้องเสียงไม่สำเร็จ: ${error instanceof Error ? error.message : String(error)}`
+      },
+      token: interaction.token
+    });
+  }
+}
+
 export function handleVoiceComponentSync(interaction: DiscordInteraction): Response | null {
   const customId = interaction.data?.custom_id ?? "";
 
@@ -166,7 +195,7 @@ export function handleVoiceComponentSync(interaction: DiscordInteraction): Respo
 }
 
 const NO_ROOM_MESSAGE =
-  "คุณยังไม่ได้เป็นเจ้าของห้องเสียงชั่วคราว กรุณาเข้าห้อง ➕ สร้างห้องคุยทั่วไป ก่อนครับ";
+  "คุณยังไม่ได้เป็นเจ้าของห้องเสียงชั่วคราว กรุณาเข้าห้อง ➕ สร้างห้องคุยทั่วไป หรือ ➕ สร้างห้องอ่านหนังสือ (Study) ก่อนครับ";
 
 export async function handleVoiceActionAsync(
   interaction: DiscordInteraction,

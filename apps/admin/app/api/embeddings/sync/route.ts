@@ -6,7 +6,7 @@ import {
 } from "@campus-qa/database";
 import { buildEmbeddingContent } from "@campus-qa/knowledge";
 
-import { isAdminAuthenticated } from "../../../lib/auth";
+import { assertAdminApiAuth } from "../../../lib/auth";
 
 const DEFAULT_MODEL = "gemini-embedding-001";
 const EMBEDDING_DIMENSIONS = 768;
@@ -51,7 +51,7 @@ async function generateGeminiEmbedding({
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!isAdminAuthenticated()) {
+  if (!(await assertAdminApiAuth())) {
     return Response.json({ error: "Admin authentication required" }, { status: 401 });
   }
 

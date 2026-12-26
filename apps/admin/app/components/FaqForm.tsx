@@ -30,10 +30,29 @@ export function FaqForm({ action, faq, lang, submitLabel }: FaqFormProps) {
         {isTh ? "หมวดหมู่" : "Category"}
         <input
           defaultValue={faq?.category}
+          list="faq-category-options"
           name="category"
           placeholder={isTh ? "เช่น การลงทะเบียน, หอพัก" : "e.g. Registration, Dorm"}
           required
         />
+        <datalist id="faq-category-options">
+          <option value="การลงทะเบียนเรียน" />
+          <option value="ปฏิทินการศึกษา" />
+          <option value="การสอบ" />
+          <option value="หอพักนักศึกษา" />
+          <option value="การเดินทาง" />
+          <option value="ทุนการศึกษา" />
+          <option value="ค่าเทอม" />
+          <option value="ไอทีและอีเมล" />
+          <option value="ยืนยันตัวตน" />
+          <option value="การใช้งานดิสคอร์ด" />
+          <option value="สวัสดิการ" />
+          <option value="สุขภาพ" />
+          <option value="ห้องสมุด" />
+          <option value="เอกสารนักศึกษา" />
+          <option value="ติดต่อฉุกเฉิน" />
+          <option value="ทั่วไป" />
+        </datalist>
       </label>
       <label className="field">
         {isTh ? "สถานะ" : "Status"}

@@ -151,7 +151,7 @@ export function buildDormModalResponse(): Response {
       }
     ],
     customId: "dorm:submit_modal",
-    title: "🏠 โพสต์หาหอ / รูมเมท (PaoTown)"
+    title: "🏠 โพสต์หาหอ / รูมเมท (Hello CMU)"
   });
 }
 

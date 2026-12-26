@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 
 function stringValue(value: unknown): string {
@@ -11,7 +11,7 @@ function stringValue(value: unknown): string {
 }
 
 export async function markSourceReviewedAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdminSession();
 
   const sourceId = stringValue(formData.get("sourceId"));
 

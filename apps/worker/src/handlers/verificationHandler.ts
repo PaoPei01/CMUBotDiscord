@@ -147,7 +147,8 @@ export function buildVerificationPanelPayload(): {
         fields: [
           {
             name: "1️⃣ นักศึกษา มช. (Dek CMU)",
-            value: "ใช้อีเมล `@cmu.ac.th` รับรหัส OTP เพื่อรับยศคณะและชั้นปีได้ทันที"
+            value:
+              "ใช้อีเมล `@cmu.ac.th` รับรหัส OTP เพื่อรับยศคณะและชั้นปีได้ทันที (เช่น `ชื่อ_สกุล@cmu.ac.th` หรือ `69xxxxxxx@cmu.ac.th`)"
           },
           {
             name: "2️⃣ บุคคลภายนอก / น้องใหม่ที่ยังไม่มีเมล มช.",
@@ -226,6 +227,35 @@ export function handleVerifyPanelCommand(interaction: DiscordInteraction): Respo
     data: buildVerificationPanelPayload(),
     type: 4
   });
+}
+
+export async function postVerifyPanelDirectAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  if (!env.DISCORD_BOT_TOKEN || !interaction.channel_id) {
+    return;
+  }
+  try {
+    await sendChannelMessage({
+      botToken: env.DISCORD_BOT_TOKEN,
+      channelId: interaction.channel_id,
+      payload: buildVerificationPanelPayload()
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "✅ โพสต์แผงยืนยันตัวตนในนาม **ช้างน้อย CMU** เรียบร้อยแล้วครับ" },
+      token: interaction.token
+    });
+  } catch (error) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        content: `❌ โพสต์แผงยืนยันตัวตนไม่สำเร็จ: ${error instanceof Error ? error.message : String(error)}`
+      },
+      token: interaction.token
+    });
+  }
 }
 
 export async function handleFacultyCommandAsync(

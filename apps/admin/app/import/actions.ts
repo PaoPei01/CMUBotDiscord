@@ -11,7 +11,7 @@ import type { DraftFAQCandidate, ParsedKnowledgeInput } from "@campus-qa/knowled
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireAdmin } from "../lib/auth";
+import { requireAdminSession } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
 
 export type ImportKnowledgeActionState = {
@@ -52,7 +52,7 @@ function userFacingImportError(error: unknown): string {
 }
 
 async function createKnowledgeDrafts(formData: FormData): Promise<number> {
-  requireAdmin();
+  await requireAdminSession();
 
   const database = getAdminDatabase();
   const provider = createFAQExtractionProviderFromEnv({

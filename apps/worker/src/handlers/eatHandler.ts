@@ -324,7 +324,10 @@ export function buildEatResponsePayload(
   };
 }
 
-export function handleEatCommand(interaction: DiscordInteraction): Response {
+export function handleEatCommand(
+  interaction: DiscordInteraction,
+  options?: { ephemeral?: boolean; hint?: string }
+): Response {
   const zoneOpt = interaction.data?.options?.find((opt) => opt.name === "zone");
   const budgetOpt = interaction.data?.options?.find((opt) => opt.name === "budget");
   const zone = normalizeEatZone(typeof zoneOpt?.value === "string" ? zoneOpt.value : "all");
@@ -332,7 +335,11 @@ export function handleEatCommand(interaction: DiscordInteraction): Response {
   const spot = pickFoodSpot(zone, budget);
 
   return jsonResponse({
-    data: buildEatResponsePayload(zone, budget, spot),
+    data: {
+      ...(options?.hint ? { content: options.hint } : {}),
+      ...(options?.ephemeral ? { flags: 64 } : {}),
+      ...buildEatResponsePayload(zone, budget, spot)
+    },
     type: 4
   });
 }

@@ -11,6 +11,10 @@ export type DiscordModalSubmittedRow = {
 
 export type DiscordInteraction = {
   application_id: string;
+  channel?: {
+    id?: string;
+    parent_id?: string | null;
+  };
   channel_id?: string;
   data?: {
     component_type?: number;

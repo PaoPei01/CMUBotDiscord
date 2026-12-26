@@ -9,6 +9,7 @@ import type { DiscordInteraction } from "../discord/types.js";
 import { formatAnswerEmbed } from "../discord/formatAnswerEmbed.js";
 import { composeWorkerAnswer } from "../services/aiComposer.js";
 import { buildCalendarEmbed, listUpcomingAcademicEvents } from "../services/calendarService.js";
+import { attachEphemeralHint } from "../services/channelGuard.js";
 import { searchKnowledge, logQuestion } from "../services/knowledgeSearch.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 
@@ -50,7 +51,8 @@ function isCalendarQuestion(question: string): boolean {
 
 export async function handleAskInteraction(
   interaction: DiscordInteraction,
-  env: WorkerEnv
+  env: WorkerEnv,
+  ephemeralHint?: string
 ): Promise<void> {
   const startedAt = Date.now();
   const question = optionValue(interaction, "question");
@@ -104,11 +106,14 @@ export async function handleAskInteraction(
           if (upcomingEvents.length > 0) {
             await editOriginalInteractionResponse({
               applicationId: interaction.application_id,
-              payload: {
-                components: feedbackComponents(questionLogId),
-                content: "📅 ข้อมูลกำหนดการจากปฏิทินการศึกษา มช. ที่กำลังจะมาถึงครับ (ดูเพิ่มเติมได้ด้วย `/calendar`):",
-                embeds: [buildCalendarEmbed(upcomingEvents)]
-              },
+              payload: attachEphemeralHint(
+                {
+                  components: feedbackComponents(questionLogId),
+                  content: "📅 ข้อมูลกำหนดการจากปฏิทินการศึกษา มช. ที่กำลังจะมาถึงครับ (ดูเพิ่มเติมได้ด้วย `/calendar`):",
+                  embeds: [buildCalendarEmbed(upcomingEvents)]
+                },
+                ephemeralHint
+              ),
               token: interaction.token
             });
             return;
@@ -120,10 +125,13 @@ export async function handleAskInteraction(
 
       await editOriginalInteractionResponse({
         applicationId: interaction.application_id,
-        payload: {
-          components: feedbackComponents(questionLogId),
-          content: AI_NOT_FOUND_MESSAGE
-        },
+        payload: attachEphemeralHint(
+          {
+            components: feedbackComponents(questionLogId),
+            content: AI_NOT_FOUND_MESSAGE
+          },
+          ephemeralHint
+        ),
         token: interaction.token
       });
       return;
@@ -131,16 +139,19 @@ export async function handleAskInteraction(
 
     await editOriginalInteractionResponse({
       applicationId: interaction.application_id,
-      payload: {
-        components: feedbackComponents(questionLogId),
-        embeds: [
-          formatAnswerEmbed({
-            answer: composition.answer,
-            result,
-            sourceNames: composition.sources.map((source) => source.name)
-          })
-        ]
-      },
+      payload: attachEphemeralHint(
+        {
+          components: feedbackComponents(questionLogId),
+          embeds: [
+            formatAnswerEmbed({
+              answer: composition.answer,
+              result,
+              sourceNames: composition.sources.map((source) => source.name)
+            })
+          ]
+        },
+        ephemeralHint
+      ),
       token: interaction.token
     });
   } catch (error) {

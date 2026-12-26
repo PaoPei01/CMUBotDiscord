@@ -1,15 +1,22 @@
 import { editOriginalInteractionResponse } from "../discord/respond.js";
 import type { DiscordInteraction } from "../discord/types.js";
+import { attachEphemeralHint } from "../services/channelGuard.js";
 import { buildPm25Embed, fetchCmuPm25 } from "../services/pm25Service.js";
 
-export async function handlePm25Interaction(interaction: DiscordInteraction): Promise<void> {
+export async function handlePm25Interaction(
+  interaction: DiscordInteraction,
+  ephemeralHint?: string
+): Promise<void> {
   try {
     const reading = await fetchCmuPm25();
     await editOriginalInteractionResponse({
       applicationId: interaction.application_id,
-      payload: {
-        embeds: [buildPm25Embed(reading, false)]
-      },
+      payload: attachEphemeralHint(
+        {
+          embeds: [buildPm25Embed(reading, false)]
+        },
+        ephemeralHint
+      ),
       token: interaction.token
     });
   } catch (error) {

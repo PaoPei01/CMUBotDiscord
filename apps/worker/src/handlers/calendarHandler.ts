@@ -5,11 +5,13 @@ import {
   buildCalendarEmbed,
   listUpcomingAcademicEvents
 } from "../services/calendarService.js";
+import { attachEphemeralHint } from "../services/channelGuard.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 
 export async function handleCalendarCommandAsync(
   interaction: DiscordInteraction,
-  env: WorkerEnv
+  env: WorkerEnv,
+  ephemeralHint?: string
 ): Promise<void> {
   const guildId = interaction.guild_id;
   if (!guildId) {
@@ -26,28 +28,31 @@ export async function handleCalendarCommandAsync(
     const events = await listUpcomingAcademicEvents(supabase, guildId);
     await editOriginalInteractionResponse({
       applicationId: interaction.application_id,
-      payload: {
-        components: [
-          {
-            components: [
-              {
-                label: "📝 จดเตือนลง PaoJod",
-                style: 5,
-                type: 2,
-                url: "https://paojod.salapaostudio.com?ref=hellocmu_calendar"
-              },
-              {
-                label: "📚 หาชีทเตรียมสอบที่ PaoLearn",
-                style: 5,
-                type: 2,
-                url: "https://paolearn.salapaostudio.com?ref=hellocmu_calendar"
-              }
-            ],
-            type: 1
-          }
-        ],
-        embeds: [buildCalendarEmbed(events)]
-      },
+      payload: attachEphemeralHint(
+        {
+          components: [
+            {
+              components: [
+                {
+                  label: "📝 จดเตือนลง PaoJod",
+                  style: 5,
+                  type: 2,
+                  url: "https://paojod.salapaostudio.com?ref=hellocmu_calendar"
+                },
+                {
+                  label: "📚 หาชีทเตรียมสอบที่ PaoLearn",
+                  style: 5,
+                  type: 2,
+                  url: "https://paolearn.salapaostudio.com?ref=hellocmu_calendar"
+                }
+              ],
+              type: 1
+            }
+          ],
+          embeds: [buildCalendarEmbed(events)]
+        },
+        ephemeralHint
+      ),
       token: interaction.token
     });
   } catch (error) {

@@ -44,7 +44,10 @@ function getOption(interaction: DiscordInteraction, name: string) {
   return interaction.data?.options?.find((opt) => opt.name === name)?.value;
 }
 
-export function handleSplitCommand(interaction: DiscordInteraction): Response {
+export function handleSplitCommand(
+  interaction: DiscordInteraction,
+  options?: { ephemeral?: boolean; hint?: string }
+): Response {
   const rawTotal = getOption(interaction, "total");
   const rawPeople = getOption(interaction, "people");
   const rawTitle = getOption(interaction, "title");
@@ -104,6 +107,8 @@ export function handleSplitCommand(interaction: DiscordInteraction): Response {
 
   return jsonResponse({
     data: {
+      ...(options?.hint ? { content: options.hint } : {}),
+      ...(options?.ephemeral ? { flags: 64 } : {}),
       components: [
         {
           components: [

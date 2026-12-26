@@ -169,12 +169,17 @@ export function buildBusComponents(selected: BusRouteId) {
   ];
 }
 
-export function handleBusCommand(interaction: DiscordInteraction): Response {
+export function handleBusCommand(
+  interaction: DiscordInteraction,
+  options?: { ephemeral?: boolean; hint?: string }
+): Response {
   const option = interaction.data?.options?.find((opt) => opt.name === "route");
   const routeId = normalizeBusRoute(typeof option?.value === "string" ? option.value : "all");
 
   return jsonResponse({
     data: {
+      ...(options?.hint ? { content: options.hint } : {}),
+      ...(options?.ephemeral ? { flags: 64 } : {}),
       components: buildBusComponents(routeId),
       embeds: [buildBusEmbed(routeId)]
     },

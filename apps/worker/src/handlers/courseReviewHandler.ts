@@ -1,6 +1,7 @@
 import type { WorkerEnv } from "../env.js";
 import { editOriginalInteractionResponse, modalDiscordResponse } from "../discord/respond.js";
 import type { DiscordActionRowComponent, DiscordEmbed, DiscordInteraction } from "../discord/types.js";
+import { attachEphemeralHint } from "../services/channelGuard.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 import { getGuildSettings, getVerificationByUser } from "../services/verificationService.js";
 
@@ -188,7 +189,8 @@ export function buildCourseReviewSummaryPayload(
 
 export async function handleReviewSearchAsync(
   interaction: DiscordInteraction,
-  env: WorkerEnv
+  env: WorkerEnv,
+  ephemeralHint?: string
 ): Promise<void> {
   const guildId = interaction.guild_id ?? "";
   const query = getStringOption(interaction, "course").toLowerCase();
@@ -215,7 +217,7 @@ export async function handleReviewSearchAsync(
 
   await editOriginalInteractionResponse({
     applicationId: interaction.application_id,
-    payload: buildCourseReviewSummaryPayload(reviews, query),
+    payload: attachEphemeralHint(buildCourseReviewSummaryPayload(reviews, query), ephemeralHint),
     token: interaction.token
   });
 }

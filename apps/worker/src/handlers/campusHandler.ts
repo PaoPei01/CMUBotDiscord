@@ -175,11 +175,16 @@ export function getCampusEmbeds(topic: string | null | undefined): DiscordEmbed[
   ];
 }
 
-export function handleCampusCommand(interaction: DiscordInteraction): Response {
+export function handleCampusCommand(
+  interaction: DiscordInteraction,
+  options?: { ephemeral?: boolean; hint?: string }
+): Response {
   const rawTopic = interaction.data?.options?.find((opt) => opt.name === "topic")?.value;
   const topic = normalizeCampusTopic(typeof rawTopic === "string" ? rawTopic : "emergency");
   return jsonResponse({
     data: {
+      ...(options?.hint ? { content: options.hint } : {}),
+      ...(options?.ephemeral ? { flags: 64 } : {}),
       components: buildCampusComponents(topic),
       embeds: [CAMPUS_EMBEDS[topic]]
     },

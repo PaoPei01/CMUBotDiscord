@@ -2,6 +2,7 @@ import type { WorkerEnv } from "../env.js";
 import { editOriginalInteractionResponse, modalDiscordResponse } from "../discord/respond.js";
 import type { DiscordActionRowComponent, DiscordEmbed, DiscordInteraction } from "../discord/types.js";
 import { createForumThread } from "../services/discordRest.js";
+import { attachEphemeralHint } from "../services/channelGuard.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 import { getGuildSettings, getVerificationByUser } from "../services/verificationService.js";
 
@@ -217,7 +218,8 @@ export function buildSheetSearchPayload(
 
 export async function handleSheetSearchAsync(
   interaction: DiscordInteraction,
-  env: WorkerEnv
+  env: WorkerEnv,
+  ephemeralHint?: string
 ): Promise<void> {
   const guildId = interaction.guild_id ?? "";
   const query = getStringOption(interaction, "query").toLowerCase();
@@ -250,7 +252,7 @@ export async function handleSheetSearchAsync(
 
   await editOriginalInteractionResponse({
     applicationId: interaction.application_id,
-    payload: buildSheetSearchPayload(listings, query, subject),
+    payload: attachEphemeralHint(buildSheetSearchPayload(listings, query, subject), ephemeralHint),
     token: interaction.token
   });
 }

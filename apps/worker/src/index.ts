@@ -1,6 +1,6 @@
 import type { WorkerEnv } from "./env.js";
 import { verifyDiscordRequest } from "./discord/verifyDiscordRequest.js";
-import { deferredDiscordResponse, jsonResponse } from "./discord/respond.js";
+import { deferredDiscordResponse, ephemeralDiscordResponse, jsonResponse } from "./discord/respond.js";
 import type { DiscordInteraction } from "./discord/types.js";
 import { handleAskInteraction } from "./handlers/askHandler.js";
 import { handleBusCommand, handleBusComponent } from "./handlers/busHandler.js";
@@ -59,6 +59,7 @@ import {
   handleVoicePanelCommand
 } from "./handlers/voicePanelHandler.js";
 import { runDailyCalendarReminderCron } from "./services/calendarService.js";
+import { evaluateChannelGuard } from "./services/channelGuard.js";
 import { runGatewayKeepAliveCron } from "./services/gatewayKeepAliveService.js";
 import { runDailyPm25Cron } from "./services/pm25Service.js";
 import { runWeeklyDigestCron } from "./services/weeklyDigestService.js";
@@ -99,8 +100,12 @@ export default {
     }
 
     if (interaction.type === 2 && interaction.data?.name === "ask") {
-      ctx.waitUntil(handleAskInteraction(interaction, env));
-      return deferredDiscordResponse();
+      const guard = evaluateChannelGuard("ask", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      ctx.waitUntil(handleAskInteraction(interaction, env, guard.redirectHint));
+      return deferredDiscordResponse(guard.ephemeral);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "verify-panel") {
@@ -126,25 +131,54 @@ export default {
     }
 
     if (interaction.type === 2 && interaction.data?.name === "pm25") {
-      ctx.waitUntil(handlePm25Interaction(interaction));
-      return deferredDiscordResponse();
+      const guard = evaluateChannelGuard("pm25", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      ctx.waitUntil(handlePm25Interaction(interaction, guard.redirectHint));
+      return deferredDiscordResponse(guard.ephemeral);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "calendar") {
-      ctx.waitUntil(handleCalendarCommandAsync(interaction, env));
-      return deferredDiscordResponse();
+      const guard = evaluateChannelGuard("calendar", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      ctx.waitUntil(handleCalendarCommandAsync(interaction, env, guard.redirectHint));
+      return deferredDiscordResponse(guard.ephemeral);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "campus") {
-      return handleCampusCommand(interaction);
+      const guard = evaluateChannelGuard("campus", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      return handleCampusCommand(interaction, {
+        ephemeral: guard.ephemeral,
+        hint: guard.redirectHint
+      });
     }
 
     if (interaction.type === 2 && interaction.data?.name === "bus") {
-      return handleBusCommand(interaction);
+      const guard = evaluateChannelGuard("bus", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      return handleBusCommand(interaction, {
+        ephemeral: guard.ephemeral,
+        hint: guard.redirectHint
+      });
     }
 
     if (interaction.type === 2 && interaction.data?.name === "eat") {
-      return handleEatCommand(interaction);
+      const guard = evaluateChannelGuard("eat", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      return handleEatCommand(interaction, {
+        ephemeral: guard.ephemeral,
+        hint: guard.redirectHint
+      });
     }
 
     if (interaction.type === 2 && interaction.data?.name === "gpa") {
@@ -152,12 +186,23 @@ export default {
     }
 
     if (interaction.type === 2 && interaction.data?.name === "vocab") {
+      const guard = evaluateChannelGuard("vocab", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
       ctx.waitUntil(handleVocabCommandAsync(interaction, env));
       return deferredDiscordResponse();
     }
 
     if (interaction.type === 2 && interaction.data?.name === "split") {
-      return handleSplitCommand(interaction);
+      const guard = evaluateChannelGuard("split", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      return handleSplitCommand(interaction, {
+        ephemeral: guard.ephemeral,
+        hint: guard.redirectHint
+      });
     }
 
     if (interaction.type === 2 && interaction.data?.name === "salapao") {
@@ -169,8 +214,12 @@ export default {
       if (modeOpt === "post") {
         return buildSheetModalResponse();
       }
-      ctx.waitUntil(handleSheetSearchAsync(interaction, env));
-      return deferredDiscordResponse();
+      const guard = evaluateChannelGuard("sheet", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      ctx.waitUntil(handleSheetSearchAsync(interaction, env, guard.redirectHint));
+      return deferredDiscordResponse(guard.ephemeral);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "dorm") {
@@ -178,8 +227,12 @@ export default {
       if (modeOpt === "post") {
         return buildDormModalResponse();
       }
-      ctx.waitUntil(handleDormSearchAsync(interaction, env));
-      return deferredDiscordResponse();
+      const guard = evaluateChannelGuard("dorm", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      ctx.waitUntil(handleDormSearchAsync(interaction, env, guard.redirectHint));
+      return deferredDiscordResponse(guard.ephemeral);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "review") {
@@ -188,8 +241,12 @@ export default {
         const courseOpt = interaction.data.options?.find((opt) => opt.name === "course")?.value;
         return buildReviewModalResponse(typeof courseOpt === "string" ? courseOpt : undefined);
       }
-      ctx.waitUntil(handleReviewSearchAsync(interaction, env));
-      return deferredDiscordResponse();
+      const guard = evaluateChannelGuard("review", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
+      ctx.waitUntil(handleReviewSearchAsync(interaction, env, guard.redirectHint));
+      return deferredDiscordResponse(guard.ephemeral);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "role-panel") {

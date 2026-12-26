@@ -28,6 +28,8 @@ export type LfgPostRow = {
   title: string;
 };
 
+export const LFG_MAX_ACTIVE_POSTS_PER_USER = 2;
+
 const ADMINISTRATOR_BIT = 0x8n;
 
 const LFG_META: Record<LfgCategory, { color: number; label: string }> = {
@@ -179,6 +181,23 @@ export async function handleLfgCommandAsync(
   const supabase = createSupabaseClient(env);
 
   try {
+    if (!hasAdminBit(interaction)) {
+      const nowIso = new Date().toISOString();
+      const activePosts = await supabase.request<Array<{ id: string }>>(
+        `lfg_posts?guild_id=eq.${encodeURIComponent(guildId)}&host_user_id=eq.${encodeURIComponent(hostUserId)}&status=in.(open,full)&expires_at=gt.${encodeURIComponent(nowIso)}&select=id&limit=${LFG_MAX_ACTIVE_POSTS_PER_USER}`
+      );
+      if (activePosts.length >= LFG_MAX_ACTIVE_POSTS_PER_USER) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: `⚠️ คุณมีโพสต์หาเพื่อนที่กำลังเปิดอยู่ครบ **${LFG_MAX_ACTIVE_POSTS_PER_USER} โพสต์** แล้วครับ กรุณากด **ปิดรับคน** ในโพสต์เดิมก่อนสร้างโพสต์ใหม่นะครับ`
+          },
+          token: interaction.token
+        });
+        return;
+      }
+    }
+
     const inserted = await supabase.request<LfgPostRow[]>("lfg_posts", {
       body: JSON.stringify({
         category,

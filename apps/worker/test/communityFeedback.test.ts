@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkerEnv } from "../src/env.js";
 import {
   buildFeedbackModalResponse,
+  evaluateFeedbackRateLimit,
   handleCommunityFeedbackModalAsync,
   normalizeFeedbackCategory,
   parseAnonymousFlag,
-  parseOptionalRating
+  parseOptionalRating,
+  resetFeedbackRateLimitForTests
 } from "../src/handlers/communityFeedbackHandler.js";
 
 const baseEnv: WorkerEnv = {
@@ -17,6 +19,7 @@ const baseEnv: WorkerEnv = {
 };
 
 afterEach(() => {
+  resetFeedbackRateLimitForTests();
   vi.restoreAllMocks();
 });
 
@@ -119,5 +122,68 @@ describe("communityFeedbackHandler", () => {
     expect(savedBody).toContain('"rating":5');
     expect(sentLogBody).toContain("ไม่ระบุตัวตน");
     expect(sentLogBody).not.toContain("user-secret-1");
+  });
+
+  it("enforces 60s cooldown and 3-per-10m feedback rate limit while bypassing admins", async () => {
+    const baseMs = Date.parse("2026-12-26T10:00:00Z");
+    expect(evaluateFeedbackRateLimit([], baseMs)).toEqual({ allowed: true });
+    expect(evaluateFeedbackRateLimit([baseMs - 15_000], baseMs)).toEqual({
+      allowed: false,
+      retryAfterSeconds: 45
+    });
+    expect(
+      evaluateFeedbackRateLimit([baseMs - 90_000, baseMs - 200_000, baseMs - 300_000], baseMs)
+    ).toEqual({
+      allowed: false,
+      retryAfterSeconds: 300
+    });
+
+    const responses: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/community_feedback") && init?.method === "POST") {
+        return new Response(null, { status: 201 });
+      }
+      if (url.includes("/rest/v1/guild_settings")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/webhooks/app-1/tok-")) {
+        responses.push(String(init?.body ?? ""));
+        return new Response(JSON.stringify({ id: "eph" }), { status: 200 });
+      }
+      return new Response("unexpected", { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const makeInteraction = (userId: string, token: string, permissions = "0") => ({
+      application_id: "app-1",
+      data: {
+        components: [
+          { components: [{ custom_id: "category", type: 4, value: "bug" }], type: 1 },
+          { components: [{ custom_id: "rating", type: 4, value: "" }], type: 1 },
+          { components: [{ custom_id: "message", type: 4, value: "ข้อความทดสอบส่งฟีดแบค" }], type: 1 },
+          { components: [{ custom_id: "anonymous", type: 4, value: "ใช่" }], type: 1 }
+        ],
+        custom_id: "community_feedback:submit"
+      },
+      guild_id: "g-1",
+      id: `int-${token}`,
+      member: { permissions, user: { id: userId } },
+      token,
+      type: 5
+    });
+
+    await handleCommunityFeedbackModalAsync(makeInteraction("u-1", "tok-1"), baseEnv, baseMs);
+    await handleCommunityFeedbackModalAsync(makeInteraction("u-1", "tok-2"), baseEnv, baseMs + 10_000);
+    expect(responses[1]).toContain("ส่งฟีดแบคถี่เกินไป");
+
+    // Admin bypasses rate limit
+    await handleCommunityFeedbackModalAsync(makeInteraction("admin-1", "tok-3", "8"), baseEnv, baseMs);
+    await handleCommunityFeedbackModalAsync(
+      makeInteraction("admin-1", "tok-4", "8"),
+      baseEnv,
+      baseMs + 5_000
+    );
+    expect(responses[3]).toContain("ขอบคุณสำหรับฟีดแบค");
   });
 });

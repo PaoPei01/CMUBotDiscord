@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkerEnv } from "../src/env.js";
 import {
   buildLfgMessagePayload,
+  handleLfgCommandAsync,
   handleLfgComponentAsync,
+  LFG_MAX_ACTIVE_POSTS_PER_USER,
   runLfgExpiryCron,
   type LfgPostRow
 } from "../src/handlers/lfgHandler.js";
@@ -108,5 +110,48 @@ describe("lfgHandler", () => {
     const res = await runLfgExpiryCron(baseEnv, Date.parse("2026-12-26T16:00:00Z"));
     expect(res).toEqual({ checkedCount: 1, expiredCount: 1 });
     expect(patchedDb[0]).toContain('"status":"expired"');
+  });
+
+  it("caps non-admin users at 2 simultaneous active LFG posts", async () => {
+    let replyBody = "";
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/lfg_posts?guild_id=eq.guild-1")) {
+        return new Response(
+          JSON.stringify(
+            Array.from({ length: LFG_MAX_ACTIVE_POSTS_PER_USER }, (_, idx) => ({ id: `lfg-${idx}` }))
+          ),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/webhooks/app-1/tok-cap/messages/@original")) {
+        replyBody = String(init?.body ?? "");
+        return new Response(JSON.stringify({ id: "eph-cap" }), { status: 200 });
+      }
+      return new Response("unexpected", { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleLfgCommandAsync(
+      {
+        application_id: "app-1",
+        channel_id: "chan-1",
+        data: {
+          name: "lfg",
+          options: [
+            { name: "type", type: 3, value: "study" },
+            { name: "title", type: 3, value: "ติวฟิสิกส์" }
+          ]
+        },
+        guild_id: "guild-1",
+        id: "int-cap",
+        member: { permissions: "0", user: { id: "host-1" } },
+        token: "tok-cap",
+        type: 2
+      },
+      baseEnv
+    );
+
+    expect(replyBody).toContain("ครบ **2 โพสต์**");
   });
 });

@@ -20,12 +20,28 @@ function writeCookie(name: string, value: string): void {
   document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
 }
 
+type AdminIdentity = {
+  name: string;
+  provider: "discord" | "password";
+};
+
 type AdminHeaderProps = {
+  adminIdentity?: AdminIdentity | null;
   initialLang: AdminLang;
   initialTheme: AdminTheme;
 };
 
-export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
+function formatIdentityLabel(identity: AdminIdentity, lang: AdminLang): string {
+  if (identity.provider === "discord") {
+    const clean = identity.name.startsWith("discord:")
+      ? identity.name.slice("discord:".length)
+      : identity.name;
+    return `🟣 @${clean}`;
+  }
+  return lang === "th" ? "🔑 รหัสผ่านสำรอง" : "🔑 Backup Password";
+}
+
+export function AdminHeader({ adminIdentity, initialLang, initialTheme }: AdminHeaderProps) {
   const pathname = usePathname();
   const [lang, setLang] = useState<AdminLang>(initialLang);
   const [theme, setTheme] = useState<AdminTheme>(initialTheme);
@@ -206,6 +222,24 @@ export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
         </nav>
 
         <div className="sidebar-footer">
+          {adminIdentity ? (
+            <div
+              className="muted"
+              style={{
+                background: "var(--surface-subtle, rgba(124, 58, 237, 0.08))",
+                border: "1px solid var(--border-hairline)",
+                borderRadius: 8,
+                fontSize: 12,
+                overflow: "hidden",
+                padding: "6px 10px",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap"
+              }}
+              title={adminIdentity.name}
+            >
+              {formatIdentityLabel(adminIdentity, lang)}
+            </div>
+          ) : null}
           <div className="desktop-footer-controls">{controls}</div>
           <form action={logoutAction} className="logout-form">
             <button className="button button-secondary logout-button" type="submit">

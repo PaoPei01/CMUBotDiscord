@@ -248,88 +248,150 @@ export default async function TicketsPage({
                     {isTh ? "ยังไม่มีฟีดแบคในหมวดนี้ครับ" : "No feedback submissions yet."}
                   </p>
                 ) : (
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{isTh ? "หมวด / คะแนน" : "Category / Rating"}</th>
-                          <th>{isTh ? "ผู้ส่ง" : "Sender"}</th>
-                          <th>{isTh ? "ข้อความ" : "Message"}</th>
-                          <th>{isTh ? "สถานะ / เวลา" : "Status / Time"}</th>
-                          <th>{isTh ? "จัดการ" : "Actions"}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pageFeedback.map((item) => (
-                          <tr key={item.id}>
-                            <td style={{ whiteSpace: "nowrap" }}>
-                              <div>{FEEDBACK_CATEGORY_LABELS[item.category][lang]}</div>
+                  <>
+                    <div className="table-wrap desktop-only-table">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{isTh ? "หมวด / คะแนน" : "Category / Rating"}</th>
+                            <th>{isTh ? "ผู้ส่ง" : "Sender"}</th>
+                            <th>{isTh ? "ข้อความ" : "Message"}</th>
+                            <th>{isTh ? "สถานะ / เวลา" : "Status / Time"}</th>
+                            <th>{isTh ? "จัดการ" : "Actions"}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageFeedback.map((item) => (
+                            <tr key={item.id}>
+                              <td style={{ whiteSpace: "nowrap" }}>
+                                <div>{FEEDBACK_CATEGORY_LABELS[item.category][lang]}</div>
+                                <div className="sub-meta">
+                                  {item.rating ? `${"⭐".repeat(item.rating)} (${item.rating}/5)` : "-"}
+                                </div>
+                              </td>
+                              <td>
+                                {item.is_anonymous || !item.discord_user_id ? (
+                                  <span className="muted">
+                                    {isTh ? "🕵️ ไม่ระบุตัวตน" : "🕵️ Anonymous"}
+                                  </span>
+                                ) : (
+                                  renderDiscordUser(
+                                    item.discord_user_id,
+                                    profileMap.get(item.discord_user_id)
+                                  )
+                                )}
+                              </td>
+                              <td style={{ maxWidth: 420, whiteSpace: "pre-wrap" }}>
+                                {item.message}
+                              </td>
+                              <td style={{ whiteSpace: "nowrap" }}>
+                                <span
+                                  className={`status status-${item.status === "new" ? "open" : item.status === "done" ? "approved" : "closed"}`}
+                                >
+                                  {FEEDBACK_STATUS_LABELS[item.status][lang]}
+                                </span>
+                                <div className="sub-meta">{formatDate(item.created_at, lang)}</div>
+                                {item.reviewed_by ? (
+                                  <div className="sub-meta">{item.reviewed_by}</div>
+                                ) : null}
+                              </td>
+                              <td>
+                                <div className="actions" style={{ flexWrap: "wrap", gap: 6 }}>
+                                  {item.status !== "reviewed" ? (
+                                    <form action={updateCommunityFeedbackStatusAction}>
+                                      <input name="id" type="hidden" value={item.id} />
+                                      <input name="status" type="hidden" value="reviewed" />
+                                      <button className="button button-secondary button-sm" type="submit">
+                                        {isTh ? "รับเรื่อง" : "Review"}
+                                      </button>
+                                    </form>
+                                  ) : null}
+                                  {item.status !== "done" ? (
+                                    <form action={updateCommunityFeedbackStatusAction}>
+                                      <input name="id" type="hidden" value={item.id} />
+                                      <input name="status" type="hidden" value="done" />
+                                      <button className="button button-sm" type="submit">
+                                        {isTh ? "ทำแล้ว" : "Done"}
+                                      </button>
+                                    </form>
+                                  ) : null}
+                                  {item.status !== "archived" ? (
+                                    <form action={updateCommunityFeedbackStatusAction}>
+                                      <input name="id" type="hidden" value={item.id} />
+                                      <input name="status" type="hidden" value="archived" />
+                                      <button className="button button-secondary button-sm" type="submit">
+                                        {isTh ? "เก็บถาวร" : "Archive"}
+                                      </button>
+                                    </form>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="mobile-only-cards card-list">
+                      {pageFeedback.map((item) => (
+                        <article className="panel" key={`m-${item.id}`} style={{ padding: 14 }}>
+                          <div className="section-heading" style={{ marginBottom: 8 }}>
+                            <div>
+                              <strong>{FEEDBACK_CATEGORY_LABELS[item.category][lang]}</strong>
                               <div className="sub-meta">
                                 {item.rating ? `${"⭐".repeat(item.rating)} (${item.rating}/5)` : "-"}
                               </div>
-                            </td>
-                            <td>
-                              {item.is_anonymous || !item.discord_user_id ? (
-                                <span className="muted">
-                                  {isTh ? "🕵️ ไม่ระบุตัวตน" : "🕵️ Anonymous"}
-                                </span>
-                              ) : (
-                                renderDiscordUser(
-                                  item.discord_user_id,
-                                  profileMap.get(item.discord_user_id)
-                                )
-                              )}
-                            </td>
-                            <td style={{ maxWidth: 420, whiteSpace: "pre-wrap" }}>
-                              {item.message}
-                            </td>
-                            <td style={{ whiteSpace: "nowrap" }}>
-                              <span
-                                className={`status status-${item.status === "new" ? "open" : item.status === "done" ? "approved" : "closed"}`}
-                              >
-                                {FEEDBACK_STATUS_LABELS[item.status][lang]}
-                              </span>
-                              <div className="sub-meta">{formatDate(item.created_at, lang)}</div>
-                              {item.reviewed_by ? (
-                                <div className="sub-meta">{item.reviewed_by}</div>
-                              ) : null}
-                            </td>
-                            <td>
-                              <div className="actions" style={{ flexWrap: "wrap", gap: 6 }}>
-                                {item.status !== "reviewed" ? (
-                                  <form action={updateCommunityFeedbackStatusAction}>
-                                    <input name="id" type="hidden" value={item.id} />
-                                    <input name="status" type="hidden" value="reviewed" />
-                                    <button className="button button-secondary button-sm" type="submit">
-                                      {isTh ? "รับเรื่อง" : "Review"}
-                                    </button>
-                                  </form>
-                                ) : null}
-                                {item.status !== "done" ? (
-                                  <form action={updateCommunityFeedbackStatusAction}>
-                                    <input name="id" type="hidden" value={item.id} />
-                                    <input name="status" type="hidden" value="done" />
-                                    <button className="button button-sm" type="submit">
-                                      {isTh ? "ทำแล้ว" : "Done"}
-                                    </button>
-                                  </form>
-                                ) : null}
-                                {item.status !== "archived" ? (
-                                  <form action={updateCommunityFeedbackStatusAction}>
-                                    <input name="id" type="hidden" value={item.id} />
-                                    <input name="status" type="hidden" value="archived" />
-                                    <button className="button button-secondary button-sm" type="submit">
-                                      {isTh ? "เก็บถาวร" : "Archive"}
-                                    </button>
-                                  </form>
-                                ) : null}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                            </div>
+                            <span
+                              className={`status status-${item.status === "new" ? "open" : item.status === "done" ? "approved" : "closed"}`}
+                            >
+                              {FEEDBACK_STATUS_LABELS[item.status][lang]}
+                            </span>
+                          </div>
+                          <p style={{ margin: "0 0 8px", whiteSpace: "pre-wrap" }}>{item.message}</p>
+                          <div className="sub-meta" style={{ marginBottom: 10 }}>
+                            {item.is_anonymous || !item.discord_user_id
+                              ? isTh
+                                ? "🕵️ ไม่ระบุตัวตน"
+                                : "🕵️ Anonymous"
+                              : profileMap.get(item.discord_user_id)?.displayName ??
+                                item.discord_user_id}{" "}
+                            · {formatDate(item.created_at, lang)}
+                            {item.reviewed_by ? ` · ${item.reviewed_by}` : ""}
+                          </div>
+                          <div className="actions" style={{ flexWrap: "wrap", gap: 6, marginTop: 0 }}>
+                            {item.status !== "reviewed" ? (
+                              <form action={updateCommunityFeedbackStatusAction}>
+                                <input name="id" type="hidden" value={item.id} />
+                                <input name="status" type="hidden" value="reviewed" />
+                                <button className="button button-secondary button-sm" type="submit">
+                                  {isTh ? "รับเรื่อง" : "Review"}
+                                </button>
+                              </form>
+                            ) : null}
+                            {item.status !== "done" ? (
+                              <form action={updateCommunityFeedbackStatusAction}>
+                                <input name="id" type="hidden" value={item.id} />
+                                <input name="status" type="hidden" value="done" />
+                                <button className="button button-sm" type="submit">
+                                  {isTh ? "ทำแล้ว" : "Done"}
+                                </button>
+                              </form>
+                            ) : null}
+                            {item.status !== "archived" ? (
+                              <form action={updateCommunityFeedbackStatusAction}>
+                                <input name="id" type="hidden" value={item.id} />
+                                <input name="status" type="hidden" value="archived" />
+                                <button className="button button-secondary button-sm" type="submit">
+                                  {isTh ? "เก็บถาวร" : "Archive"}
+                                </button>
+                              </form>
+                            ) : null}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </>
                 )}
 
                 <Pagination
@@ -391,70 +453,119 @@ export default async function TicketsPage({
             {pageTickets.length === 0 ? (
               <p className="muted">{t.tickets.empty}</p>
             ) : (
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t.tickets.colNumber}</th>
-                      <th>
-                        {t.tickets.colSubject} / {t.tickets.colCategory}
-                      </th>
-                      <th>{t.tickets.colOpener}</th>
-                      <th>{t.tickets.colClaimedBy}</th>
-                      <th>{t.tickets.colStatus}</th>
-                      <th>{t.tickets.colTranscript}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pageTickets.map((ticket) => (
-                      <tr key={ticket.id}>
-                        <td>
-                          <code>#{ticket.ticket_number}</code>
-                        </td>
-                        <td>
-                          <div>{ticket.subject}</div>
-                          <div className="sub-meta">{ticket.category}</div>
-                        </td>
-                        <td>{renderDiscordUser(ticket.opener_id, profileMap.get(ticket.opener_id))}</td>
-                        <td>
-                          {ticket.claimed_by
-                            ? renderDiscordUser(ticket.claimed_by, profileMap.get(ticket.claimed_by))
-                            : "-"}
-                        </td>
-                        <td style={{ whiteSpace: "nowrap" }}>
-                          <span className={`status status-${ticket.status}`}>
-                            {ticket.status === "open" ? t.tickets.openLabel : t.tickets.closedLabel}
-                          </span>
-                          <div className="sub-meta">{formatDate(ticket.created_at, lang)}</div>
-                          {ticket.closed_at ? (
-                            <div className="sub-meta">
-                              {t.tickets.closedLabel}: {formatDate(ticket.closed_at, lang)}
-                            </div>
-                          ) : null}
-                        </td>
-                        <td>
-                          {ticket.transcript_markdown ? (
-                            <div style={{ display: "grid", gap: "6px" }}>
-                              <a
-                                className="button button-secondary button-sm"
-                                href={`/api/tickets/${ticket.id}/transcript`}
-                              >
-                                {t.tickets.downloadMd}
-                              </a>
-                              <details className="transcript-details">
-                                <summary>{t.tickets.viewTranscript}</summary>
-                                <pre className="transcript-pre">{ticket.transcript_markdown}</pre>
-                              </details>
-                            </div>
-                          ) : (
-                            <span className="muted">-</span>
-                          )}
-                        </td>
+              <>
+                <div className="table-wrap desktop-only-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{t.tickets.colNumber}</th>
+                        <th>
+                          {t.tickets.colSubject} / {t.tickets.colCategory}
+                        </th>
+                        <th>{t.tickets.colOpener}</th>
+                        <th>{t.tickets.colClaimedBy}</th>
+                        <th>{t.tickets.colStatus}</th>
+                        <th>{t.tickets.colTranscript}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {pageTickets.map((ticket) => (
+                        <tr key={ticket.id}>
+                          <td>
+                            <code>#{ticket.ticket_number}</code>
+                          </td>
+                          <td>
+                            <div>{ticket.subject}</div>
+                            <div className="sub-meta">{ticket.category}</div>
+                          </td>
+                          <td>{renderDiscordUser(ticket.opener_id, profileMap.get(ticket.opener_id))}</td>
+                          <td>
+                            {ticket.claimed_by
+                              ? renderDiscordUser(ticket.claimed_by, profileMap.get(ticket.claimed_by))
+                              : "-"}
+                          </td>
+                          <td style={{ whiteSpace: "nowrap" }}>
+                            <span className={`status status-${ticket.status}`}>
+                              {ticket.status === "open" ? t.tickets.openLabel : t.tickets.closedLabel}
+                            </span>
+                            <div className="sub-meta">{formatDate(ticket.created_at, lang)}</div>
+                            {ticket.closed_at ? (
+                              <div className="sub-meta">
+                                {t.tickets.closedLabel}: {formatDate(ticket.closed_at, lang)}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td>
+                            {ticket.transcript_markdown ? (
+                              <div style={{ display: "grid", gap: "6px" }}>
+                                <a
+                                  className="button button-secondary button-sm"
+                                  href={`/api/tickets/${ticket.id}/transcript`}
+                                >
+                                  {t.tickets.downloadMd}
+                                </a>
+                                <details className="transcript-details">
+                                  <summary>{t.tickets.viewTranscript}</summary>
+                                  <pre className="transcript-pre">{ticket.transcript_markdown}</pre>
+                                </details>
+                              </div>
+                            ) : (
+                              <span className="muted">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mobile-only-cards card-list">
+                  {pageTickets.map((ticket) => (
+                    <article className="panel" key={`m-${ticket.id}`} style={{ padding: 14 }}>
+                      <div className="section-heading" style={{ marginBottom: 8 }}>
+                        <div>
+                          <code>#{ticket.ticket_number}</code>{" "}
+                          <strong>{ticket.subject}</strong>
+                          <div className="sub-meta">{ticket.category}</div>
+                        </div>
+                        <span className={`status status-${ticket.status}`}>
+                          {ticket.status === "open" ? t.tickets.openLabel : t.tickets.closedLabel}
+                        </span>
+                      </div>
+                      <div className="sub-meta" style={{ marginBottom: 6 }}>
+                        {t.tickets.colOpener}:{" "}
+                        {profileMap.get(ticket.opener_id)?.displayName ?? ticket.opener_id}
+                      </div>
+                      {ticket.claimed_by ? (
+                        <div className="sub-meta" style={{ marginBottom: 6 }}>
+                          {t.tickets.colClaimedBy}:{" "}
+                          {profileMap.get(ticket.claimed_by)?.displayName ?? ticket.claimed_by}
+                        </div>
+                      ) : null}
+                      <div className="sub-meta" style={{ marginBottom: 10 }}>
+                        {formatDate(ticket.created_at, lang)}
+                        {ticket.closed_at
+                          ? ` · ${t.tickets.closedLabel}: ${formatDate(ticket.closed_at, lang)}`
+                          : ""}
+                      </div>
+                      {ticket.transcript_markdown ? (
+                        <div style={{ display: "grid", gap: 6 }}>
+                          <a
+                            className="button button-secondary button-sm"
+                            href={`/api/tickets/${ticket.id}/transcript`}
+                          >
+                            {t.tickets.downloadMd}
+                          </a>
+                          <details className="transcript-details">
+                            <summary>{t.tickets.viewTranscript}</summary>
+                            <pre className="transcript-pre">{ticket.transcript_markdown}</pre>
+                          </details>
+                        </div>
+                      ) : null}
+                    </article>
+                  ))}
+                </div>
+              </>
             )}
 
             <Pagination

@@ -10,6 +10,60 @@ import { getGuildSettings } from "../services/verificationService.js";
 
 export type CommunityFeedbackCategory = "feature" | "bug" | "data" | "praise" | "other";
 
+export const FEEDBACK_COOLDOWN_SECONDS = 60;
+export const FEEDBACK_WINDOW_SECONDS = 600;
+export const FEEDBACK_MAX_REQUESTS_PER_WINDOW = 3;
+
+const ADMINISTRATOR_BIT = 0x8n;
+const feedbackTimestampsByUser = new Map<string, number[]>();
+
+export function resetFeedbackRateLimitForTests(): void {
+  feedbackTimestampsByUser.clear();
+}
+
+export function evaluateFeedbackRateLimit(
+  recentMs: number[],
+  nowMs: number = Date.now()
+): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
+  const windowMs = FEEDBACK_WINDOW_SECONDS * 1000;
+  const cooldownMs = FEEDBACK_COOLDOWN_SECONDS * 1000;
+
+  const active = recentMs
+    .filter((ms) => Number.isFinite(ms) && nowMs - ms < windowMs && ms <= nowMs + 5_000)
+    .sort((a, b) => b - a);
+
+  const latest = active[0];
+  if (latest !== undefined && nowMs - latest < cooldownMs) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((cooldownMs - (nowMs - latest)) / 1000))
+    };
+  }
+
+  if (active.length >= FEEDBACK_MAX_REQUESTS_PER_WINDOW) {
+    const oldest = active[FEEDBACK_MAX_REQUESTS_PER_WINDOW - 1];
+    const waitMs = oldest !== undefined ? Math.max(1000, oldest + windowMs - nowMs) : windowMs;
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000))
+    };
+  }
+
+  return { allowed: true };
+}
+
+function hasAdminBit(interaction: DiscordInteraction): boolean {
+  const raw = interaction.member?.permissions;
+  if (!raw) {
+    return false;
+  }
+  try {
+    return (BigInt(raw) & ADMINISTRATOR_BIT) === ADMINISTRATOR_BIT;
+  } catch {
+    return false;
+  }
+}
+
 const CATEGORY_LABELS: Record<CommunityFeedbackCategory, string> = {
   bug: "🐛 แจ้งบัค / ปัญหาระบบ",
   data: "📝 แจ้งข้อมูลผิด / ล้าสมัย",
@@ -161,7 +215,8 @@ export function buildFeedbackModalResponse(defaultCategory?: string): Response {
 
 export async function handleCommunityFeedbackModalAsync(
   interaction: DiscordInteraction,
-  env: WorkerEnv
+  env: WorkerEnv,
+  nowMs: number = Date.now()
 ): Promise<void> {
   const guildId = interaction.guild_id ?? "1347892298624794727";
   const rawMessage = getModalValue(interaction, "message");
@@ -174,10 +229,26 @@ export async function handleCommunityFeedbackModalAsync(
     return;
   }
 
+  const callerId = getUserId(interaction);
+  if (callerId && !hasAdminBit(interaction)) {
+    const existing = feedbackTimestampsByUser.get(callerId) ?? [];
+    const rate = evaluateFeedbackRateLimit(existing, nowMs);
+    if (!rate.allowed) {
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          content: `⏳ ส่งฟีดแบคถี่เกินไปครับ กรุณารออีก **${rate.retryAfterSeconds} วินาที** แล้วค่อยส่งใหม่อีกครั้งนะครับ`
+        },
+        token: interaction.token
+      });
+      return;
+    }
+  }
+
   const category = normalizeFeedbackCategory(getModalValue(interaction, "category"));
   const rating = parseOptionalRating(getModalValue(interaction, "rating"));
   const isAnonymous = parseAnonymousFlag(getModalValue(interaction, "anonymous"));
-  const userId = isAnonymous ? null : getUserId(interaction);
+  const userId = isAnonymous ? null : callerId;
   const message = rawMessage.slice(0, 1000);
 
   const supabase = createSupabaseClient(env);
@@ -196,6 +267,15 @@ export async function handleCommunityFeedbackModalAsync(
       headers: { Prefer: "return=minimal" },
       method: "POST"
     });
+
+    if (callerId && !hasAdminBit(interaction)) {
+      const windowMs = FEEDBACK_WINDOW_SECONDS * 1000;
+      const pruned = (feedbackTimestampsByUser.get(callerId) ?? []).filter(
+        (ms) => nowMs - ms < windowMs
+      );
+      pruned.push(nowMs);
+      feedbackTimestampsByUser.set(callerId, pruned);
+    }
 
     if (env.DISCORD_BOT_TOKEN) {
       try {

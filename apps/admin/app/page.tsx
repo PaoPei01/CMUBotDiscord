@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireAdminSession } from "./lib/auth";
 import { getAdminDatabase } from "./lib/database";
 import { getServerPrefs } from "./lib/prefs";
-import { listTickets, listVerifications } from "./lib/verificationDb";
+import { listCommunityFeedback, listTickets, listVerifications } from "./lib/verificationDb";
 
 type HealthSnapshot = {
   gateway: {
@@ -78,13 +78,18 @@ export default async function DashboardPage() {
   const isTh = lang === "th";
 
   const database = getAdminDatabase();
-  const [activeFaqs, logs, verifications, tickets, health] = await Promise.all([
-    database.listFaqs({ status: "active" }),
-    database.listQuestionLogs(),
-    listVerifications(200),
-    listTickets(100),
-    fetchHealthSnapshot()
-  ]);
+  const dbStart = Date.now();
+  const [activeFaqs, logs, reviewQueue, verifications, tickets, feedbackResult, health] =
+    await Promise.all([
+      database.listFaqs({ status: "active" }),
+      database.listQuestionLogs(),
+      database.listQuestionReviewItems(),
+      listVerifications(200),
+      listTickets(100),
+      listCommunityFeedback(100),
+      fetchHealthSnapshot()
+    ]);
+  const dbLatencyMs = Math.max(1, Date.now() - dbStart);
 
   const pendingVerifications = verifications.filter((row) => row.status === "pending");
   const approvedCmu = verifications.filter(
@@ -92,6 +97,7 @@ export default async function DashboardPage() {
   ).length;
   const openTickets = tickets.filter((ticket) => ticket.status === "open");
   const unansweredLogs = logs.filter((log) => !log.matched_faq_id);
+  const newFeedbackCount = feedbackResult.items.filter((item) => item.status === "new").length;
 
   return (
     <main className="page">
@@ -134,10 +140,12 @@ export default async function DashboardPage() {
         </Link>
 
         <Link className="panel stat-card" href="/reviews">
-          <div className="stat-label">{t.dashboard.unansweredLabel}</div>
-          <div className="stat-value">{unansweredLogs.length}</div>
+          <div className="stat-label">{isTh ? "คิวรอตรวจ (Reviews)" : "Pending Reviews"}</div>
+          <div className="stat-value">{reviewQueue.length}</div>
           <div className="muted">
-            {t.dashboard.totalLogs}: {logs.length} →
+            {isTh
+              ? `ยังตอบไม่ได้: ${unansweredLogs.length} · ทั้งหมด: ${logs.length} →`
+              : `Unanswered: ${unansweredLogs.length} · Logs: ${logs.length} →`}
           </div>
         </Link>
       </section>
@@ -177,6 +185,10 @@ export default async function DashboardPage() {
               ? ` · ${formatUptime(health.gateway.uptimeSeconds, isTh)}`
               : ""}
           </div>
+          <div className="header-chip">
+            <span aria-hidden="true">🟢</span> Supabase DB:{" "}
+            <strong>{isTh ? "ออนไลน์" : "Online"}</strong> · {dbLatencyMs} ms
+          </div>
         </div>
       </section>
 
@@ -211,6 +223,9 @@ export default async function DashboardPage() {
           </Link>
           <Link className="button button-secondary" href="/tickets">
             {t.dashboard.quickTickets} ({tickets.length})
+          </Link>
+          <Link className="button button-secondary" href="/tickets?tab=feedback">
+            {isTh ? "ฟีดแบคสมาชิก" : "Feedback"} ({newFeedbackCount} {isTh ? "ใหม่" : "new"})
           </Link>
           <Link className="button button-secondary" href="/logs">
             {t.dashboard.quickLogs} ({logs.length})

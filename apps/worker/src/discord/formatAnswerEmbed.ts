@@ -46,10 +46,10 @@ function formatAnswerText(answer: string, result: KnowledgeSearchResult): string
   }
 
   const hasThai = /\p{Script=Thai}/u.test(trimmedAnswer);
-  const politeAnswer =
-    !hasThai || /(?:ครับ|ค่ะ|คะ|นะครับ|นะคะ)$/u.test(trimmedAnswer)
-      ? trimmedAnswer
-      : `${trimmedAnswer} ครับ`;
+  const alreadyPolite = /(?:ครับ|ค่ะ|คะ|นะครับ|นะคะ)(?:\s*\([^)]*\))?[.!?\s]*$/u.test(
+    trimmedAnswer
+  );
+  const politeAnswer = !hasThai || alreadyPolite ? trimmedAnswer : `${trimmedAnswer} ครับ`;
 
   const confidenceNote = isMediumConfidence(result.confidence)
     ? "⚠️ พบข้อมูลที่ใกล้เคียงที่สุด อาจต้องตรวจสอบเพิ่มเติม\n\n"
@@ -131,11 +131,13 @@ export function formatAnswerEmbed({
     });
   }
 
-  fields.push({
-    inline: true,
-    name: "ตรวจสอบล่าสุด",
-    value: formatDate(result.lastVerifiedAt)
-  });
+  if (result.lastVerifiedAt) {
+    fields.push({
+      inline: true,
+      name: "ตรวจสอบล่าสุด",
+      value: formatDate(result.lastVerifiedAt)
+    });
+  }
 
   const expired = isExpired(result.validUntil);
   if (expired) {

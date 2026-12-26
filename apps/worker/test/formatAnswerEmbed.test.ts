@@ -70,6 +70,19 @@ describe("formatAnswerEmbed", () => {
     expect(embed.description).not.toContain("ครับ");
   });
 
+  it("does not duplicate Thai polite particle after trailing citation and omits empty verified date", () => {
+    const embed = formatAnswerEmbed({
+      answer: "ชำระค่าเทอมได้ผ่านระบบ REG ในแต่ละภาคเรียนครับ (อ้างอิงข้อมูลจาก: สำนักทะเบียน มช.)",
+      result: searchResult({ confidence: 90, lastVerifiedAt: null, method: "alias" }),
+      sourceNames: ["REG CMU"]
+    });
+
+    expect(embed.description).toBe(
+      "ชำระค่าเทอมได้ผ่านระบบ REG ในแต่ละภาคเรียนครับ (อ้างอิงข้อมูลจาก: สำนักทะเบียน มช.)"
+    );
+    expect(embed.fields.some((f) => f.name === "ตรวจสอบล่าสุด")).toBe(false);
+  });
+
   it("builds a helpful not-found embed with official CMU links", () => {
     const embed = formatNotFoundEmbed("คำถามที่ยังไม่มีในระบบ");
     expect(embed.color).toBe(0x64748b);

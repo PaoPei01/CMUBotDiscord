@@ -44,7 +44,7 @@ describe("yearLevelService helpers", () => {
     expect(getNextYearLevel(null, "ENG")).toBeNull();
   });
 
-  it("parses PDPA-safe 5-digit CMU student prefixes and rejects 9-digit full IDs", () => {
+  it("parses both 5-digit prefixes and 9-digit student IDs (discarding last 4 digits) while rejecting malformed input", () => {
     // Dec 2026 -> Academic Year BE 2569
     const dec2026 = new Date("2026-12-25T12:00:00Z");
 
@@ -78,11 +78,16 @@ describe("yearLevelService helpers", () => {
       yearLevel: "alumni"
     });
 
-    const fullId = parseCmuStudentPrefix("670610001", dec2026);
-    expect(fullId.ok).toBe(false);
-    if (!fullId.ok) {
-      expect(fullId.reason).toContain("PDPA");
-    }
+    expect(parseCmuStudentPrefix("671010123", dec2026)).toEqual({
+      empty: false,
+      entryYearBE: 2567,
+      facultyCode: "RX",
+      ok: true,
+      yearLevel: "y3"
+    });
+
+    const sixDigits = parseCmuStudentPrefix("671010", dec2026);
+    expect(sixDigits.ok).toBe(false);
 
     const malformed = parseCmuStudentPrefix("67abc", dec2026);
     expect(malformed.ok).toBe(false);

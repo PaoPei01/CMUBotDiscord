@@ -424,9 +424,9 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
           components: [
             {
               custom_id: "student_prefix",
-              label: "รหัส นศ. 5 หลักแรก (ไม่บังคับ)",
+              label: "รหัส นศ. 5 หลักแรก หรือ 9 หลัก (ไม่บังคับ)",
               max_length: 12,
-              placeholder: "เช่น 67xxx (ห้ามใส่ 9 หลัก / เว้นว่างได้)",
+              placeholder: "เช่น 67061 หรือเว้นว่าง (ระบบไม่เก็บรหัส นศ.)",
               required: false,
               style: 1,
               type: 4

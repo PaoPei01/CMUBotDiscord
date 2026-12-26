@@ -182,23 +182,17 @@ export function parseCmuStudentPrefix(
     return { empty: true, ok: true };
   }
 
-  if (/^\d{6,}$/u.test(cleaned)) {
+  if (!/^\d{5}$/u.test(cleaned) && !/^\d{9}$/u.test(cleaned)) {
     return {
       ok: false,
       reason:
-        "เพื่อความเป็นส่วนตัว (PDPA) กรุณากรอกเฉพาะ 5 หลักแรกเท่านั้น ห้ามกรอกรหัส 9 หลักเต็มครับ (เช่น 67061 หรือเว้นว่างไว้เพื่อเลือกเอง)"
+        "รูปแบบรหัสไม่ถูกต้อง กรุณากรอกรหัส 5 หลักแรก หรือ 9 หลัก (เช่น 67061 หรือเว้นว่างไว้เพื่อเลือกคณะและชั้นปีเองครับ)"
     };
   }
 
-  if (!/^\d{5}$/u.test(cleaned)) {
-    return {
-      ok: false,
-      reason:
-        "รูปแบบรหัส 5 หลักแรกไม่ถูกต้อง กรุณากรอกตัวเลข 5 หลัก (เช่น 67061) หรือเว้นว่างไว้เพื่อเลือกคณะและชั้นปีเองครับ"
-    };
-  }
-
-  const entryYearBE = 2500 + Number.parseInt(cleaned.slice(0, 2), 10);
+  // Only read the first 5 digits in memory (PDPA Data Minimization: discard the last 4 digits immediately).
+  const prefix5 = cleaned.slice(0, 5);
+  const entryYearBE = 2500 + Number.parseInt(prefix5.slice(0, 2), 10);
   const currentAcademicYear = getCurrentAcademicYearBE(now, promoteMonth);
   if (entryYearBE < 2507 || entryYearBE > currentAcademicYear + 1) {
     return {
@@ -207,8 +201,8 @@ export function parseCmuStudentPrefix(
     };
   }
 
-  const facultyCode = CMU_FACULTY_ID_MAP[cleaned.slice(2, 4)] ?? null;
-  const levelDigit = cleaned.slice(4, 5);
+  const facultyCode = CMU_FACULTY_ID_MAP[prefix5.slice(2, 4)] ?? null;
+  const levelDigit = prefix5.slice(4, 5);
   let yearLevel: YearLevelCode;
 
   if (levelDigit === "2" || levelDigit === "3" || levelDigit === "4" || levelDigit === "5") {

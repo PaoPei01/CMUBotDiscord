@@ -385,3 +385,31 @@ export async function createForumThread({
   const created: { id: string } = await response.json();
   return { id: created.id };
 }
+
+export async function archiveThreadChannel({
+  botToken,
+  threadId
+}: {
+  botToken: string;
+  threadId: string;
+}): Promise<boolean> {
+  const response = await fetch(`${DISCORD_API_BASE}/channels/${threadId}`, {
+    body: JSON.stringify({
+      archived: true,
+      locked: false
+    }),
+    headers: {
+      Authorization: `Bot ${botToken}`,
+      "Content-Type": "application/json"
+    },
+    method: "PATCH"
+  });
+
+  if (response.status === 404 || response.status === 400) {
+    return false;
+  }
+  if (!response.ok) {
+    throw new Error(`Failed to archive thread ${threadId} (status ${response.status})`);
+  }
+  return true;
+}

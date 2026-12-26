@@ -406,6 +406,81 @@ const commands: DiscordCommand[] = [
       }
     ],
     type: 1
+  },
+  {
+    description: "เริ่มจับเวลาอ่านหนังสือ Pomodoro (25/5 หรือ 50/10) พร้อมแจ้งเตือนในห้อง",
+    name: "study",
+    options: [
+      {
+        choices: [
+          { name: "🍅 25 / 5 นาที (มาตรฐาน)", value: "25_5" },
+          { name: "🔥 50 / 10 นาที (โฟกัสยาว)", value: "50_10" },
+          { name: "📘 45 / 15 นาที (สมดุล)", value: "45_15" },
+          { name: "⚡ 15 / 5 นาที (สปรินต์สั้น)", value: "15_5" }
+        ],
+        description: "เลือกช่วงเวลาโฟกัส / พักผ่อน",
+        name: "preset",
+        required: false,
+        type: 3
+      },
+      {
+        description: "หัวข้อหรือวิชาที่กำลังอ่าน (ไม่บังคับ)",
+        name: "topic",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
+  },
+  {
+    description: "โพสต์หาเพื่อนติว / หาตี้เล่นเกม / แชร์รถแดง แบบตั้งเวลาหมดอายุอัตโนมัติ",
+    name: "lfg",
+    options: [
+      {
+        choices: [
+          { name: "📚 หาเพื่อนติว / อ่านหนังสือ", value: "study" },
+          { name: "🎮 หาตี้เล่นเกม", value: "game" },
+          { name: "🚐 แชร์รถแดง / เดินทาง", value: "ride" },
+          { name: "✨ ทำกิจกรรม / กินข้าว", value: "activity" }
+        ],
+        description: "หมวดหมู่ที่ต้องการหาเพื่อน",
+        name: "type",
+        required: true,
+        type: 3
+      },
+      {
+        description: "หัวข้อ เช่น ติวแคล1 ห้องสมุด / ลง Valorant แรงค์",
+        name: "title",
+        required: true,
+        type: 3
+      },
+      {
+        description: "จำนวนคนรวมผู้สร้างโพสต์ (2–20 คน, ค่าเริ่มต้น 4)",
+        name: "slots",
+        required: false,
+        type: 4
+      },
+      {
+        choices: [
+          { name: "1 ชั่วโมง", value: "1" },
+          { name: "2 ชั่วโมง", value: "2" },
+          { name: "4 ชั่วโมง (ค่าเริ่มต้น)", value: "4" },
+          { name: "12 ชั่วโมง", value: "12" },
+          { name: "24 ชั่วโมง", value: "24" }
+        ],
+        description: "ระยะเวลาเปิดรับสมัครก่อนปิดอัตโนมัติ",
+        name: "duration",
+        required: false,
+        type: 3
+      },
+      {
+        description: "รายละเอียดเพิ่มเติม เช่น สถานที่/เวลา/แรงค์",
+        name: "note",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
   }
 ];
 

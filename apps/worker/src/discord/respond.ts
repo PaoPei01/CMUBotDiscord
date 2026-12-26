@@ -64,7 +64,7 @@ export async function editOriginalInteractionResponse({
   applicationId: string;
   payload: DiscordWebhookPayload;
   token: string;
-}): Promise<void> {
+}): Promise<{ id?: string }> {
   const response = await fetch(
     `https://discord.com/api/v10/webhooks/${applicationId}/${token}/messages/@original`,
     {
@@ -78,5 +78,11 @@ export async function editOriginalInteractionResponse({
 
   if (!response.ok) {
     throw new Error(`Discord original response edit failed with status ${response.status}`);
+  }
+
+  try {
+    return (await response.json()) as { id?: string };
+  } catch {
+    return {};
   }
 }

@@ -66,6 +66,7 @@ export type DiscordEmbed = {
 
 export type DiscordButtonComponent = {
   custom_id?: string;
+  disabled?: boolean;
   label: string;
   style: number;
   type: 2;

@@ -8,6 +8,7 @@ import { createLogger } from "@campus-qa/shared";
 import { loadConfig, naturalQaConfig, tempVoiceConfig } from "./config.js";
 import { createDiscordClient } from "./services/discordClient.js";
 import { createSupabaseGuildOpsStore } from "./services/guildOps.js";
+import { createSupabaseStudyTimerStore } from "./services/studyTimerPoller.js";
 import { createSupabaseTempVoiceStore } from "./services/tempVoiceStore.js";
 
 const config = loadConfig();
@@ -19,6 +20,10 @@ const tempVoiceStore = createSupabaseTempVoiceStore({
   supabaseUrl: config.SUPABASE_URL
 });
 const guildOpsStore = createSupabaseGuildOpsStore({
+  serviceRoleKey: config.SUPABASE_SERVICE_ROLE_KEY,
+  supabaseUrl: config.SUPABASE_URL
+});
+const studyTimerStore = createSupabaseStudyTimerStore({
   serviceRoleKey: config.SUPABASE_SERVICE_ROLE_KEY,
   supabaseUrl: config.SUPABASE_URL
 });
@@ -57,7 +62,8 @@ const client = createDiscordClient(
       welcomeChannelId: config.WELCOME_CHANNEL_ID?.trim() || null
     },
     store: guildOpsStore
-  }
+  },
+  { store: studyTimerStore }
 );
 
 const port = Number(config.PORT) || 8080;

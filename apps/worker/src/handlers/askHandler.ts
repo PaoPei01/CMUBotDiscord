@@ -8,10 +8,25 @@ import { editOriginalInteractionResponse } from "../discord/respond.js";
 import type { DiscordInteraction } from "../discord/types.js";
 import { formatAnswerEmbed, formatNotFoundEmbed } from "../discord/formatAnswerEmbed.js";
 import { composeWorkerAnswer } from "../services/aiComposer.js";
+import { ASK_MAX_REQUESTS_PER_WINDOW, checkUserAskRateLimit } from "../services/askRateLimit.js";
 import { buildCalendarEmbed, listUpcomingAcademicEvents } from "../services/calendarService.js";
 import { attachEphemeralHint } from "../services/channelGuard.js";
 import { searchKnowledge, logQuestion } from "../services/knowledgeSearch.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
+
+const ADMINISTRATOR_BIT = 0x8n;
+
+function hasAdminBit(interaction: DiscordInteraction): boolean {
+  const raw = interaction.member?.permissions;
+  if (!raw) {
+    return false;
+  }
+  try {
+    return (BigInt(raw) & ADMINISTRATOR_BIT) === ADMINISTRATOR_BIT;
+  } catch {
+    return false;
+  }
+}
 
 function optionValue(interaction: DiscordInteraction, name: string): string | null {
   const option = interaction.data?.options?.find((candidate) => candidate.name === name);
@@ -68,6 +83,21 @@ export async function handleAskInteraction(
   }
 
   try {
+    const callerId = discordUserId(interaction);
+    if (callerId && !hasAdminBit(interaction)) {
+      const rateLimit = await checkUserAskRateLimit(supabase, callerId);
+      if (!rateLimit.allowed) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: `⏳ ใจเย็น ๆ นะครับ พี่ช้างน้อยขอพักหายใจสัก **${rateLimit.retryAfterSeconds} วินาที** (ถามได้สูงสุด ${ASK_MAX_REQUESTS_PER_WINDOW} ครั้งใน 5 นาที เพื่อแบ่งโควต้า AI ให้เพื่อน ๆ ในเซิร์ฟเวอร์ด้วยครับ)`
+          },
+          token: interaction.token
+        });
+        return;
+      }
+    }
+
     const result = await searchKnowledge(supabase, question, {
       apiKey: env.GEMINI_API_KEY,
       modelName: env.EMBEDDING_MODEL

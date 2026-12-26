@@ -19,12 +19,17 @@ import {
   handleVoiceStateUpdate,
   type TempVoiceDeps
 } from "./tempVoiceManager.js";
+import {
+  startStudyTimerPoller,
+  type StudyTimerStore
+} from "./studyTimerPoller.js";
 
 export function createDiscordClient(
   context: BotContext,
   naturalQaConfig: NaturalQaRuntimeConfig,
   tempVoice?: { deps: TempVoiceDeps; guildId: string },
-  guildOps?: { config: GuildOpsChannelConfig; store: GuildOpsStore }
+  guildOps?: { config: GuildOpsChannelConfig; store: GuildOpsStore },
+  studyTimer?: { store: StudyTimerStore }
 ): Client {
   const client = new Client({
     intents: [
@@ -76,6 +81,13 @@ export function createDiscordClient(
         tempVoice.deps.store,
         context.logger
       );
+    }
+    if (studyTimer) {
+      startStudyTimerPoller({
+        client,
+        logger: context.logger,
+        store: studyTimer.store
+      });
     }
   });
 

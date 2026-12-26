@@ -19,6 +19,11 @@ import {
 import { handleEatCommand, handleEatComponent } from "./handlers/eatHandler.js";
 import { handleFeedbackInteraction } from "./handlers/feedbackHandler.js";
 import { handleGpaCommand } from "./handlers/gpaHandler.js";
+import {
+  handleLfgCommandAsync,
+  handleLfgComponentAsync,
+  runLfgExpiryCron
+} from "./handlers/lfgHandler.js";
 import { handlePm25Interaction } from "./handlers/pm25Handler.js";
 import { handleSalapaoCommand, handleSalapaoComponent } from "./handlers/salapaoHandler.js";
 import { handleSalapaoWebhook } from "./handlers/salapaoWebhookHandler.js";
@@ -28,6 +33,10 @@ import {
   handleSheetSearchAsync
 } from "./handlers/sheetHandler.js";
 import { handleSplitCommand } from "./handlers/splitHandler.js";
+import {
+  handleStudyCommandAsync,
+  handleStudyComponentAsync
+} from "./handlers/studyHandler.js";
 import {
   handleVocabCommandAsync,
   handleVocabComponentAsync,
@@ -64,6 +73,7 @@ import {
 import { runDailyCalendarReminderCron } from "./services/calendarService.js";
 import { evaluateChannelGuard } from "./services/channelGuard.js";
 import { runGatewayKeepAliveCron } from "./services/gatewayKeepAliveService.js";
+import { runPartnerListingArchiveCron } from "./services/partnerArchiveService.js";
 import { runDailyPm25Cron } from "./services/pm25Service.js";
 import { runWeeklyDigestCron } from "./services/weeklyDigestService.js";
 import { runAnnualYearPromotionCron } from "./services/yearLevelService.js";
@@ -290,6 +300,16 @@ export default {
       return deferredDiscordResponse();
     }
 
+    if (interaction.type === 2 && interaction.data?.name === "lfg") {
+      ctx.waitUntil(handleLfgCommandAsync(interaction, env));
+      return deferredDiscordResponse(false);
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "study") {
+      ctx.waitUntil(handleStudyCommandAsync(interaction, env));
+      return deferredDiscordResponse(false);
+    }
+
     if (interaction.type === 3) {
       const customId = interaction.data?.custom_id ?? "";
       if (customId.startsWith("verify:")) {
@@ -377,6 +397,16 @@ export default {
         return buildReviewModalResponse(code || undefined);
       }
 
+      if (customId.startsWith("lfg:")) {
+        ctx.waitUntil(handleLfgComponentAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
+      if (customId.startsWith("study:")) {
+        ctx.waitUntil(handleStudyComponentAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
       return handleFeedbackInteraction(interaction, env);
     }
 
@@ -423,13 +453,20 @@ export default {
 
   scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): void {
     if (controller.cron === "*/10 * * * *") {
-      ctx.waitUntil(runGatewayKeepAliveCron(env));
+      ctx.waitUntil(
+        Promise.allSettled([
+          runGatewayKeepAliveCron(env),
+          runLfgExpiryCron(env)
+        ])
+      );
       return;
     }
 
     ctx.waitUntil(
       Promise.allSettled([
         runGatewayKeepAliveCron(env),
+        runLfgExpiryCron(env),
+        runPartnerListingArchiveCron(env),
         runDailyPm25Cron(env),
         runAnnualYearPromotionCron(env),
         runDailyCalendarReminderCron(env),

@@ -362,6 +362,8 @@ describe("handleYearCommandAsync and verify:select_year", () => {
           { status: 200 }
         )
       )
+      // 3. consumeOtpRecord
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: "otp-cu" }]), { status: 200 }))
       .mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -433,7 +435,7 @@ describe("handleYearCommandAsync and verify:select_year", () => {
         )
       )
       // 3. consumeOtpRecord
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: "otp-9" }]), { status: 200 }))
       // 4. getFacultyByCode("ENG")
       .mockResolvedValueOnce(
         new Response(
@@ -565,6 +567,8 @@ describe("handleYearCommandAsync and verify:select_year", () => {
           { status: 200 }
         )
       )
+      // 3. consumeOtpRecord
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: "otp-cu" }]), { status: 200 }))
       .mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
 

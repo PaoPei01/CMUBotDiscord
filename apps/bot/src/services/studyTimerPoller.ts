@@ -49,6 +49,30 @@ export type StudyTimerStore = {
   ) => Promise<void>;
 };
 
+function formatParticipantsValue(participantIds: string[], maxLen = 900): string {
+  const rendered: string[] = [];
+  let length = 0;
+  for (let i = 0; i < participantIds.length; i += 1) {
+    const token = `<@${participantIds[i]}>`;
+    const added = rendered.length === 0 ? token.length : token.length + 2;
+    if (length + added > maxLen) {
+      const remaining = participantIds.length - i;
+      rendered.push(`… และอีก ${remaining} คน`);
+      break;
+    }
+    rendered.push(token);
+    length += added;
+  }
+  return rendered.join(", ");
+}
+
+function truncateAlertMessage(text: string, maxLen = 1900): string {
+  if (text.length <= maxLen) {
+    return text;
+  }
+  return `${text.slice(0, maxLen - 20)}… (ครบเวลาแล้ว!)`;
+}
+
 export function computeNextStudyTransition(
   session: StudySessionRow,
   nowMs: number = Date.now()
@@ -149,7 +173,7 @@ function buildUpdatedEmbedPayload(session: StudySessionRow, transition: StudyTra
           {
             inline: false,
             name: `ผู้ร่วมอ่าน (${participants.length} คน)`,
-            value: participants.map((id) => `<@${id}>`).join(", ")
+            value: formatParticipantsValue(participants)
           }
         ],
         footer: {
@@ -223,7 +247,7 @@ export async function pollDueStudySessions({
         }
       }
 
-      await channel.send({ content: transition.alertMessage });
+      await channel.send({ content: truncateAlertMessage(transition.alertMessage) });
       notifiedCount += 1;
     } catch (error) {
       logger.warn(
@@ -299,48 +323,17 @@ export function createSupabaseStudyTimerStore({
         return;
       }
 
-      const idList = uniqueIds.map((id) => encodeURIComponent(id)).join(",");
-      const existingRes = await fetch(
-        `${baseUrl}/rest/v1/study_stats?guild_id=eq.${encodeURIComponent(guildId)}&discord_user_id=in.(${idList})&select=discord_user_id,total_minutes,completed_rounds`,
-        { headers, method: "GET" }
-      );
-      if (!existingRes.ok) {
-        throw new Error(`Failed to fetch existing study stats (${existingRes.status})`);
-      }
-
-      const existingRows = (await existingRes.json()) as Array<{
-        completed_rounds: number;
-        discord_user_id: string;
-        total_minutes: number;
-      }>;
-      const existingMap = new Map(existingRows.map((row) => [row.discord_user_id, row]));
-      const nowIso = new Date().toISOString();
-
-      const upsertPayload = uniqueIds.map((userId) => {
-        const prev = existingMap.get(userId);
-        return {
-          completed_rounds: (prev?.completed_rounds ?? 0) + 1,
-          discord_user_id: userId,
-          guild_id: guildId,
-          last_studied_at: nowIso,
-          total_minutes: (prev?.total_minutes ?? 0) + focusMinutes,
-          updated_at: nowIso
-        };
+      const rpcRes = await fetch(`${baseUrl}/rest/v1/rpc/increment_study_stats`, {
+        body: JSON.stringify({
+          p_guild_id: guildId,
+          p_minutes: focusMinutes,
+          p_user_ids: uniqueIds
+        }),
+        headers,
+        method: "POST"
       });
-
-      const upsertRes = await fetch(
-        `${baseUrl}/rest/v1/study_stats?on_conflict=guild_id,discord_user_id`,
-        {
-          body: JSON.stringify(upsertPayload),
-          headers: {
-            ...headers,
-            Prefer: "resolution=merge-duplicates,return=minimal"
-          },
-          method: "POST"
-        }
-      );
-      if (!upsertRes.ok) {
-        throw new Error(`Failed to upsert study stats (${upsertRes.status})`);
+      if (!rpcRes.ok) {
+        throw new Error(`Failed to increment study stats via RPC (${rpcRes.status})`);
       }
     }
   };
@@ -358,7 +351,7 @@ export function startStudyTimerPoller({
   store: StudyTimerStore;
 }): NodeJS.Timeout {
   let inFlight = false;
-  const timer = setInterval(() => {
+  const runTick = () => {
     if (inFlight || !client.isReady()) {
       return;
     }
@@ -373,8 +366,13 @@ export function startStudyTimerPoller({
       .finally(() => {
         inFlight = false;
       });
-  }, intervalMs);
+  };
 
+  // Run an initial check shortly after startup so sessions due during restart aren't delayed 30s
+  const bootTimer = setTimeout(runTick, 2_000);
+  bootTimer.unref();
+
+  const timer = setInterval(runTick, intervalMs);
   timer.unref();
   logger.info({ intervalMs }, "Study timer poller started");
   return timer;

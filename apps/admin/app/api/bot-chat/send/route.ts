@@ -4,6 +4,7 @@ import { getAdminSession } from "../../../lib/auth";
 
 const DISCORD_API_BASE = "https://discord.com/api/v10";
 const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB serverless safe limit
+const DEFAULT_GUILD_ID = process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
 
 type LinkButtonInput = {
   label: string;
@@ -26,9 +27,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "DISCORD_BOT_TOKEN is not configured" }, { status: 500 });
   }
 
+  const originHeader = request.headers.get("origin");
+  if (originHeader) {
+    try {
+      const originHost = new URL(originHeader).host;
+      if (originHost !== request.nextUrl.host && originHost !== "cmu-bot-discord-admin.vercel.app") {
+        return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+    }
+  }
+
   const formData = await request.formData();
   const channelId = readFormString(formData, "channelId").trim();
   const content = readFormString(formData, "content");
+  if (content.length > 2000) {
+    return NextResponse.json({ error: "Message content exceeds 2000 characters" }, { status: 400 });
+  }
   const replyToId = readFormString(formData, "replyToId").trim();
   const autoPin = formData.get("autoPin") === "true";
   const isForumThread = formData.get("isForumThread") === "true";
@@ -47,6 +63,17 @@ export async function POST(request: NextRequest) {
 
   if (!channelId || !/^\d{10,25}$/u.test(channelId)) {
     return NextResponse.json({ error: "Invalid channelId" }, { status: 400 });
+  }
+
+  const channelCheckRes = await fetch(`${DISCORD_API_BASE}/channels/${channelId}`, {
+    headers: { Authorization: `Bot ${botToken}` }
+  });
+  if (!channelCheckRes.ok) {
+    return NextResponse.json({ error: "Target channel not accessible" }, { status: 400 });
+  }
+  const channelInfo = (await channelCheckRes.json()) as { guild_id?: string };
+  if (channelInfo.guild_id !== DEFAULT_GUILD_ID) {
+    return NextResponse.json({ error: "Channel does not belong to configured guild" }, { status: 403 });
   }
 
   const hasEmbed = Boolean(embedTitle || embedDescription || embedImageUrl);

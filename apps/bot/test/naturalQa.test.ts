@@ -1,6 +1,6 @@
 import type { DatabaseServiceClient, NewQuestionLog } from "@campus-qa/database";
 import type { SearchResult } from "@campus-qa/knowledge";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NaturalQaRuntimeConfig } from "../src/config.js";
 import {
@@ -9,8 +9,13 @@ import {
   NATURAL_QA_HELP_RESPONSE,
   NATURAL_QA_SCOPE_RESPONSE,
   NATURAL_QA_THANKS_RESPONSE,
+  resetNaturalQaRateLimitForTests,
   type NaturalQaMessage
 } from "../src/services/naturalQa.js";
+
+beforeEach(() => {
+  resetNaturalQaRateLimitForTests();
+});
 
 const source = {
   createdAt: "2026-06-02T00:00:00Z",

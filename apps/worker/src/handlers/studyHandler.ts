@@ -147,6 +147,23 @@ export async function handleStudyRankAsync(
   }
 }
 
+function formatParticipantsValue(participantIds: string[], maxLen = 900): string {
+  const rendered: string[] = [];
+  let length = 0;
+  for (let i = 0; i < participantIds.length; i += 1) {
+    const token = `<@${participantIds[i]}>`;
+    const added = rendered.length === 0 ? token.length : token.length + 2;
+    if (length + added > maxLen) {
+      const remaining = participantIds.length - i;
+      rendered.push(`… และอีก ${remaining} คน`);
+      break;
+    }
+    rendered.push(token);
+    length += added;
+  }
+  return rendered.join(", ");
+}
+
 export function buildStudyMessagePayload(session: StudySessionRow): DiscordWebhookPayload {
   const participants =
     session.participant_ids.length > 0 ? session.participant_ids : [session.host_user_id];
@@ -185,7 +202,7 @@ export function buildStudyMessagePayload(session: StudySessionRow): DiscordWebho
       {
         inline: false,
         name: `ผู้ร่วมอ่าน (${participants.length} คน)`,
-        value: participants.map((id) => `<@${id}>`).join(", ")
+        value: formatParticipantsValue(participants)
       }
     ],
     footer: { text: "Hello CMU • Pomodoro Study Timer (ใช้ /study ในห้องเสียง Study หรือห้องแชทได้)" },

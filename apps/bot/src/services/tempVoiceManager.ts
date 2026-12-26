@@ -38,6 +38,8 @@ export function resolveTriggerMode(
   return null;
 }
 
+const creatingTempVoiceUsers = new Set<string>();
+
 export async function handleVoiceStateUpdate(
   oldState: VoiceState,
   newState: VoiceState,
@@ -70,6 +72,12 @@ export async function handleVoiceStateUpdate(
   if (!newState.channelId || newState.channelId === oldState.channelId || !newState.member) {
     return;
   }
+
+  const userKey = `${guildId}:${newState.member.id}`;
+  if (creatingTempVoiceUsers.has(userKey)) {
+    return;
+  }
+  creatingTempVoiceUsers.add(userKey);
 
   try {
     const dbConfig = await store.getGuildTempVoiceConfig(guildId);
@@ -140,8 +148,8 @@ export async function handleVoiceStateUpdate(
           allow: [
             PermissionFlagsBits.ViewChannel,
             PermissionFlagsBits.Connect,
-            PermissionFlagsBits.ManageChannels,
-            PermissionFlagsBits.MoveMembers
+            PermissionFlagsBits.Speak,
+            PermissionFlagsBits.Stream
           ],
           id: newState.member.id
         }
@@ -151,19 +159,31 @@ export async function handleVoiceStateUpdate(
     });
 
     try {
+      await store.insertTempVoiceChannel({
+        channelId: created.id,
+        guildId,
+        mode,
+        ownerId: newState.member.id,
+        userLimit
+      });
+    } catch (insertError) {
+      await created.delete("Failed to persist temporary voice channel").catch(() => {});
+      throw insertError;
+    }
+
+    try {
       await newState.member.voice.setChannel(created);
     } catch (moveError) {
       await created.delete("Failed to move creator into temporary voice channel").catch(() => {});
+      await store.deleteTempVoiceChannel(created.id).catch(() => {});
       throw moveError;
     }
 
-    await store.insertTempVoiceChannel({
-      channelId: created.id,
-      guildId,
-      mode,
-      ownerId: newState.member.id,
-      userLimit
-    });
+    if (created.members.size === 0) {
+      await created.delete("Creator left before temp voice setup finished").catch(() => {});
+      await store.deleteTempVoiceChannel(created.id).catch(() => {});
+      return;
+    }
 
     logger.info(
       { channelId: created.id, guildId, mode, ownerId: newState.member.id },
@@ -174,6 +194,8 @@ export async function handleVoiceStateUpdate(
       { channelId: newState.channelId, error, guildId },
       "Failed to create temporary voice channel"
     );
+  } finally {
+    creatingTempVoiceUsers.delete(userKey);
   }
 }
 

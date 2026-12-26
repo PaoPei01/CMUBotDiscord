@@ -97,7 +97,7 @@ export function buildReviewModalResponse(prefillCode?: string): Response {
         components: [
           {
             custom_id: "review_text",
-            label: "รีวิว แนวข้อสอบ งานกลุ่ม (โพสต์ไม่ระบุชื่อ 🔒)",
+            label: "รีวิว/แนวข้อสอบ/งานกลุ่ม (ไม่ระบุชื่อ)",
             max_length: 700,
             placeholder: "เล่าประสบการณ์เรียน, ภาระงาน, เช็กชื่อ, สอบยากไหม...",
             required: true,
@@ -124,7 +124,7 @@ export function buildCourseReviewSummaryPayload(
       color: 0x7c3aed,
       description: query
         ? `ยังไม่มีรีวิวสำหรับวิชา \`${query}\` ครับ — เป็นรุ่นพี่คนแรกที่แชร์ประสบการณ์ช่วยน้อง ๆ ได้เลย!`
-        : "ยังไม่มีรีวิววิชาเลือกเสรีในระบบตอนนี้ครับ กดปุ่มด้านล่างเพื่อเขียนรีวิวแรกได้เลย (เฉพาะ **Dek CMU** เท่านั้นและไม่เปิดเผยตัวตน 🔒)",
+        : "ยังไม่มีรีวิววิชาเลือกเสรีในระบบตอนนี้ครับ กดปุ่มด้านล่างเพื่อเขียนรีวิวแรกได้เลย (เฉพาะ **Dek CMU** เท่านั้นและไม่เปิดเผยตัวตน🔒)",
       fields: [],
       footer: { text: "รีวิวแบบไม่ระบุตัวตน • ยืนยันสิทธิ์จาก Dek CMU จริง" },
       title: "⭐ รีวิววิชาเลือกเสรี / GE มช."
@@ -260,8 +260,20 @@ export async function handleReviewModalSubmitAsync(
       });
       return;
     }
-  } catch {
-    // Allow graceful error check below
+  } catch (error) {
+    console.error("Course review verification check failed", {
+      error: error instanceof Error ? error.message : String(error),
+      guildId,
+      userId
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: {
+        content: "❌ ระบบตรวจสอบสิทธิ์ Dek CMU ไม่สามารถเชื่อมต่อได้ชั่วคราว กรุณาลองส่งใหม่อีกครั้งนะครับ"
+      },
+      token: interaction.token
+    });
+    return;
   }
 
   const courseCode = getModalValue(interaction, "course_code").replace(/\s+/gu, "");

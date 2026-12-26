@@ -122,11 +122,23 @@ export async function handleRolePanelCommandAsync(
       return;
     }
 
-    await editOriginalInteractionResponse({
+    const posted = await editOriginalInteractionResponse({
       applicationId: interaction.application_id,
       payload: buildRolePanelPayload(panel),
       token: interaction.token
     });
+
+    if (posted.id && interaction.channel_id) {
+      await supabase.request(`role_panels?id=eq.${encodeURIComponent(panel.id)}`, {
+        body: JSON.stringify({
+          channel_id: interaction.channel_id,
+          message_id: posted.id,
+          updated_at: new Date().toISOString()
+        }),
+        headers: { Prefer: "return=minimal" },
+        method: "PATCH"
+      });
+    }
   } catch (error) {
     console.error("role-panel command error", {
       error: error instanceof Error ? error.message : String(error),
@@ -226,21 +238,30 @@ export async function handleRolePanelSelectAsync(
       selectedRoleIds
     });
 
+    const failedRoles: string[] = [];
     for (const roleId of toAdd) {
-      await addGuildMemberRole({
-        botToken: env.DISCORD_BOT_TOKEN,
-        guildId,
-        roleId,
-        userId
-      });
+      try {
+        await addGuildMemberRole({
+          botToken: env.DISCORD_BOT_TOKEN,
+          guildId,
+          roleId,
+          userId
+        });
+      } catch {
+        failedRoles.push(`<@&${roleId}>`);
+      }
     }
     for (const roleId of toRemove) {
-      await removeGuildMemberRole({
-        botToken: env.DISCORD_BOT_TOKEN,
-        guildId,
-        roleId,
-        userId
-      });
+      try {
+        await removeGuildMemberRole({
+          botToken: env.DISCORD_BOT_TOKEN,
+          guildId,
+          roleId,
+          userId
+        });
+      } catch {
+        failedRoles.push(`<@&${roleId}>`);
+      }
     }
 
     if (toAdd.length === 0 && toRemove.length === 0) {
@@ -252,7 +273,21 @@ export async function handleRolePanelSelectAsync(
       return;
     }
 
+    if (failedRoles.length > 0 && failedRoles.length === toAdd.length + toRemove.length) {
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          content: `⚠️ ไม่สามารถจัดการยศ ${failedRoles.join(", ")} ได้ในขณะนี้ (บอทอาจมียศต่ำกว่ายศเป้าหมาย) กรุณาแจ้งแอดมินตรวจสอบครับ`
+        },
+        token: interaction.token
+      });
+      return;
+    }
+
     const lines: string[] = ["✅ อัปเดตยศเรียบร้อยแล้วครับ:"];
+    if (failedRoles.length > 0) {
+      lines.push(`⚠️ ยศที่ปรับไม่สำเร็จ (กรุณาแจ้งแอดมิน): ${failedRoles.join(", ")}`);
+    }
     if (toAdd.length > 0) {
       lines.push(`• เพิ่ม: ${toAdd.map((id) => `<@&${id}>`).join(", ")}`);
     }

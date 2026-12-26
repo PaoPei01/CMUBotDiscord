@@ -213,6 +213,14 @@ export function buildFeedbackModalResponse(defaultCategory?: string): Response {
   });
 }
 
+async function computeSubmitterHash(userId: string, guildId: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`feedback:${guildId}:${userId}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export async function handleCommunityFeedbackModalAsync(
   interaction: DiscordInteraction,
   env: WorkerEnv,
@@ -230,18 +238,43 @@ export async function handleCommunityFeedbackModalAsync(
   }
 
   const callerId = getUserId(interaction);
-  if (callerId && !hasAdminBit(interaction)) {
-    const existing = feedbackTimestampsByUser.get(callerId) ?? [];
-    const rate = evaluateFeedbackRateLimit(existing, nowMs);
-    if (!rate.allowed) {
-      await editOriginalInteractionResponse({
-        applicationId: interaction.application_id,
-        payload: {
-          content: `⏳ ส่งฟีดแบคถี่เกินไปครับ กรุณารออีก **${rate.retryAfterSeconds} วินาที** แล้วค่อยส่งใหม่อีกครั้งนะครับ`
-        },
-        token: interaction.token
-      });
-      return;
+  const submitterHash = callerId ? await computeSubmitterHash(callerId, guildId) : null;
+  const supabase = createSupabaseClient(env);
+
+  if (callerId && submitterHash && !hasAdminBit(interaction)) {
+    try {
+      const windowStartIso = new Date(nowMs - FEEDBACK_WINDOW_SECONDS * 1000).toISOString();
+      const recentRows = await supabase.request<Array<{ created_at: string }>>(
+        `community_feedback?submitter_hash=eq.${encodeURIComponent(submitterHash)}&created_at=gte.${encodeURIComponent(windowStartIso)}&select=created_at&order=created_at.desc&limit=5`
+      );
+      const recentMs = recentRows
+        .map((row) => Date.parse(row.created_at))
+        .filter((ms) => Number.isFinite(ms));
+      const rate = evaluateFeedbackRateLimit(recentMs, nowMs);
+      if (!rate.allowed) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: `⏳ ส่งฟีดแบคถี่เกินไปครับ กรุณารออีก **${rate.retryAfterSeconds} วินาที** แล้วค่อยส่งใหม่อีกครั้งนะครับ`
+          },
+          token: interaction.token
+        });
+        return;
+      }
+    } catch {
+      // Fallback to in-memory limiter if DB rate check fails
+      const existing = feedbackTimestampsByUser.get(callerId) ?? [];
+      const rate = evaluateFeedbackRateLimit(existing, nowMs);
+      if (!rate.allowed) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: `⏳ ส่งฟีดแบคถี่เกินไปครับ กรุณารออีก **${rate.retryAfterSeconds} วินาที** แล้วค่อยส่งใหม่อีกครั้งนะครับ`
+          },
+          token: interaction.token
+        });
+        return;
+      }
     }
   }
 
@@ -250,8 +283,6 @@ export async function handleCommunityFeedbackModalAsync(
   const isAnonymous = parseAnonymousFlag(getModalValue(interaction, "anonymous"));
   const userId = isAnonymous ? null : callerId;
   const message = rawMessage.slice(0, 1000);
-
-  const supabase = createSupabaseClient(env);
 
   try {
     await supabase.request("community_feedback", {
@@ -262,7 +293,8 @@ export async function handleCommunityFeedbackModalAsync(
         is_anonymous: isAnonymous,
         message,
         rating,
-        status: "new"
+        status: "new",
+        submitter_hash: submitterHash
       }),
       headers: { Prefer: "return=minimal" },
       method: "POST"

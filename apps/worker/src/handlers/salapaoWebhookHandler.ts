@@ -78,10 +78,36 @@ export async function handleSalapaoWebhook(
     ? env.SALAPAO_SHEET_FORUM_ID?.trim() || DEFAULT_SHEET_FORUM_ID
     : env.SALAPAO_DORM_FORUM_ID?.trim() || DEFAULT_DORM_FORUM_ID;
   const safeUrl = body.url && /^https?:\/\//iu.test(body.url) ? body.url : null;
+  const externalId = body.external_id?.trim() || null;
   const priceThb =
     typeof body.price_thb === "number" && Number.isFinite(body.price_thb) && body.price_thb >= 0
       ? body.price_thb
       : null;
+
+  const supabase = createSupabaseClient(env);
+
+  if (externalId) {
+    try {
+      const existing = await supabase.request<Array<{ forum_thread_id: string | null }>>(
+        `partner_listings?guild_id=eq.${encodeURIComponent(guildId)}&external_id=eq.${encodeURIComponent(externalId)}&select=forum_thread_id&limit=1`
+      );
+      if (existing[0]) {
+        return new Response(
+          JSON.stringify({
+            deduplicated: true,
+            ok: true,
+            threadId: existing[0].forum_thread_id
+          }),
+          { headers: { "Content-Type": "application/json" }, status: 200 }
+        );
+      }
+    } catch (error) {
+      console.warn("Salapao webhook idempotency check failed", {
+        error: error instanceof Error ? error.message : String(error),
+        externalId
+      });
+    }
+  }
 
   let threadId: string | null = null;
   if (env.DISCORD_BOT_TOKEN) {
@@ -92,7 +118,7 @@ export async function handleSalapaoWebhook(
         {
           inline: true,
           name: "แหล่งที่มา",
-          value: isSheet ? "📚 **PaoLearn (Official Feed)**" : "🏠 **ประกาศห้องว่าง (Partner Feed)**"
+          value: isSheet ? "📚 **PaoLearn (Official Feed)**" : "🏠 **PaoTown / Partner Feed**"
         },
         {
           inline: true,
@@ -106,7 +132,7 @@ export async function handleSalapaoWebhook(
         }
       ],
       footer: { text: "Auto-Feed • SALAPAO STUDIO × Hello CMU" },
-      title: isSheet ? `📚 ชีทใหม่: ${body.title}` : `🏠 หอว่างใหม่: ${body.title}`
+      title: (isSheet ? `📚 ชีทใหม่: ${body.title}` : `🏠 หอว่างใหม่: ${body.title}`).slice(0, 250)
     };
 
     const components: DiscordActionRowComponent[] | undefined = safeUrl
@@ -136,29 +162,34 @@ export async function handleSalapaoWebhook(
   }
 
   try {
-    const supabase = createSupabaseClient(env);
     await supabase.request("partner_listings", {
       body: JSON.stringify({
         category: body.category ?? "other",
         course_code: body.course_code ?? null,
         description: body.description ?? "",
-        external_id: body.external_id ?? null,
+        external_id: externalId,
         forum_thread_id: threadId,
         guild_id: guildId,
         is_verified_cmu: true,
         listing_type: isSheet ? "sheet" : "dorm",
         price_thb: priceThb,
-        source: isSheet ? "paolearn" : "partner_feed",
+        source: isSheet ? "paolearn" : "paotown",
         status: "active",
         sub_type: isSheet ? (priceThb === 0 ? "free" : "sell") : "vacant",
-        title: body.title.trim(),
+        title: body.title.trim().slice(0, 200),
         url: safeUrl
       }),
       headers: { Prefer: "return=minimal" },
       method: "POST"
     });
-  } catch {
-    // Graceful fallback if migration not yet applied
+  } catch (error) {
+    console.error("Salapao webhook failed to persist partner listing", {
+      error: error instanceof Error ? error.message : String(error),
+      event: body.event,
+      externalId,
+      guildId,
+      threadId
+    });
   }
 
   return new Response(JSON.stringify({ ok: true, threadId }), {

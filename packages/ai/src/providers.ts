@@ -116,7 +116,8 @@ export class GeminiProvider implements AIProvider {
         headers: {
           "Content-Type": "application/json"
         },
-        method: "POST"
+        method: "POST",
+        signal: AbortSignal.timeout(15_000)
       }
     );
     const data = await readJsonResponse<GeminiResponse>(response);
@@ -156,7 +157,8 @@ export class GroqProvider implements AIProvider {
         Authorization: `Bearer ${this.options.apiKey}`,
         "Content-Type": "application/json"
       },
-      method: "POST"
+      method: "POST",
+      signal: AbortSignal.timeout(15_000)
     });
     const data = await readJsonResponse<GroqResponse>(response);
     const rawAnswer = data.choices?.[0]?.message?.content;

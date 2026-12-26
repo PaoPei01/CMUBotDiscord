@@ -68,19 +68,6 @@ export async function getAdminSession(): Promise<AdminSessionPayload | null> {
   return verifyAdminSession(cookieValue, secret);
 }
 
-export function isAdminAuthenticated(): boolean {
-  // Fast synchronous check for presence/format; cryptographic HMAC & exp are enforced by Edge middleware
-  // and full async verification is available via getAdminSession().
-  const cookieValue = cookies().get(ADMIN_COOKIE_NAME)?.value;
-  return Boolean(cookieValue && cookieValue.includes("."));
-}
-
-export function requireAdmin(): void {
-  if (!isAdminAuthenticated()) {
-    redirect("/login");
-  }
-}
-
 export async function requireAdminSession(): Promise<AdminSessionPayload> {
   const session = await getAdminSession();
   if (!session) {

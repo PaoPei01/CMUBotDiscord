@@ -5,6 +5,25 @@ import {
   generateRandomStateHex
 } from "../../../lib/sessionToken";
 
+function resolveAllowedOrigin(request: NextRequest): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/$/u, "");
+  }
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  const allowedHosts = new Set<string>([
+    "cmu-bot-discord-admin.vercel.app",
+    "localhost:3000",
+    "127.0.0.1:3000",
+    ...(vercelUrl ? [vercelUrl] : [])
+  ]);
+  const host = request.nextUrl.host;
+  if (allowedHosts.has(host)) {
+    return request.nextUrl.origin;
+  }
+  return "https://cmu-bot-discord-admin.vercel.app";
+}
+
 export function GET(request: NextRequest) {
   const clientId = process.env.DISCORD_CLIENT_ID?.trim();
   if (!clientId) {
@@ -12,9 +31,7 @@ export function GET(request: NextRequest) {
   }
 
   const state = generateRandomStateHex();
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
-  const origin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : request.nextUrl.origin;
+  const origin = resolveAllowedOrigin(request);
   const redirectUri = `${origin}/api/auth/discord/callback`;
   const params = new URLSearchParams({
     client_id: clientId,

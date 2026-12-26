@@ -349,7 +349,9 @@ export function handleEatComponent(interaction: DiscordInteraction): Response {
   const parts = customId.split(":");
   const zone = normalizeEatZone(parts[2]);
   const budget = normalizeEatBudget(parts[3]);
-  const spot = pickFoodSpot(zone, budget);
+  const currentTitle = interaction.message?.embeds?.[0]?.title ?? "";
+  const excludeName = currentTitle.replace(/^[^\s]+\s+/u, "").trim() || undefined;
+  const spot = pickFoodSpot(zone, budget, excludeName);
 
   return jsonResponse({
     data: buildEatResponsePayload(zone, budget, spot),

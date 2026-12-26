@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits, Options } from "discord.js";
+import { Client, Events, GatewayIntentBits, Options, Partials } from "discord.js";
 
 import { handleInteractionCreate } from "../events/interactionCreate.js";
 import { handleMessageCreate } from "../events/messageCreate.js";
@@ -39,6 +39,7 @@ export function createDiscordClient(
       GatewayIntentBits.GuildVoiceStates,
       GatewayIntentBits.MessageContent
     ],
+    partials: [Partials.Message, Partials.Channel, Partials.GuildMember],
     makeCache: Options.cacheWithLimits({
       ...Options.DefaultMakeCacheSettings,
       AutoModerationRuleManager: 0,

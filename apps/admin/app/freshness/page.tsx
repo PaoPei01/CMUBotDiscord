@@ -96,13 +96,19 @@ export default async function FreshnessPage({
                     </td>
                     <td>
                       <div>
-                        {item.source?.url ? (
-                          <a href={item.source.url} rel="noreferrer" target="_blank">
-                            {item.source.name}
-                          </a>
-                        ) : (
-                          item.source?.name ?? t.common.noSource
-                        )}
+                        {(() => {
+                          const safeUrl =
+                            item.source?.url && /^https?:\/\//iu.test(item.source.url.trim())
+                              ? item.source.url.trim()
+                              : null;
+                          return safeUrl ? (
+                            <a href={safeUrl} rel="noreferrer" target="_blank">
+                              {item.source!.name}
+                            </a>
+                          ) : (
+                            item.source?.name ?? t.common.noSource
+                          );
+                        })()}
                       </div>
                       <div className="sub-meta">
                         {t.freshness.colLastVerified}:{" "}

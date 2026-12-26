@@ -57,11 +57,22 @@ function createAIProvider(env: WorkerEnv): AIProvider | null {
   }
 }
 
-const CALENDAR_QUERY_PATTERN =
-  /(สอบ|มิดเทอม|midterm|ไฟนอล|final|ลงทะเบียน|ถอน\s*w|เปิดเทอม|ปิดเทอม|ปฏิทิน|กำหนดการ|วันหยุด|วันไหน|เมื่อไหร่)/iu;
+const CALENDAR_DATE_PATTERN =
+  /(วันไหน|เมื่อไหร่|กี่โมง|วันที่เท่าไหร่|เปิดเทอม|ปิดเทอม|ปฏิทิน|กำหนดการ|วันหยุด|ช่วงสอบ|สอบมิดเทอม|สอบไฟนอล|midterm|final|ถอน\s*w)/iu;
 
-function isCalendarQuestion(question: string): boolean {
-  return CALENDAR_QUERY_PATTERN.test(question);
+const CALENDAR_EXPLICIT_PATTERN = /(ปฏิทิน|กำหนดการ|วันไหน|เมื่อไหร่|วันที่เท่าไหร่)/iu;
+
+const HOW_TO_EXCLUSION_PATTERN =
+  /(ยังไง|อย่างไร|ทำไง|วิธี|ขั้นตอน|เว็บไหน|ที่ไหน|ระบบไหน|ต้องทำอะไร|กดตรงไหน|ลิงก์)/iu;
+
+export function isCalendarQuestion(question: string): boolean {
+  if (!CALENDAR_DATE_PATTERN.test(question)) {
+    return false;
+  }
+  if (HOW_TO_EXCLUSION_PATTERN.test(question) && !CALENDAR_EXPLICIT_PATTERN.test(question)) {
+    return false;
+  }
+  return true;
 }
 
 export async function handleAskInteraction(

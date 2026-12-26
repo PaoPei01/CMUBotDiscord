@@ -345,12 +345,29 @@ export async function incrementOtpAttempts(
 export async function consumeOtpRecord(
   supabase: SupabaseFetchClient,
   otpId: string
-): Promise<void> {
-  await supabase.request(`verification_otps?id=eq.${encodeURIComponent(otpId)}`, {
-    body: JSON.stringify({ consumed_at: new Date().toISOString() }),
-    headers: { Prefer: "return=minimal" },
-    method: "PATCH"
-  });
+): Promise<boolean> {
+  const rows = await supabase.request<Array<{ id: string }>>(
+    `verification_otps?id=eq.${encodeURIComponent(otpId)}&consumed_at=is.null&attempts=lt.5`,
+    {
+      body: JSON.stringify({ consumed_at: new Date().toISOString() }),
+      headers: { Prefer: "return=representation" },
+      method: "PATCH"
+    }
+  );
+  return Array.isArray(rows) ? rows.length > 0 : false;
+}
+
+export async function countRecentUserOtps(
+  supabase: SupabaseFetchClient,
+  guildId: string,
+  discordUserId: string,
+  windowHours = 24
+): Promise<number> {
+  const sinceIso = new Date(Date.now() - windowHours * 60 * 60 * 1000).toISOString();
+  const rows = await supabase.request<Array<{ id: string }>>(
+    `verification_otps?guild_id=eq.${encodeURIComponent(guildId)}&discord_user_id=eq.${encodeURIComponent(discordUserId)}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=10`
+  );
+  return rows.length;
 }
 
 export async function upsertVerification(

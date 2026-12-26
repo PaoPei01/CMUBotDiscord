@@ -12,9 +12,12 @@ import {
   getOwnedTempVoiceChannel,
   updateTempVoiceState
 } from "../services/tempVoiceService.js";
+import { getGuildSettings } from "../services/verificationService.js";
 
 const ADMINISTRATOR_BIT = 0x8n;
+const VIEW_CHANNEL_BIT = "1024"; // 1 << 10
 const CONNECT_BIT = "1048576"; // 1 << 20
+const VIEW_AND_CONNECT_BITS = "1049600"; // VIEW_CHANNEL | CONNECT
 
 function getInteractionUserId(interaction: DiscordInteraction): string | null {
   return interaction.member?.user?.id ?? interaction.user?.id ?? null;
@@ -228,36 +231,86 @@ export async function handleVoiceActionAsync(
     }
 
     if (customId === "voice:lock") {
+      const settings = await getGuildSettings(supabase, guildId).catch(() => null);
+      const roleIds = Array.from(
+        new Set(
+          [settings?.dek_cmu_role_id, settings?.outsider_role_id].filter(
+            (id): id is string => Boolean(id && id.trim())
+          )
+        )
+      );
+
+      // Keep @everyone denied VIEW_CHANNEL | CONNECT so unverified members never see private rooms
       await putChannelPermission({
         allow: "0",
         botToken: env.DISCORD_BOT_TOKEN,
         channelId: owned.channel_id,
-        deny: CONNECT_BIT,
+        deny: VIEW_AND_CONNECT_BITS,
         overwriteId: guildId,
         type: 0
+      });
+      // Deny CONNECT at the verified role level so role-allow doesn't override @everyone deny
+      for (const roleId of roleIds) {
+        await putChannelPermission({
+          allow: VIEW_CHANNEL_BIT,
+          botToken: env.DISCORD_BOT_TOKEN,
+          channelId: owned.channel_id,
+          deny: CONNECT_BIT,
+          overwriteId: roleId,
+          type: 0
+        });
+      }
+      // Ensure owner can still view and connect
+      await putChannelPermission({
+        allow: VIEW_AND_CONNECT_BITS,
+        botToken: env.DISCORD_BOT_TOKEN,
+        channelId: owned.channel_id,
+        deny: "0",
+        overwriteId: userId,
+        type: 1
       });
       await updateTempVoiceState(supabase, owned.channel_id, { is_locked: true });
       await editOriginalInteractionResponse({
         applicationId: interaction.application_id,
-        payload: { content: "🔒 ล็อกห้องเสียงของคุณแล้ว" },
+        payload: { content: "🔒 ล็อกห้องเสียงของคุณแล้ว (สมาชิกทั่วไปไม่สามารถกดเข้าได้ แต่ยังคงซ่อนจากผู้ไม่ยืนยันตัวตน)" },
         token: interaction.token
       });
       return;
     }
 
     if (customId === "voice:unlock") {
+      const settings = await getGuildSettings(supabase, guildId).catch(() => null);
+      const roleIds = Array.from(
+        new Set(
+          [settings?.dek_cmu_role_id, settings?.outsider_role_id].filter(
+            (id): id is string => Boolean(id && id.trim())
+          )
+        )
+      );
+
+      // Preserve @everyone deny VIEW_CHANNEL so unverified members stay blocked
       await putChannelPermission({
         allow: "0",
         botToken: env.DISCORD_BOT_TOKEN,
         channelId: owned.channel_id,
-        deny: "0",
+        deny: VIEW_CHANNEL_BIT,
         overwriteId: guildId,
         type: 0
       });
+      for (const roleId of roleIds) {
+        await putChannelPermission({
+          allow: VIEW_AND_CONNECT_BITS,
+          botToken: env.DISCORD_BOT_TOKEN,
+          channelId: owned.channel_id,
+          deny: "0",
+          overwriteId: roleId,
+          type: 0
+        });
+      }
       await updateTempVoiceState(supabase, owned.channel_id, { is_locked: false });
       await editOriginalInteractionResponse({
         applicationId: interaction.application_id,
-        payload: { content: "🔓 ปลดล็อกห้องเสียงของคุณแล้ว" },
+        payload: { content: "🔓 ปลดล็อกห้องเสียงของคุณแล้ว (สมาชิกที่ยืนยันตัวตนแล้วสามารถเข้าได้)" },
         token: interaction.token
       });
     }

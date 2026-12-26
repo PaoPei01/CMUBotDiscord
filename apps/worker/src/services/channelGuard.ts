@@ -8,11 +8,27 @@ export type GuardedCommand =
   | "campus"
   | "dorm"
   | "eat"
+  | "lfg"
   | "pm25"
   | "review"
   | "sheet"
   | "split"
+  | "study"
   | "vocab";
+
+const ADMINISTRATOR_BIT = 0x8n;
+
+function hasAdminBit(interaction: DiscordInteraction): boolean {
+  const raw = interaction.member?.permissions;
+  if (!raw) {
+    return false;
+  }
+  try {
+    return (BigInt(raw) & ADMINISTRATOR_BIT) === ADMINISTRATOR_BIT;
+  } catch {
+    return false;
+  }
+}
 
 export type ChannelGuardDecision =
   | {
@@ -88,6 +104,16 @@ export function evaluateChannelGuard(
   const pm25Channel = env.PM25_CHANNEL_ID?.trim() || undefined;
   const sheetForum = env.SALAPAO_SHEET_FORUM_ID?.trim() || undefined;
   const dormForum = env.SALAPAO_DORM_FORUM_ID?.trim() || undefined;
+
+  // Allow administrators to test any command freely (e.g. inside #🧪-เทสระบบ)
+  if (hasAdminBit(interaction)) {
+    return { allowed: true, ephemeral: false };
+  }
+
+  // Allow /study publicly inside any voice channel text chat (type 2 = GuildVoice)
+  if (command === "study" && interaction.channel?.type === 2) {
+    return { allowed: true, ephemeral: false };
+  }
 
   if (command === "vocab") {
     const allowed = nonEmptyIds([vocabChannel, botGeneral]);

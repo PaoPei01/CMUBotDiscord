@@ -70,6 +70,12 @@ describe("worker feedback components", () => {
     expect(calls).toEqual([
       {
         body: {
+          vote: "up"
+        },
+        path: "feedback?question_log_id=eq.log-1&discord_user_id=eq.user-1"
+      },
+      {
+        body: {
           discord_user_id: "user-1",
           question_log_id: "log-1",
           vote: "up"

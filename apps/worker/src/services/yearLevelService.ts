@@ -294,7 +294,7 @@ export async function runAnnualYearPromotionCron(
     let members: VerificationRecord[] = [];
     try {
       members = await supabase.request<VerificationRecord[]>(
-        `verifications?guild_id=eq.${encodeURIComponent(guild.guild_id)}&status=eq.approved&user_type=eq.dek_cmu&year_level=not.is.null&limit=1000`
+        `verifications?guild_id=eq.${encodeURIComponent(guild.guild_id)}&status=eq.approved&user_type=eq.dek_cmu&year_level=not.is.null&or=(last_promoted_academic_year.is.null,last_promoted_academic_year.lt.${currentAcademicYear})&limit=12`
       );
     } catch (error) {
       console.error("Annual year promotion: failed to load verifications", {
@@ -312,6 +312,17 @@ export async function runAnnualYearPromotionCron(
     for (const member of members) {
       const nextYear = getNextYearLevel(member.year_level, member.faculty_code);
       if (!nextYear) {
+        await supabase.request(
+          `verifications?guild_id=eq.${encodeURIComponent(guild.guild_id)}&discord_user_id=eq.${encodeURIComponent(member.discord_user_id)}`,
+          {
+            body: JSON.stringify({
+              last_promoted_academic_year: currentAcademicYear,
+              updated_at: new Date().toISOString()
+            }),
+            headers: { Prefer: "return=minimal" },
+            method: "PATCH"
+          }
+        );
         continue;
       }
 
@@ -344,24 +355,38 @@ export async function runAnnualYearPromotionCron(
         });
       }
 
-      await updateVerificationYearLevel(supabase, guild.guild_id, member.discord_user_id, nextYear);
+      await supabase.request(
+        `verifications?guild_id=eq.${encodeURIComponent(guild.guild_id)}&discord_user_id=eq.${encodeURIComponent(member.discord_user_id)}`,
+        {
+          body: JSON.stringify({
+            last_promoted_academic_year: currentAcademicYear,
+            updated_at: new Date().toISOString(),
+            year_level: nextYear
+          }),
+          headers: { Prefer: "return=minimal" },
+          method: "PATCH"
+        }
+      );
       guildPromoted += 1;
     }
 
-    try {
-      await supabase.request(`guild_settings?guild_id=eq.${encodeURIComponent(guild.guild_id)}`, {
-        body: JSON.stringify({
-          last_year_promoted_academic_year: currentAcademicYear,
-          updated_at: new Date().toISOString()
-        }),
-        headers: { Prefer: "return=minimal" },
-        method: "PATCH"
-      });
-    } catch (error) {
-      console.error("Annual year promotion: failed to update last_year_promoted_academic_year", {
-        error: error instanceof Error ? error.message : String(error),
-        guildId: guild.guild_id
-      });
+    // Only mark the whole guild done when no remaining batch is queued
+    if (members.length < 12) {
+      try {
+        await supabase.request(`guild_settings?guild_id=eq.${encodeURIComponent(guild.guild_id)}`, {
+          body: JSON.stringify({
+            last_year_promoted_academic_year: currentAcademicYear,
+            updated_at: new Date().toISOString()
+          }),
+          headers: { Prefer: "return=minimal" },
+          method: "PATCH"
+        });
+      } catch (error) {
+        console.error("Annual year promotion: failed to update last_year_promoted_academic_year", {
+          error: error instanceof Error ? error.message : String(error),
+          guildId: guild.guild_id
+        });
+      }
     }
 
     totalPromoted += guildPromoted;

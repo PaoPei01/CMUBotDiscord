@@ -24,9 +24,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=oauth-state", request.url));
   }
 
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
-  const origin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : request.nextUrl.origin;
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  const allowedHosts = new Set<string>([
+    "cmu-bot-discord-admin.vercel.app",
+    "localhost:3000",
+    "127.0.0.1:3000",
+    ...(vercelUrl ? [vercelUrl] : [])
+  ]);
+  const origin = configured
+    ? configured.replace(/\/$/u, "")
+    : allowedHosts.has(request.nextUrl.host)
+      ? request.nextUrl.origin
+      : "https://cmu-bot-discord-admin.vercel.app";
   const redirectUri = `${origin}/api/auth/discord/callback`;
 
   try {

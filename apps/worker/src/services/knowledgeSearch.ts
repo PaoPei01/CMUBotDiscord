@@ -342,7 +342,8 @@ async function embedQueryText(
       outputDimensionality: 768
     }),
     headers: { "Content-Type": "application/json" },
-    method: "POST"
+    method: "POST",
+    signal: AbortSignal.timeout(10_000)
   });
 
   if (!response.ok) {
@@ -556,12 +557,27 @@ export async function saveFeedback(
     vote: "up" | "down";
   }
 ): Promise<void> {
+  if (input.discordUserId) {
+    // Update existing vote from same user or insert new one (enforced by unique index)
+    const updated = await client.request<Array<{ id: string }>>(
+      `feedback?question_log_id=eq.${encodeURIComponent(input.questionLogId)}&discord_user_id=eq.${encodeURIComponent(input.discordUserId)}`,
+      {
+        body: JSON.stringify({ vote: input.vote }),
+        headers: { Prefer: "return=representation" },
+        method: "PATCH"
+      }
+    );
+    if (Array.isArray(updated) && updated.length > 0) {
+      return;
+    }
+  }
   await client.request("feedback", {
     body: JSON.stringify({
       discord_user_id: input.discordUserId,
       question_log_id: input.questionLogId,
       vote: input.vote
     }),
+    headers: { Prefer: "return=minimal" },
     method: "POST"
   });
 }

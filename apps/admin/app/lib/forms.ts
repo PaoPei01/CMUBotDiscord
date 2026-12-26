@@ -66,8 +66,13 @@ export function normalizeExternalUrl(raw: string | null | undefined): string | n
 export function parseFaqForm(formData: FormData): AdminFAQInput {
   const status = requiredString(formData, "status");
 
-  if (status !== "active" && status !== "inactive") {
-    throw new Error("status must be active or inactive");
+  if (
+    status !== "active" &&
+    status !== "draft" &&
+    status !== "expired" &&
+    status !== "inactive"
+  ) {
+    throw new Error("status must be active, draft, expired, or inactive");
   }
 
   return {

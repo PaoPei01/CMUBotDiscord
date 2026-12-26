@@ -60,8 +60,14 @@ export function handleSplitCommand(
   const servicePct =
     rawServicePct !== undefined ? (typeof rawServicePct === "number" ? rawServicePct : Number(rawServicePct)) : 0;
   const includeVat = Boolean(rawVat);
-  const title = typeof rawTitle === "string" && rawTitle.trim() ? rawTitle.trim() : "หารค่ากิน / ค่าใช้จ่าย";
-  const promptpay = typeof rawPromptpay === "string" && rawPromptpay.trim() ? rawPromptpay.trim() : null;
+  const title =
+    typeof rawTitle === "string" && rawTitle.trim()
+      ? rawTitle.trim().slice(0, 100)
+      : "หารค่ากิน / ค่าใช้จ่าย";
+  const promptpay =
+    typeof rawPromptpay === "string" && rawPromptpay.trim()
+      ? rawPromptpay.trim().slice(0, 50)
+      : null;
 
   if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(people) || people < 1) {
     return jsonResponse({

@@ -87,6 +87,21 @@ healthServer.listen(port, "0.0.0.0", () => {
   logger.info({ port }, "Bot health check server listening");
 });
 
+client.on("error", (error) => {
+  logger.error({ error: error instanceof Error ? error.message : String(error) }, "Discord client error");
+});
+
+const shutdown = (signal: string) => {
+  logger.info({ signal }, "Shutting down bot gracefully");
+  client.destroy();
+  healthServer.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 5_000).unref();
+};
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));
+
 try {
   logger.info(
     {

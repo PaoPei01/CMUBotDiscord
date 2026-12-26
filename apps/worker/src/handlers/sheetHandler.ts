@@ -154,6 +154,35 @@ export function buildSheetModalResponse(): Response {
   });
 }
 
+function inferSheetCategory(text: string): string {
+  const lower = text.toLowerCase();
+  if (/(001\d{3}|eng|toeic|epro|ภาษา|อังกฤษ|ญี่ปุ่น|จีน|เกาหลี)/u.test(lower)) {
+    return "languages";
+  }
+  if (/(206\d{3}|calc|แคล|stat|สถิติ|math|คณิต)/u.test(lower)) {
+    return "mathematics";
+  }
+  if (/(204\d{3}|95\d{4}|com|cs|cpe|เขียนโปรแกรม|โค้ด|python|java|sql|data)/u.test(lower)) {
+    return "computer";
+  }
+  if (/(25\d{4}|eng|วิศว|circuit|กลศาสตร์|thermo)/u.test(lower)) {
+    return "engineering";
+  }
+  if (/(202\d{3}|203\d{3}|207\d{3}|ฟิสิกส์|เคมี|ชีวะ|bio|chem|phys)/u.test(lower)) {
+    return "science";
+  }
+  if (/(70\d{4}|75\d{4}|acc|บัญชี|econ|เศรษฐ|fin|การเงิน|mkt|การตลาด|บริหาร)/u.test(lower)) {
+    return "business-finance";
+  }
+  if (/(177\d{3}|127\d{3}|law|นิติ|รัฐ|pol|สังคม)/u.test(lower)) {
+    return "law-social";
+  }
+  if (/(med|dent|pharm|nurse|ams|แพทย์|ทันตะ|เภสัช|พยาบาล|เทคนิคการแพทย์)/u.test(lower)) {
+    return "health-science";
+  }
+  return "general-exam-prep";
+}
+
 export function buildSheetSearchPayload(
   listings: PartnerListingRow[],
   query: string,
@@ -184,7 +213,7 @@ export function buildSheetSearchPayload(
       fields.length > 0
         ? `พบ **${listings.length}** รายการในตลาดชีทสรุป Hello CMU` +
           (query ? ` (ค้นหา: \`${query}\`)` : "")
-        : `ยังไม่มีโพสต์ชีทที่ตรงกับเงื่อนไข${query ? ` \`${query}\`` : ""} ในดิสก์ตอนนี้ — กดปุ่มด้านล่างเพื่อตามหา/ลงขายชีท หรือดูคลังชีทบน **PaoLearn** ได้เลยครับ!`,
+        : `ยังไม่มีโพสต์ชีทที่ตรงกับเงื่อนไข${query ? ` \`${query}\`` : ""} ในเซิร์ฟเวอร์ตอนนี้ — กดปุ่มด้านล่างเพื่อตามหา/ลงขายชีท หรือดูคลังชีทบน **PaoLearn** ได้เลยครับ!`,
     fields,
     footer: { text: "PaoLearn × Hello CMU • ลงขายชีทอย่างปลอดภัยผ่าน PromptPay QR" },
     title: "📚 ตลาดชีทสรุปเด็ก มช. (PaoLearn)"
@@ -362,7 +391,7 @@ export async function handleSheetModalSubmitAsync(
   try {
     await supabase.request("partner_listings", {
       body: JSON.stringify({
-        category: "other",
+        category: inferSheetCategory(`${courseCode ?? ""} ${courseTitle} ${details}`),
         course_code: courseCode,
         description: details,
         discord_user_id: userId,

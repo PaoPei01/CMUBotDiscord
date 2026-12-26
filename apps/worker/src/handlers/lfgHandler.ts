@@ -438,25 +438,32 @@ export async function runLfgExpiryCron(
 
   let expiredCount = 0;
   for (const post of rows) {
-    const expiredPost: LfgPostRow = { ...post, status: "expired" };
-    await supabase.request(`lfg_posts?id=eq.${encodeURIComponent(post.id)}`, {
-      body: JSON.stringify({ status: "expired" }),
-      headers: { Prefer: "return=minimal" },
-      method: "PATCH"
-    });
-    if (env.DISCORD_BOT_TOKEN && post.message_id) {
-      try {
-        await editChannelMessage({
-          botToken: env.DISCORD_BOT_TOKEN,
-          channelId: post.channel_id,
-          messageId: post.message_id,
-          payload: buildLfgMessagePayload(expiredPost)
-        });
-      } catch {
-        // Message or channel may have been deleted; status is already updated in DB.
+    try {
+      const expiredPost: LfgPostRow = { ...post, status: "expired" };
+      await supabase.request(`lfg_posts?id=eq.${encodeURIComponent(post.id)}`, {
+        body: JSON.stringify({ status: "expired" }),
+        headers: { Prefer: "return=minimal" },
+        method: "PATCH"
+      });
+      if (env.DISCORD_BOT_TOKEN && post.message_id) {
+        try {
+          await editChannelMessage({
+            botToken: env.DISCORD_BOT_TOKEN,
+            channelId: post.channel_id,
+            messageId: post.message_id,
+            payload: buildLfgMessagePayload(expiredPost)
+          });
+        } catch {
+          // Message or channel may have been deleted; status is already updated in DB.
+        }
       }
+      expiredCount += 1;
+    } catch (error) {
+      console.error("LFG expiry update failed for post", {
+        error: error instanceof Error ? error.message : String(error),
+        postId: post.id
+      });
     }
-    expiredCount += 1;
   }
 
   return { checkedCount: rows.length, expiredCount };

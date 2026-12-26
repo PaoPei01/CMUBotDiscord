@@ -14,6 +14,7 @@ export type DiscordInteraction = {
   channel?: {
     id?: string;
     parent_id?: string | null;
+    type?: number;
   };
   channel_id?: string;
   data?: {
@@ -31,19 +32,25 @@ export type DiscordInteraction = {
   guild_id?: string;
   id: string;
   member?: {
+    nick?: string | null;
     permissions?: string;
     roles?: string[];
     user?: {
+      global_name?: string | null;
       id: string;
+      username?: string;
     };
   };
   message?: {
+    embeds?: DiscordEmbed[];
     id: string;
   };
   token: string;
   type: number;
   user?: {
+    global_name?: string | null;
     id: string;
+    username?: string;
   };
 };
 

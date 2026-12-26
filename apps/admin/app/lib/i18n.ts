@@ -414,10 +414,10 @@ const TH_DICT: AdminDictionary = {
   },
   login: {
     invalidPassword: "รหัสผ่านผู้ดูแลระบบไม่ถูกต้อง",
-    passwordLabel: "รหัสผ่านผู้ดูแลระบบ",
-    passwordPlaceholder: "กรอก ADMIN_PASSWORD",
+    passwordLabel: "รหัสผ่านสำรองผู้ดูแลระบบ",
+    passwordPlaceholder: "กรอกรหัสผ่านสำรอง",
     submit: "เข้าสู่ระบบ",
-    subtitle: "เข้าสู่ระบบด้วยรหัสผ่านแอดมินเพื่อจัดการการยืนยันตัวตน ตั๋วช่วยเหลือ และคลัง FAQ",
+    subtitle: "เข้าสู่ระบบด้วยบัญชี Discord ทีมงาน หรือรหัสผ่านสำรองเพื่อจัดการ Hello CMU",
     title: "Hello CMU Admin"
   },
   dashboard: {
@@ -779,11 +779,11 @@ const EN_DICT: AdminDictionary = {
   },
   login: {
     invalidPassword: "Invalid admin password.",
-    passwordLabel: "Admin Password",
-    passwordPlaceholder: "Enter ADMIN_PASSWORD",
+    passwordLabel: "Backup Admin Password",
+    passwordPlaceholder: "Enter backup password",
     submit: "Sign In",
     subtitle:
-      "Sign in with your administrator password to manage verifications, tickets, and verified FAQs.",
+      "Sign in with your Staff Discord account or backup password to manage Hello CMU.",
     title: "Hello CMU Admin"
   },
   dashboard: {

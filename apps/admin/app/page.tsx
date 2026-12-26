@@ -19,11 +19,11 @@ async function fetchHealthSnapshot(): Promise<HealthSnapshot> {
   const [workerRes, gatewayRes] = await Promise.allSettled([
     fetch("https://campus-discord-qa-bot.paopei2706.workers.dev/health", {
       cache: "no-store",
-      signal: AbortSignal.timeout(2500)
+      signal: AbortSignal.timeout(1200)
     }),
     fetch("https://cmu-bot-gateway.onrender.com/health", {
       cache: "no-store",
-      signal: AbortSignal.timeout(2500)
+      signal: AbortSignal.timeout(1200)
     })
   ]);
 

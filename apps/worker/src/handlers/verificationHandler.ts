@@ -14,6 +14,8 @@ import {
 } from "../services/discordRest.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 import {
+  consumeOtpRecord,
+  countRecentUserOtps,
   createOtpRecord,
   type FacultyCluster,
   findApprovedVerificationByEmailHash,
@@ -35,8 +37,7 @@ import {
   sha256Hex,
   updateVerificationFaculty,
   updateVerificationYearLevel,
-  upsertVerification,
-  consumeOtpRecord
+  upsertVerification
 } from "../services/verificationService.js";
 import {
   extractCmuPrefixFromEmail,
@@ -884,6 +885,17 @@ export async function handleVerificationSelectAsync(
       }
 
       const previous = await getVerificationByUser(supabase, guildId, userId);
+      if (!previous || previous.status !== "approved" || previous.user_type !== "dek_cmu") {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content:
+              "❌ กรุณายืนยันตัวตนเป็นนักศึกษา มช. (Dek CMU) ที่ห้อง #✔-ยืนยันตัวตน ก่อนเลือกหรือเปลี่ยนคณะครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
       let swappedNote = "";
       if (
         previous?.faculty_code &&
@@ -1194,6 +1206,19 @@ export async function handleVerificationModalAsync(
         return;
       }
 
+      const dailyCount = await countRecentUserOtps(supabase, guildId, userId, 24).catch(() => 0);
+      if (dailyCount >= 5) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content:
+              "⏳ คุณขอรหัส OTP ครบโควต้า 5 ครั้งใน 24 ชั่วโมงแล้วครับ กรุณารอสักครู่หรือกดปุ่ม **เคสพิเศษ / อีเมลมีปัญหา** เพื่อให้แอดมินช่วยดูแลนะครับ"
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
       const otpCode = generateOtpCode();
       const otpHash = await sha256Hex(otpCode, salt);
       const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000).toISOString();
@@ -1322,7 +1347,17 @@ export async function handleVerificationModalAsync(
         return;
       }
 
-      await consumeOtpRecord(supabase, latestOtp.id);
+      const consumed = await consumeOtpRecord(supabase, latestOtp.id);
+      if (!consumed) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: "รหัส OTP นี้ถูกใช้งานไปแล้วหรือหมดอายุครับ กรุณาขอรหัส OTP ใหม่อีกครั้ง"
+          },
+          token: interaction.token
+        });
+        return;
+      }
 
       const effectiveRules = getEffectiveEmailDomainRules(settings);
       const matchedRule = rawHintDomain

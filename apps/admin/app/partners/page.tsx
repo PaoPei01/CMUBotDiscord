@@ -4,9 +4,11 @@ import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
 import { requireAdminSession } from "../lib/auth";
 import { getServerPrefs } from "../lib/prefs";
 import {
+  closeLfgPostAction,
   listPartnerData,
   removeCourseReviewAction,
-  removePartnerListingAction
+  removePartnerListingAction,
+  resetStudyStatAction
 } from "./actions";
 
 const WEBHOOK_URL = "https://campus-discord-qa-bot.paopei2706.workers.dev/webhooks/salapao";
@@ -20,9 +22,15 @@ export default async function PartnersPage({
   const { lang } = getServerPrefs();
   const isTh = lang === "th";
   const tab =
-    searchParams?.tab === "dorm" || searchParams?.tab === "reviews" ? searchParams.tab : "sheet";
+    searchParams?.tab === "dorm" ||
+    searchParams?.tab === "reviews" ||
+    searchParams?.tab === "lfg" ||
+    searchParams?.tab === "leaderboard"
+      ? searchParams.tab
+      : "sheet";
 
-  const { dorms, migrationRequired, reviews, sheets } = await listPartnerData();
+  const { dorms, lfgPosts, migrationRequired, reviews, sheets, studyStats, vocabScores } =
+    await listPartnerData();
 
   return (
     <main className="page">
@@ -78,6 +86,18 @@ export default async function PartnersPage({
         >
           ⭐ {isTh ? `รีวิววิชา มช. (${reviews.length})` : `Course Reviews (${reviews.length})`}
         </Link>
+        <Link
+          className={`tab-link${tab === "lfg" ? " tab-link-active" : ""}`}
+          href="/partners?tab=lfg"
+        >
+          🤝 {isTh ? `โพสต์หาเพื่อน / LFG (${lfgPosts.length})` : `LFG Posts (${lfgPosts.length})`}
+        </Link>
+        <Link
+          className={`tab-link${tab === "leaderboard" ? " tab-link-active" : ""}`}
+          href="/partners?tab=leaderboard"
+        >
+          🏆 {isTh ? `อันดับอ่าน & ศัพท์` : `Leaderboards`}
+        </Link>
       </div>
 
       {tab === "sheet" ? (
@@ -100,15 +120,16 @@ export default async function PartnersPage({
                       </div>
                       <p style={{ fontSize: 13.5, marginTop: 6 }}>{item.description}</p>
                     </div>
-                    <ConfirmSubmitButton
-                      className="button button-danger button-sm"
-                      confirmMessage={isTh ? `ยืนยันซ่อนประกาศ "${item.title}"?` : `Remove "${item.title}"?`}
-                      formAction={removePartnerListingAction}
-                      name="id"
-                      value={item.id}
-                    >
-                      {isTh ? "ซ่อน" : "Remove"}
-                    </ConfirmSubmitButton>
+                    <form action={removePartnerListingAction}>
+                      <input name="id" type="hidden" value={item.id} />
+                      <input name="tab" type="hidden" value="sheet" />
+                      <ConfirmSubmitButton
+                        className="button button-danger button-sm"
+                        confirmMessage={isTh ? `ยืนยันซ่อนประกาศ "${item.title}"?` : `Remove "${item.title}"?`}
+                      >
+                        {isTh ? "ซ่อน" : "Remove"}
+                      </ConfirmSubmitButton>
+                    </form>
                   </div>
                 </div>
               ))}
@@ -136,15 +157,16 @@ export default async function PartnersPage({
                       </div>
                       <p style={{ fontSize: 13.5, marginTop: 6 }}>{item.description}</p>
                     </div>
-                    <ConfirmSubmitButton
-                      className="button button-danger button-sm"
-                      confirmMessage={isTh ? `ยืนยันซ่อนประกาศ "${item.title}"?` : `Remove "${item.title}"?`}
-                      formAction={removePartnerListingAction}
-                      name="id"
-                      value={item.id}
-                    >
-                      {isTh ? "ซ่อน" : "Remove"}
-                    </ConfirmSubmitButton>
+                    <form action={removePartnerListingAction}>
+                      <input name="id" type="hidden" value={item.id} />
+                      <input name="tab" type="hidden" value="dorm" />
+                      <ConfirmSubmitButton
+                        className="button button-danger button-sm"
+                        confirmMessage={isTh ? `ยืนยันซ่อนประกาศ "${item.title}"?` : `Remove "${item.title}"?`}
+                      >
+                        {isTh ? "ซ่อน" : "Remove"}
+                      </ConfirmSubmitButton>
+                    </form>
                   </div>
                 </div>
               ))}
@@ -171,21 +193,119 @@ export default async function PartnersPage({
                       <div className="sub-meta">{r.grade_ease}</div>
                       <p style={{ fontSize: 13.5, marginTop: 6 }}>{r.review_text}</p>
                     </div>
-                    <ConfirmSubmitButton
-                      className="button button-danger button-sm"
-                      confirmMessage={isTh ? `ยืนยันลบรีวิววิชา ${r.course_code}?` : `Remove review for ${r.course_code}?`}
-                      formAction={removeCourseReviewAction}
-                      name="id"
-                      value={r.id}
-                    >
-                      {isTh ? "ลบรีวิว" : "Remove"}
-                    </ConfirmSubmitButton>
+                    <form action={removeCourseReviewAction}>
+                      <input name="id" type="hidden" value={r.id} />
+                      <input name="tab" type="hidden" value="reviews" />
+                      <ConfirmSubmitButton
+                        className="button button-danger button-sm"
+                        confirmMessage={isTh ? `ยืนยันลบรีวิววิชา ${r.course_code}?` : `Remove review for ${r.course_code}?`}
+                      >
+                        {isTh ? "ลบรีวิว" : "Remove"}
+                      </ConfirmSubmitButton>
+                    </form>
                   </div>
                 </div>
               ))}
             </div>
           )}
         </section>
+      ) : null}
+
+      {tab === "lfg" ? (
+        <section className="panel">
+          <h2>{isTh ? `โพสต์หาเพื่อนที่กำลังเปิดอยู่ (${lfgPosts.length})` : `Active LFG Posts (${lfgPosts.length})`}</h2>
+          {lfgPosts.length === 0 ? (
+            <p className="muted">
+              {isTh ? "ยังไม่มีโพสต์ /lfg ที่เปิดอยู่ตอนนี้ครับ" : "No active LFG posts right now."}
+            </p>
+          ) : (
+            <div className="card-list">
+              {lfgPosts.map((post) => (
+                <div className="domain-card" key={post.id}>
+                  <div className="domain-card-header">
+                    <div>
+                      <code>{post.category}</code> <strong>{post.title}</strong>
+                      <div className="sub-meta">
+                        Host: {post.host_user_id} · {post.participant_ids?.length ?? 0}/{post.max_slots} · {post.status}
+                      </div>
+                      {post.note ? <p style={{ fontSize: 13.5, marginTop: 6 }}>{post.note}</p> : null}
+                    </div>
+                    <form action={closeLfgPostAction}>
+                      <input name="id" type="hidden" value={post.id} />
+                      <ConfirmSubmitButton
+                        className="button button-danger button-sm"
+                        confirmMessage={isTh ? `ยืนยันปิดโพสต์ "${post.title}"?` : `Close "${post.title}"?`}
+                      >
+                        {isTh ? "ปิดโพสต์" : "Close"}
+                      </ConfirmSubmitButton>
+                    </form>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {tab === "leaderboard" ? (
+        <div className="section-gap">
+          <section className="panel">
+            <h2>{isTh ? `🏆 อันดับอ่านหนังสือ Top 20 (${studyStats.length})` : `🏆 Study Leaderboard Top 20 (${studyStats.length})`}</h2>
+            {studyStats.length === 0 ? (
+              <p className="muted">
+                {isTh ? "ยังไม่มีสถิติการอ่านหนังสือสะสม (เริ่มได้ด้วย /study)" : "No study stats recorded yet."}
+              </p>
+            ) : (
+              <div className="card-list">
+                {studyStats.map((row, idx) => (
+                  <div className="domain-card" key={row.discord_user_id}>
+                    <div className="domain-card-header">
+                      <div>
+                        <strong>#{idx + 1}</strong> <code>{row.discord_user_id}</code>
+                        <div className="sub-meta">
+                          {row.total_minutes} {isTh ? "นาที" : "min"} · {row.completed_rounds} {isTh ? "รอบ" : "rounds"}
+                        </div>
+                      </div>
+                      <form action={resetStudyStatAction}>
+                        <input name="user_id" type="hidden" value={row.discord_user_id} />
+                        <ConfirmSubmitButton
+                          className="button button-danger button-sm"
+                          confirmMessage={isTh ? `ยืนยันรีเซ็ตสถิติของ ${row.discord_user_id}?` : `Reset stats for ${row.discord_user_id}?`}
+                        >
+                          {isTh ? "รีเซ็ต" : "Reset"}
+                        </ConfirmSubmitButton>
+                      </form>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="panel section-gap">
+            <h2>{isTh ? `🎮 อันดับคำศัพท์ Top 20 (${vocabScores.length})` : `🎮 Vocab Leaderboard Top 20 (${vocabScores.length})`}</h2>
+            {vocabScores.length === 0 ? (
+              <p className="muted">
+                {isTh ? "ยังไม่มีสถิติมินิเกมคำศัพท์ (เริ่มได้ด้วย /vocab)" : "No vocab scores recorded yet."}
+              </p>
+            ) : (
+              <div className="card-list">
+                {vocabScores.map((row, idx) => (
+                  <div className="domain-card" key={row.discord_user_id}>
+                    <div className="domain-card-header">
+                      <div>
+                        <strong>#{idx + 1}</strong> {row.display_name || row.discord_user_id}
+                        <div className="sub-meta">
+                          {row.correct_count}/{row.total_count} {isTh ? "ถูก" : "correct"} · Best Streak {row.best_streak}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       ) : null}
 
       <section className="panel section-gap">

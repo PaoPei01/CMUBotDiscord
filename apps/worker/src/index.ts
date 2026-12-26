@@ -21,7 +21,7 @@ import {
   handleDormSearchAsync
 } from "./handlers/dormHandler.js";
 import { handleEatCommand, handleEatComponent } from "./handlers/eatHandler.js";
-import { handleFeedbackInteraction } from "./handlers/feedbackHandler.js";
+import { handleFeedbackAsync } from "./handlers/feedbackHandler.js";
 import { handleGpaCommand } from "./handlers/gpaHandler.js";
 import {
   handleLfgCommandAsync,
@@ -305,11 +305,19 @@ export default {
     }
 
     if (interaction.type === 2 && interaction.data?.name === "lfg") {
+      const guard = evaluateChannelGuard("lfg", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
       ctx.waitUntil(handleLfgCommandAsync(interaction, env));
       return deferredDiscordResponse(false);
     }
 
     if (interaction.type === 2 && interaction.data?.name === "study") {
+      const guard = evaluateChannelGuard("study", interaction, env);
+      if (!guard.allowed) {
+        return ephemeralDiscordResponse(guard.message);
+      }
       ctx.waitUntil(handleStudyCommandAsync(interaction, env));
       return deferredDiscordResponse(false);
     }
@@ -420,7 +428,8 @@ export default {
         return buildFeedbackModalResponse();
       }
 
-      return handleFeedbackInteraction(interaction, env);
+      ctx.waitUntil(handleFeedbackAsync(interaction, env));
+      return deferredDiscordResponse(true);
     }
 
     if (interaction.type === 5) {
@@ -470,25 +479,38 @@ export default {
   },
 
   scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): void {
+    const runJobs = async (jobs: Array<{ name: string; run: () => Promise<unknown> }>) => {
+      const results = await Promise.allSettled(jobs.map((job) => job.run()));
+      results.forEach((result, idx) => {
+        if (result.status === "rejected") {
+          console.error("Scheduled cron job failed", {
+            cron: controller.cron,
+            error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+            job: jobs[idx]?.name ?? "unknown"
+          });
+        }
+      });
+    };
+
     if (controller.cron === "*/10 * * * *") {
       ctx.waitUntil(
-        Promise.allSettled([
-          runGatewayKeepAliveCron(env),
-          runLfgExpiryCron(env)
+        runJobs([
+          { name: "gateway_keep_alive", run: () => runGatewayKeepAliveCron(env) },
+          { name: "lfg_expiry", run: () => runLfgExpiryCron(env) }
         ])
       );
       return;
     }
 
     ctx.waitUntil(
-      Promise.allSettled([
-        runGatewayKeepAliveCron(env),
-        runLfgExpiryCron(env),
-        runPartnerListingArchiveCron(env),
-        runDailyPm25Cron(env),
-        runAnnualYearPromotionCron(env),
-        runDailyCalendarReminderCron(env),
-        runWeeklyDigestCron(env)
+      runJobs([
+        { name: "gateway_keep_alive", run: () => runGatewayKeepAliveCron(env) },
+        { name: "lfg_expiry", run: () => runLfgExpiryCron(env) },
+        { name: "partner_archive", run: () => runPartnerListingArchiveCron(env) },
+        { name: "daily_pm25", run: () => runDailyPm25Cron(env) },
+        { name: "annual_year_promotion", run: () => runAnnualYearPromotionCron(env) },
+        { name: "daily_calendar_reminder", run: () => runDailyCalendarReminderCron(env) },
+        { name: "weekly_digest", run: () => runWeeklyDigestCron(env) }
       ])
     );
   }

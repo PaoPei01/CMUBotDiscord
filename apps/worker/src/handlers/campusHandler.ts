@@ -61,7 +61,7 @@ const CAMPUS_EMBEDS: Record<Exclude<CampusTopic, "all">, DiscordEmbed> = {
       },
       {
         name: "🏠 หอพักนักศึกษา มช.",
-        value: "https://udo.oou.cmu.ac.th"
+        value: "https://udo.oop.cmu.ac.th"
       },
       {
         name: "📖 สำนักหอสมุด มช. (CMU Library)",
@@ -180,7 +180,19 @@ export function handleCampusCommand(
   options?: { ephemeral?: boolean; hint?: string }
 ): Response {
   const rawTopic = interaction.data?.options?.find((opt) => opt.name === "topic")?.value;
-  const topic = normalizeCampusTopic(typeof rawTopic === "string" ? rawTopic : "emergency");
+  const rawStr = typeof rawTopic === "string" ? rawTopic.trim().toLowerCase() : "emergency";
+  if (rawStr === "all") {
+    return jsonResponse({
+      data: {
+        ...(options?.hint ? { content: options.hint } : {}),
+        ...(options?.ephemeral ? { flags: 64 } : {}),
+        components: buildCampusComponents("emergency"),
+        embeds: getCampusEmbeds("all")
+      },
+      type: 4
+    });
+  }
+  const topic = normalizeCampusTopic(rawStr);
   return jsonResponse({
     data: {
       ...(options?.hint ? { content: options.hint } : {}),

@@ -133,6 +133,33 @@ async function safeLogNaturalQuestion({
   }
 }
 
+const naturalQaCooldownByUser = new Map<string, number[]>();
+const NATURAL_QA_COOLDOWN_MS = 10_000;
+const NATURAL_QA_WINDOW_MS = 5 * 60 * 1000;
+const NATURAL_QA_MAX_PER_WINDOW = 5;
+
+export function resetNaturalQaRateLimitForTests(): void {
+  naturalQaCooldownByUser.clear();
+}
+
+function checkNaturalQaRateLimit(userId: string, nowMs = Date.now()): boolean {
+  const recent = (naturalQaCooldownByUser.get(userId) ?? []).filter(
+    (ts) => nowMs - ts < NATURAL_QA_WINDOW_MS
+  );
+  const latest = recent[recent.length - 1];
+  if (latest !== undefined && nowMs - latest < NATURAL_QA_COOLDOWN_MS) {
+    naturalQaCooldownByUser.set(userId, recent);
+    return false;
+  }
+  if (recent.length >= NATURAL_QA_MAX_PER_WINDOW) {
+    naturalQaCooldownByUser.set(userId, recent);
+    return false;
+  }
+  recent.push(nowMs);
+  naturalQaCooldownByUser.set(userId, recent);
+  return true;
+}
+
 export async function handleNaturalQaMessage(
   message: NaturalQaMessage,
   context: NaturalQaContext,
@@ -176,6 +203,9 @@ export async function handleNaturalQaMessage(
   }
 
   const startedAt = Date.now();
+  if (!checkNaturalQaRateLimit(message.author.id, startedAt)) {
+    return { intent, replied: false, trigger };
+  }
   const rawSearchResult = await context.knowledge.searchKnowledge(trigger.question);
   const searchResult = answerableResult(rawSearchResult)
     ? rawSearchResult

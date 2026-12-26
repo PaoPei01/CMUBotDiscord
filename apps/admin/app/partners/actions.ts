@@ -58,29 +58,83 @@ async function supabaseRest<T>(path: string, init: RequestInit = {}): Promise<T>
   return text.trim() ? (JSON.parse(text) as T) : (undefined as T);
 }
 
+export type LfgPostAdminRow = {
+  category: string;
+  channel_id: string;
+  created_at: string;
+  expires_at: string;
+  host_user_id: string;
+  id: string;
+  max_slots: number;
+  note: string | null;
+  participant_ids: string[];
+  status: string;
+  title: string;
+};
+
+export type StudyStatAdminRow = {
+  completed_rounds: number;
+  discord_user_id: string;
+  guild_id: string;
+  last_studied_at: string | null;
+  total_minutes: number;
+};
+
+export type VocabScoreAdminRow = {
+  best_streak: number;
+  correct_count: number;
+  discord_user_id: string;
+  display_name: string | null;
+  streak: number;
+  total_count: number;
+};
+
 export async function listPartnerData(): Promise<{
   dorms: PartnerListingAdminRow[];
+  lfgPosts: LfgPostAdminRow[];
   migrationRequired: boolean;
   reviews: CourseReviewAdminRow[];
   sheets: PartnerListingAdminRow[];
+  studyStats: StudyStatAdminRow[];
+  vocabScores: VocabScoreAdminRow[];
 }> {
   try {
-    const [listings, reviews] = await Promise.all([
+    const [listings, reviews, lfgPosts, studyStats, vocabScores] = await Promise.all([
       supabaseRest<PartnerListingAdminRow[]>(
         `partner_listings?guild_id=eq.${DEFAULT_GUILD_ID}&status=eq.active&order=created_at.desc&limit=100`
       ),
       supabaseRest<CourseReviewAdminRow[]>(
         `course_reviews?guild_id=eq.${DEFAULT_GUILD_ID}&status=eq.active&order=created_at.desc&limit=100`
-      )
+      ),
+      supabaseRest<LfgPostAdminRow[]>(
+        `lfg_posts?guild_id=eq.${DEFAULT_GUILD_ID}&status=in.(open,full)&order=created_at.desc&limit=50`
+      ).catch(() => []),
+      supabaseRest<StudyStatAdminRow[]>(
+        `study_stats?guild_id=eq.${DEFAULT_GUILD_ID}&order=total_minutes.desc,completed_rounds.desc&limit=20`
+      ).catch(() => []),
+      supabaseRest<VocabScoreAdminRow[]>(
+        `vocab_scores?guild_id=eq.${DEFAULT_GUILD_ID}&order=correct_count.desc,best_streak.desc&limit=20`
+      ).catch(() => [])
     ]);
     return {
       dorms: listings.filter((item) => item.listing_type === "dorm"),
+      lfgPosts,
       migrationRequired: false,
       reviews,
-      sheets: listings.filter((item) => item.listing_type === "sheet")
+      sheets: listings.filter((item) => item.listing_type === "sheet"),
+      studyStats,
+      vocabScores
     };
   } catch {
-    return { dorms: [], migrationRequired: true, reviews: [], sheets: [] };
+    return {
+      dorms: [],
+      lfgPosts: [],
+      migrationRequired: true,
+      reviews: [],
+      sheets: [],
+      studyStats: [],
+      vocabScores: []
+    };
   }
 }
 
@@ -89,11 +143,19 @@ function readFormString(formData: FormData, key: string): string {
   return typeof val === "string" ? val.trim() : "";
 }
 
+function safePartnersTab(raw: string): string {
+  if (raw === "dorm" || raw === "reviews" || raw === "lfg" || raw === "leaderboard") {
+    return raw;
+  }
+  return "sheet";
+}
+
 export async function removePartnerListingAction(formData: FormData) {
   await requireAdminSession();
   const id = readFormString(formData, "id");
+  const tab = safePartnersTab(readFormString(formData, "tab"));
   if (!id) {
-    redirect("/partners?error=invalid");
+    redirect(`/partners?tab=${tab}&error=invalid`);
   }
   await supabaseRest(`partner_listings?id=eq.${encodeURIComponent(id)}`, {
     body: JSON.stringify({ status: "removed" }),
@@ -101,7 +163,7 @@ export async function removePartnerListingAction(formData: FormData) {
     method: "PATCH"
   });
   revalidatePath("/partners");
-  redirect("/partners?success=removed");
+  redirect(`/partners?tab=${tab}&success=removed`);
 }
 
 export async function removeCourseReviewAction(formData: FormData) {
@@ -117,4 +179,33 @@ export async function removeCourseReviewAction(formData: FormData) {
   });
   revalidatePath("/partners");
   redirect("/partners?tab=reviews&success=removed");
+}
+
+export async function closeLfgPostAction(formData: FormData) {
+  await requireAdminSession();
+  const id = readFormString(formData, "id");
+  if (!id) {
+    redirect("/partners?tab=lfg&error=invalid");
+  }
+  await supabaseRest(`lfg_posts?id=eq.${encodeURIComponent(id)}`, {
+    body: JSON.stringify({ status: "closed" }),
+    headers: { Prefer: "return=minimal" },
+    method: "PATCH"
+  });
+  revalidatePath("/partners");
+  redirect("/partners?tab=lfg&success=removed");
+}
+
+export async function resetStudyStatAction(formData: FormData) {
+  await requireAdminSession();
+  const userId = readFormString(formData, "user_id");
+  if (!userId) {
+    redirect("/partners?tab=leaderboard&error=invalid");
+  }
+  await supabaseRest(
+    `study_stats?guild_id=eq.${DEFAULT_GUILD_ID}&discord_user_id=eq.${encodeURIComponent(userId)}`,
+    { method: "DELETE" }
+  );
+  revalidatePath("/partners");
+  redirect("/partners?tab=leaderboard&success=removed");
 }

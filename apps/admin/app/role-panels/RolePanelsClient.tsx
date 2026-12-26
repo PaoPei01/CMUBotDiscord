@@ -504,17 +504,17 @@ export function RolePanelsClient({
                             ? `ดูยศทั้งหมด (${panel.options.length}) ▼`
                             : `Preview Roles (${panel.options.length}) ▼`}
                       </button>
-                      <ConfirmSubmitButton
-                        className="button button-danger button-sm"
-                        confirmMessage={
-                          isTh ? `ยืนยันลบแผงยศ "${panel.slug}"?` : `Delete panel "${panel.slug}"?`
-                        }
-                        formAction={deleteRolePanelAction}
-                        name="id"
-                        value={panel.id}
-                      >
-                        {isTh ? "ลบแผง" : "Delete"}
-                      </ConfirmSubmitButton>
+                      <form action={deleteRolePanelAction}>
+                        <input name="id" type="hidden" value={panel.id} />
+                        <ConfirmSubmitButton
+                          className="button button-danger button-sm"
+                          confirmMessage={
+                            isTh ? `ยืนยันลบแผงยศ "${panel.slug}"?` : `Delete panel "${panel.slug}"?`
+                          }
+                        >
+                          {isTh ? "ลบแผง" : "Delete"}
+                        </ConfirmSubmitButton>
+                      </form>
                     </div>
                   </div>
 

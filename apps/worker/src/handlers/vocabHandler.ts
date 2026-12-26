@@ -322,7 +322,13 @@ export async function handleVocabComponentAsync(
 
   const isCorrect = choiceIdx === word.correctIndex;
   const userId = interaction.member?.user?.id ?? interaction.user?.id ?? "";
-  const displayName = userId ? `user-${userId.slice(-4)}` : "Player";
+  const displayName =
+    interaction.member?.nick?.trim() ||
+    interaction.member?.user?.global_name?.trim() ||
+    interaction.member?.user?.username?.trim() ||
+    interaction.user?.global_name?.trim() ||
+    interaction.user?.username?.trim() ||
+    (userId ? `user-${userId.slice(-4)}` : "Player");
   const score =
     guildId && userId
       ? await recordVocabAnswer(env, { discordUserId: userId, displayName, guildId, isCorrect })

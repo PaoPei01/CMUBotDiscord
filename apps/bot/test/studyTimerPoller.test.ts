@@ -2,6 +2,7 @@ import type { Client } from "discord.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   computeNextStudyTransition,
+  createSupabaseStudyTimerStore,
   pollDueStudySessions,
   type StudySessionRow,
   type StudyTimerStore
@@ -110,5 +111,26 @@ describe("studyTimerPoller", () => {
     const res = await pollDueStudySessions({ client: mockClient, logger, nowMs, store });
     expect(res).toEqual({ notifiedCount: 1 });
     expect(recordCompletedFocusRound).not.toHaveBeenCalled();
+  });
+
+  it("calls increment_study_stats RPC atomically", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const store = createSupabaseStudyTimerStore({
+      serviceRoleKey: "svc",
+      supabaseUrl: "https://example.supabase.co"
+    });
+    await store.recordCompletedFocusRound!("guild-1", ["u1", "u2", "u1"], 25);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://example.supabase.co/rest/v1/rpc/increment_study_stats");
+    expect(JSON.parse(String(init.body))).toEqual({
+      p_guild_id: "guild-1",
+      p_minutes: 25,
+      p_user_ids: ["u1", "u2"]
+    });
+    vi.unstubAllGlobals();
   });
 });

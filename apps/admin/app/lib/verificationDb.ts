@@ -96,6 +96,20 @@ export type AdminTicketRow = {
   transcript_markdown: string | null;
 };
 
+export type AdminCommunityFeedbackRow = {
+  category: "feature" | "bug" | "data" | "praise" | "other";
+  created_at: string;
+  discord_user_id: string | null;
+  guild_id: string;
+  id: string;
+  is_anonymous: boolean;
+  message: string;
+  rating: number | null;
+  reviewed_by: string | null;
+  status: "new" | "reviewed" | "done" | "archived";
+  updated_at: string;
+};
+
 async function supabaseRest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/u, "");
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -362,4 +376,32 @@ export async function getTicketById(id: string): Promise<AdminTicketRow | null> 
     `tickets?id=eq.${encodeURIComponent(id)}&limit=1`
   );
   return rows[0] ?? null;
+}
+
+export async function listCommunityFeedback(
+  limit = 200
+): Promise<{ items: AdminCommunityFeedbackRow[]; migrationRequired: boolean }> {
+  try {
+    const items = await supabaseRest<AdminCommunityFeedbackRow[]>(
+      `community_feedback?order=created_at.desc&limit=${limit}`
+    );
+    return { items, migrationRequired: false };
+  } catch {
+    return { items: [], migrationRequired: true };
+  }
+}
+
+export async function updateCommunityFeedbackStatus(input: {
+  id: string;
+  reviewedBy: string;
+  status: "new" | "reviewed" | "done" | "archived";
+}): Promise<void> {
+  await supabaseRest(`community_feedback?id=eq.${encodeURIComponent(input.id)}`, {
+    body: JSON.stringify({
+      reviewed_by: input.reviewedBy,
+      status: input.status
+    }),
+    headers: { Prefer: "return=minimal" },
+    method: "PATCH"
+  });
 }

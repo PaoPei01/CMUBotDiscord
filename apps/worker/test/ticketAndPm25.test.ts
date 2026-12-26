@@ -55,7 +55,7 @@ describe("ticketService & ticketHandler", () => {
 
   it("restricts /ticket-panel to Administrator and opens modals for ticket buttons", async () => {
     const panel = buildTicketPanelPayload();
-    expect(panel.components[0]?.components).toHaveLength(3);
+    expect(panel.components[0]?.components).toHaveLength(4);
 
     const denied = handleTicketPanelCommand({
       application_id: "app-1",

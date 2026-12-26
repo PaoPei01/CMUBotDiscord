@@ -481,6 +481,26 @@ const commands: DiscordCommand[] = [
       }
     ],
     type: 1
+  },
+  {
+    description: "ส่งฟีดแบค เสนอฟีเจอร์ แจ้งบัค หรือติชมเซิร์ฟเวอร์และบอท (เลือกไม่ระบุตัวตนได้)",
+    name: "feedback",
+    options: [
+      {
+        choices: [
+          { name: "💡 เสนอฟีเจอร์ใหม่", value: "feature" },
+          { name: "🐛 แจ้งบัค / ปัญหาระบบ", value: "bug" },
+          { name: "📝 แจ้งข้อมูลผิด / ล้าสมัย", value: "data" },
+          { name: "💜 ติชม / ให้กำลังใจ", value: "praise" },
+          { name: "💬 อื่น ๆ", value: "other" }
+        ],
+        description: "หมวดหมู่ฟีดแบค (ไม่บังคับ)",
+        name: "category",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
   }
 ];
 

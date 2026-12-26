@@ -99,6 +99,7 @@ export type DiscordTextInputComponent = {
   required?: boolean;
   style: 1 | 2;
   type: 4;
+  value?: string;
 };
 
 export type DiscordActionRowComponent = {

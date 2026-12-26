@@ -7,6 +7,10 @@ import { handleBusCommand, handleBusComponent } from "./handlers/busHandler.js";
 import { handleCalendarCommandAsync } from "./handlers/calendarHandler.js";
 import { handleCampusCommand, handleCampusComponent } from "./handlers/campusHandler.js";
 import {
+  buildFeedbackModalResponse,
+  handleCommunityFeedbackModalAsync
+} from "./handlers/communityFeedbackHandler.js";
+import {
   buildReviewModalResponse,
   handleReviewModalSubmitAsync,
   handleReviewSearchAsync
@@ -310,6 +314,11 @@ export default {
       return deferredDiscordResponse(false);
     }
 
+    if (interaction.type === 2 && interaction.data?.name === "feedback") {
+      const catOpt = interaction.data.options?.find((opt) => opt.name === "category")?.value;
+      return buildFeedbackModalResponse(typeof catOpt === "string" ? catOpt : undefined);
+    }
+
     if (interaction.type === 3) {
       const customId = interaction.data?.custom_id ?? "";
       if (customId.startsWith("verify:")) {
@@ -407,6 +416,10 @@ export default {
         return deferredDiscordResponse(true);
       }
 
+      if (customId === "community_feedback:open") {
+        return buildFeedbackModalResponse();
+      }
+
       return handleFeedbackInteraction(interaction, env);
     }
 
@@ -439,6 +452,11 @@ export default {
 
       if (customId.startsWith("review:")) {
         ctx.waitUntil(handleReviewModalSubmitAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
+      if (customId === "community_feedback:submit") {
+        ctx.waitUntil(handleCommunityFeedbackModalAsync(interaction, env));
         return deferredDiscordResponse(true);
       }
     }

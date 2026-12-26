@@ -103,6 +103,12 @@ export function buildTicketPanelPayload(): {
             label: "🔐 ปัญหายืนยันตัวตน",
             style: 2,
             type: 2
+          },
+          {
+            custom_id: "community_feedback:open",
+            label: "💡 ส่งฟีดแบค / เสนอแนะ",
+            style: 3,
+            type: 2
           }
         ],
         type: 1
@@ -125,6 +131,11 @@ export function buildTicketPanelPayload(): {
           {
             name: "🔐 ปัญหายืนยันตัวตน",
             value: "ไม่ได้รับอีเมล OTP `@cmu.ac.th` หรือต้องการเปลี่ยนบัญชี Discord"
+          },
+          {
+            name: "💡 ส่งฟีดแบค / เสนอแนะ",
+            value:
+              "เสนอฟีเจอร์ใหม่ แจ้งบัค/ข้อมูลผิด หรือติชมบอทและเซิร์ฟเวอร์แบบเร็ว ๆ โดยไม่ต้องเปิดห้อง (เลือกไม่ระบุตัวตนได้)"
           }
         ],
         title: "🛠️ ศูนย์ช่วยเหลือและเปิดตั๋ว (Hello CMU Support)"

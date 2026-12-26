@@ -15,6 +15,7 @@
     "restructure:discord": "tsx scripts/restructure-discord.ts",
     "polish:discord": "tsx scripts/polish-discord.ts",
     "setup:year-roles": "tsx scripts/setup-year-roles.ts",
+    "migrate:role-panels": "tsx scripts/migrate-carl-role-panels.ts",
     "reset:verifications": "tsx scripts/reset-verifications.ts",
     "embeddings:generate": "corepack pnpm --filter @campus-qa/knowledge embeddings:generate",
     "embeddings:regenerate": "corepack pnpm --filter @campus-qa/knowledge embeddings:regenerate",

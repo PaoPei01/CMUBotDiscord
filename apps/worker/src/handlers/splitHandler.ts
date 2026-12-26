@@ -73,7 +73,7 @@ export function handleSplitCommand(interaction: DiscordInteraction): Response {
   const result = calculateSplitBill({ includeVat, people, servicePct, total });
   const copyLines = [
     `💸 ${title}`,
-    `ยอดสุทธิ ${result.grandTotal.toFixed(2)} บาท ÷ ${result.people} คน = คนละ **${result.perPerson.toFixed(2)} บาท** (ปัดโอนง่าย ${result.perPersonRoundedUp} บาท)`
+    `ยอดสุทธิ ${result.grandTotal.toFixed(2)} บาท ÷ ${result.people} คน = คนละ ${result.perPerson.toFixed(2)} บาท (ปัดโอนง่าย ${result.perPersonRoundedUp} บาท)`
   ];
   if (promptpay) {
     copyLines.push(`พร้อมเพย์: ${promptpay}`);

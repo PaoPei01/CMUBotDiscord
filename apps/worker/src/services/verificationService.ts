@@ -214,9 +214,11 @@ export async function sendVerificationOtpEmail({
         `<p>สวัสดีคุณ <strong>${escapeHtml(nickname)}</strong>,</p>`,
         `<p>รหัส OTP สำหรับยืนยันตัวตนในเซิร์ฟเวอร์ <strong>Hello CMU (Unofficial)</strong> คือ:</p>`,
         `<h2 style="letter-spacing: 6px; font-family: monospace;">${otpCode}</h2>`,
-        `<p>รหัสนี้จะหมดอายุภายใน ${OTP_EXPIRY_MINUTES} นาที หากคุณไม่ได้เป็นผู้ทำรายการ กรุณาเพิกเฉยต่ออีเมลนี้</p>`
+        `<p>รหัสนี้จะหมดอายุภายใน ${OTP_EXPIRY_MINUTES} นาที หากคุณไม่ได้เป็นผู้ทำรายการ กรุณาเพิกเฉยต่ออีเมลนี้</p>`,
+        `<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0;" />`,
+        `<p style="font-size:12px;color:#6b7280;"><strong>หมายเหตุ (Unofficial &amp; PDPA):</strong> Hello CMU (Unofficial) เป็นคอมมูนิตี้ที่จัดทำโดยนักศึกษา ไม่ใช่ระบบทางการของมหาวิทยาลัยเชียงใหม่ หรือ ITSC มช. ระบบนี้ไม่ขอรหัสผ่านและไม่เก็บอีเมลจริงของคุณลงฐานข้อมูล (เก็บเฉพาะค่าแฮชเข้ารหัสเพื่อป้องกันการสวมสิทธิ์)</p>`
       ].join(""),
-      subject: `[Hello CMU] รหัส OTP ยืนยันตัวตนของคุณคือ ${otpCode}`,
+      subject: `[Hello CMU (Unofficial)] รหัส OTP ยืนยันตัวตนของคุณคือ ${otpCode}`,
       to: [to]
     }),
     headers: {

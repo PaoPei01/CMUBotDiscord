@@ -73,7 +73,10 @@ describe("verificationHandler sync responses", () => {
   it("builds a 3-button Hybrid verification panel with PDPA notice and 3-cluster select menu", () => {
     const panel = buildVerificationPanelPayload();
     expect(panel.components[0]?.components).toHaveLength(3);
+    expect(panel.embeds[0]?.title).toContain("Unofficial");
+    expect(panel.embeds[0]?.description).toContain("ไม่ใช่ช่องทางทางการ");
     expect(panel.embeds[0]?.fields.some((field) => field.name.includes("PDPA"))).toBe(true);
+    expect(panel.embeds[0]?.footer?.text).toContain("Unofficial");
 
     const clusterRow = buildClusterSelectRow();
     const select = clusterRow.components[0];

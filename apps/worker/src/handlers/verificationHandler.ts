@@ -111,7 +111,13 @@ function getModalValue(interaction: DiscordInteraction, fieldId: string): string
 
 export function buildVerificationPanelPayload(): {
   components: DiscordActionRowComponent[];
-  embeds: Array<{ color: number; description: string; fields: Array<{ name: string; value: string }>; title: string }>;
+  embeds: Array<{
+    color: number;
+    description: string;
+    fields: Array<{ name: string; value: string }>;
+    footer?: { text: string };
+    title: string;
+  }>;
 } {
   return {
     components: [
@@ -143,28 +149,36 @@ export function buildVerificationPanelPayload(): {
       {
         color: 0x7c3aed,
         description:
-          "ยินดีต้อนรับสู่ **Hello CMU** 💜 เลือกปุ่มด้านล่างเพื่อยืนยันตัวตนและปลดล็อกห้องต่าง ๆ ได้เลยครับ (ใช้เวลาไม่ถึง 1 นาที):",
+          "ยินดีต้อนรับสู่ **Hello CMU (Unofficial)** 💜\nคอมมูนิตี้ที่จัดทำโดยนักศึกษา (**ไม่ใช่ช่องทางทางการของมหาวิทยาลัยเชียงใหม่**)\n\nเลือกปุ่มด้านล่างเพื่อยืนยันตัวตนและปลดล็อกห้องต่าง ๆ ได้เลยครับ (ใช้เวลาไม่ถึง 1 นาที):",
         fields: [
           {
             name: "1️⃣ นักศึกษา มช. (Dek CMU)",
             value:
-              "ใช้อีเมล `@cmu.ac.th` รับรหัส OTP เพื่อรับยศคณะและชั้นปีได้ทันที (เช่น `ชื่อ_สกุล@cmu.ac.th` หรือ `69xxxxxxx@cmu.ac.th`)"
+              "ใช้อีเมล `@cmu.ac.th` รับรหัส OTP 6 หลักเพื่อรับยศคณะและชั้นปีได้ทันที (เช่น `username@cmu.ac.th` หรือ `69xxxxxxx@cmu.ac.th`)"
           },
           {
             name: "2️⃣ บุคคลภายนอก / น้องใหม่ที่ยังไม่มีเมล มช.",
             value:
-              "กดยืนยันเข้าห้องพูดคุยได้ทันที (น้องใหม่กลับมาอัปเกรดเป็น `Dek CMU` ได้ทุกเมื่อหลังได้รับเมล มช.)"
+              "กดยืนยันเข้าห้องพูดคุยได้ทันที — หากยังไม่สะดวกใช้อีเมล มช. สามารถเลือกวิธีนี้ก่อน แล้วกลับมาอัปเกรดเป็น `Dek CMU` ได้ทุกเมื่อ"
           },
           {
             name: "3️⃣ ศิษย์เก่า / ติดปัญหาอีเมล",
             value: "ส่งข้อมูลให้ทีมงานช่วยตรวจสอบได้เลยครับ"
           },
           {
-            name: "🔒 ความเป็นส่วนตัว (PDPA)",
-            value: "ระบบไม่เก็บอีเมลจริงและไม่เก็บรหัสนักศึกษาเต็ม เก็บเฉพาะรหัสเข้ารหัสเพื่อป้องกันการซ้ำซ้อน"
+            name: "🔒 ความเป็นส่วนตัว (PDPA) & ความปลอดภัย",
+            value: [
+              "• **ไม่ขอและไม่เก็บรหัสผ่าน มช. เด็ดขาด**",
+              "• **ไม่เก็บอีเมลจริง** — ระบบใช้ส่ง OTP ครั้งเดียวแล้วแปลงเป็นค่าเข้ารหัส (`SHA-256`) เพื่อกันบัญชีซ้ำ แอดมินไม่สามารถเปิดดูอีเมลของคุณได้",
+              "• รหัสนักศึกษา 5 หลักแรกเป็นแบบไม่บังคับ (ห้ามกรอกครบ 9 หลัก)",
+              "• ขอลบข้อมูลหรือถอนการยืนยันได้ตลอดเวลาผ่านตั๋วติดต่อแอดมิน (อ่านเพิ่มเติมที่ห้องนโยบาย)"
+            ].join("\n")
           }
         ],
-        title: "💜 ยืนยันตัวตนเข้าใช้งาน Hello CMU"
+        footer: {
+          text: "Hello CMU (Unofficial) • คอมมูนิตี้โดยนักศึกษา ไม่ใช่ระบบทางการของ มช."
+        },
+        title: "💜 ยืนยันตัวตนเข้าใช้งาน Hello CMU (Unofficial)"
       }
     ]
   };

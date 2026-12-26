@@ -383,7 +383,7 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
               label: "อีเมลมหาวิทยาลัย (@cmu.ac.th)",
               max_length: 120,
               min_length: 10,
-              placeholder: "เช่น somchai_k@cmu.ac.th หรือ 690610661@cmu.ac.th",
+              placeholder: "เช่น username@cmu.ac.th หรือ 69xxxxxxx@cmu.ac.th",
               required: true,
               style: 1,
               type: 4
@@ -412,7 +412,7 @@ export function handleVerificationComponentSync(interaction: DiscordInteraction)
               custom_id: "student_prefix",
               label: "รหัส นศ. 5 หลักแรก (ไม่บังคับ)",
               max_length: 12,
-              placeholder: "เช่น 67061 (ห้ามใส่ 9 หลัก / เว้นว่างได้)",
+              placeholder: "เช่น 67xxx (ห้ามใส่ 9 หลัก / เว้นว่างได้)",
               required: false,
               style: 1,
               type: 4

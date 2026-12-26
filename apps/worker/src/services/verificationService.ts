@@ -157,7 +157,7 @@ export function normalizeAndValidateEmail(
   if (!match) {
     return {
       ok: false,
-      reason: "รูปแบบอีเมลไม่ถูกต้อง กรุณากรอกอีเมลมหาวิทยาลัย เช่น somchai_k@cmu.ac.th"
+      reason: "รูปแบบอีเมลไม่ถูกต้อง กรุณากรอกอีเมลมหาวิทยาลัย เช่น username@cmu.ac.th"
     };
   }
 

@@ -5,9 +5,11 @@ export type WorkerEnv = {
   DISCORD_BOT_TOKEN?: string;
   DISCORD_PUBLIC_KEY: string;
   EMBEDDING_MODEL?: string;
+  FEATURE_PAOID_LINK?: string;
   GATEWAY_HEALTH_URL?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  PAOID_LINK_SIGNING_SECRET?: string;
   PM25_CHANNEL_ID?: string;
   RESEND_API_KEY?: string;
   SALAPAO_DORM_FORUM_ID?: string;

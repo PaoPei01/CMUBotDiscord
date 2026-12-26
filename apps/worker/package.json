@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@campus-qa/ai": "workspace:*",
+    "@campus-qa/shared": "workspace:*",
     "tweetnacl": "^1.0.3"
   },
   "devDependencies": {

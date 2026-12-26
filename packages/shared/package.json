@@ -9,6 +9,11 @@
       "development": "./src/index.ts",
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./paoid": {
+      "development": "./src/paoidLink.ts",
+      "types": "./src/paoidLink.ts",
+      "default": "./dist/paoidLink.js"
     }
   },
   "scripts": {

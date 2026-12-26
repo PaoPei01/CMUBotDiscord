@@ -1,6 +1,28 @@
 export type FAQStatus = "active" | "draft" | "expired" | "inactive";
 export type FAQPriority = "high" | "medium" | "low";
 export type FeedbackVote = "up" | "down";
+export type PaoIdLinkStatus = "pending" | "linked" | "unlinked";
+export type PaoIdLinkedVia = "discord_command" | "paoid_oauth" | "admin";
+
+export type PaoIdNotifyPrefs = {
+  dm_sales: boolean;
+  dm_reminders: boolean;
+  dm_demands: boolean;
+};
+
+export type PaoIdLink = {
+  discord_user_id: string;
+  paoid_sub: string | null;
+  paoid_handle: string | null;
+  link_status: PaoIdLinkStatus;
+  linked_via: PaoIdLinkedVia | null;
+  notify_prefs: PaoIdNotifyPrefs;
+  cmu_synced_at: string | null;
+  linked_at: string | null;
+  unlinked_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
 export type Source = {
   id: string;
@@ -226,6 +248,12 @@ export type Database = {
         Row: Feedback;
         Insert: NewFeedback;
         Update: Partial<Feedback>;
+      };
+      paoid_links: {
+        Row: PaoIdLink;
+        Insert: Pick<PaoIdLink, "discord_user_id"> &
+          Partial<Omit<PaoIdLink, "discord_user_id">>;
+        Update: Partial<Omit<PaoIdLink, "discord_user_id">>;
       };
     };
     Views: Record<string, never>;

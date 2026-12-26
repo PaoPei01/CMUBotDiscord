@@ -35,7 +35,9 @@ export const envSchema = z.object({
   GEMINI_MODEL: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().optional(),
-  KNOWLEDGE_IMPORT_MAX_BYTES: z.string().optional()
+  KNOWLEDGE_IMPORT_MAX_BYTES: z.string().optional(),
+  FEATURE_PAOID_LINK: z.string().optional().default("false"),
+  PAOID_LINK_SIGNING_SECRET: z.string().optional()
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

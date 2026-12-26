@@ -3,7 +3,7 @@ import { editOriginalInteractionResponse, jsonResponse } from "../discord/respon
 import type { DiscordActionRowComponent, DiscordEmbed, DiscordInteraction } from "../discord/types.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 
-export type VocabCategory = "all" | "epro" | "toeic" | "lanna";
+export type VocabCategory = "all" | "lanna" | "isan" | "south";
 
 export type VocabWord = {
   category: Exclude<VocabCategory, "all">;
@@ -27,59 +27,59 @@ type VocabScoreRow = {
 const PAOVOCAB_URL = "https://paovocab.salapaostudio.com?ref=hellocmu_discord";
 
 export const CATEGORY_LABELS: Record<VocabCategory, string> = {
-  all: "🎲 สุ่มทุกหมวด",
-  epro: "🎓 CMU-ePro / Academic",
-  lanna: "🐘 คำเมืองล้านนา",
-  toeic: "💼 TOEIC / การทำงาน"
+  all: "🎲 สุ่มทุกภาค (3 ภาษาถิ่น)",
+  isan: "🌾 ภาษาอีสาน",
+  lanna: "🐘 คำเมือง (ภาคเหนือ)",
+  south: "🌴 ภาษาใต้"
 };
 
 export const VOCAB_BANK: VocabWord[] = [
-  // CMU-ePro / Academic (12)
-  { category: "epro", choices: ["บรรเทา / ทำให้เบาลง", "เร่งความเร็ว", "ปฏิเสธอย่างสิ้นเชิง", "เลื่อนออกไป"], correctIndex: 0, example: "Green spaces help mitigate urban heat.", id: "e01", term: "mitigate" },
-  { category: "epro", choices: ["ที่ซับซ้อนเกินไป", "ที่มีอยู่ทุกหนทุกแห่ง", "ที่หายากมาก", "ที่ขัดแย้งกัน"], correctIndex: 1, example: "Smartphones have become ubiquitous on campus.", id: "e02", term: "ubiquitous" },
-  { category: "epro", choices: ["การยืนยัน", "การสรุปผล", "ความคลุมเครือ / กำกวม", "ความเร่งด่วน"], correctIndex: 2, example: "Please revise the sentence to remove ambiguity.", id: "e03", term: "ambiguity" },
-  { category: "epro", choices: ["ซึ่งไม่เกี่ยวกับเรื่อง", "ซึ่งน่าเชื่อถือมาก", "ซึ่งมีหลักฐาน", "ซึ่งอยู่ถาวร"], correctIndex: 0, example: "Skip irrelevant details in your abstract.", id: "e04", term: "irrelevant" },
-  { category: "epro", choices: ["ชัดเจนแน่นอน", "สอดคล้องเป็นเหตุเป็นผล", "ประหยัดงบประมาณ", "เกิดขึ้นชั่วคราว"], correctIndex: 1, example: "Her argument was clear and coherent.", id: "e05", term: "coherent" },
-  { category: "epro", choices: ["ลอกเลียนแบบ", "สนับสนุนให้เกิด", "คัดค้านอย่างรุนแรง", "ตรวจสอบย้อนหลัง"], correctIndex: 1, example: "Good mentors foster curiosity in students.", id: "e06", term: "foster" },
-  { category: "epro", choices: ["จากการทดลอง/สังเกตจริง", "จากการคาดเดาล้วนๆ", "จากอารมณ์ความรู้สึก", "จากตำนานเก่า"], correctIndex: 0, example: "The thesis relies on empirical evidence.", id: "e07", term: "empirical" },
-  { category: "epro", choices: ["เพิ่มพูน", "ลดขนาด", "ตีความ", "ขยายเวลา"], correctIndex: 2, example: "How do you interpret this graph?", id: "e08", term: "interpret" },
-  { category: "epro", choices: ["ที่ฟื้นตัวได้เร็ว / ยืดหยุ่น", "ที่เปราะบางมาก", "ที่ล้าสมัยแล้ว", "ที่โดดเดี่ยว"], correctIndex: 0, example: "Resilient communities recover faster.", id: "e09", term: "resilient" },
-  { category: "epro", choices: ["มองข้าม", "ทำให้ง่ายขึ้น", "พิสูจน์ยืนยัน", "ทำให้สับสน"], correctIndex: 2, example: "Additional data substantiated the hypothesis.", id: "e10", term: "substantiate" },
-  { category: "epro", choices: ["จำกัดวง", "ที่พบเห็นได้ทั่วไป / แพร่หลาย", "ที่ผิดกฎหมาย", "ที่ไม่น่าสนใจ"], correctIndex: 1, example: "PM2.5 is a prevalent concern in March.", id: "e11", term: "prevalent" },
-  { category: "epro", choices: ["คาดการณ์ได้", "บังเอิญ", "มีข้อจำกัด", "ชัดเจนอย่างยิ่ง"], correctIndex: 0, example: "Traffic during finals week is predictable.", id: "e12", term: "predictable" },
-
-  // TOEIC / Work (12)
-  { category: "toeic", choices: ["การเจรจาต่อรอง", "การลาออก", "การคำนวณภาษี", "การขนส่งทางเรือ"], correctIndex: 0, example: "The contract negotiation ended smoothly.", id: "t01", term: "negotiation" },
-  { category: "toeic", choices: ["ชดเชย / คืนเงินให้", "ลงโทษทางวินัย", "ขยายสาขา", "ตรวจสอบสต็อก"], correctIndex: 0, example: "The company will reimburse travel expenses.", id: "t02", term: "reimburse" },
-  { category: "toeic", choices: ["เป็นตัวเลือกเสริม", "บังคับ / จำเป็นต้องทำ", "ชั่วคราว", "ฟรีไม่มีค่าใช้จ่าย"], correctIndex: 1, example: "Safety training is mandatory for all staff.", id: "t03", term: "mandatory" },
-  { category: "toeic", choices: ["ผู้สมัครงาน", "ผู้สอบบัญชี", "ผู้จัดส่งสินค้า", "ผู้ถือหุ้น"], correctIndex: 0, example: "Each candidate will be interviewed on Friday.", id: "t04", term: "candidate" },
-  { category: "toeic", choices: ["กำหนดการ / วาระการประชุม", "ใบเสร็จรับเงิน", "นโยบายความเป็นส่วนตัว", "แผนที่สาขา"], correctIndex: 0, example: "Please review the agenda before the meeting.", id: "t05", term: "agenda" },
-  { category: "toeic", choices: ["มีสิทธิ์ตามเงื่อนไข", "ถูกระงับสิทธิ์", "ต้องเสียค่าปรับ", "หมดอายุแล้ว"], correctIndex: 0, example: "Verified students are eligible for discounts.", id: "t06", term: "eligible" },
-  { category: "toeic", choices: ["ยกเลิกโครงการ", "เลื่อนกำหนดการออกไป", "เพิ่มเงินเดือน", "เปิดรับสมัครเพิ่ม"], correctIndex: 1, example: "They decided to postpone the launch.", id: "t07", term: "postpone" },
-  { category: "toeic", choices: ["การคลัง / บัญชี", "สินค้าคงคลัง", "ใบเสนอราคา", "สวัสดิการพนักงาน"], correctIndex: 1, example: "We updated our inventory before the sale.", id: "t08", term: "inventory" },
-  { category: "toeic", choices: ["มีประสิทธิภาพ", "ราคาแพง", "เชื่องช้า", "สับสน"], correctIndex: 0, example: "Automating reports is very efficient.", id: "t09", term: "efficient" },
-  { category: "toeic", choices: ["ใบแจ้งหนี้", "ใบลาป่วย", "บัตรสมาชิก", "คู่มือใช้งาน"], correctIndex: 0, example: "Please pay the invoice within 15 days.", id: "t10", term: "invoice" },
-  { category: "toeic", choices: ["ขัดแย้งกับ", "ปฏิบัติตาม (กฎ/มาตรฐาน)", "เมินเฉยต่อ", "ลดระดับ"], correctIndex: 1, example: "All vendors must comply with PDPA rules.", id: "t11", term: "comply with" },
-  { category: "toeic", choices: ["ที่สำคัญยิ่ง / เร่งด่วน", "ที่ยกเลิกได้", "ที่ซ้ำซ้อน", "ที่ราคาถูก"], correctIndex: 0, example: "Backing up data is crucial for reliability.", id: "t12", term: "crucial" },
-
-  // Lanna / Kham Mueang (12)
+  // คำเมือง / Lanna (12)
   { category: "lanna", choices: ["อร่อยมาก", "ร้อนมาก", "ไกลมาก", "ง่วงมาก"], correctIndex: 0, example: "ข้าวซอยร้านนี้ ลำแต๊ ๆ เจ้า!", id: "l01", term: "ลำแต๊ ๆ" },
   { category: "lanna", choices: ["ช้า ๆ", "รีบ ๆ / เร็ว ๆ", "เสียงดัง", "เงียบสงบ"], correctIndex: 1, example: "ไปเข้าคลาสโวย ๆ เน้อ เดี๋ยวสาย", id: "l02", term: "โวย ๆ" },
-  { category: "lanna", choices: ["ขี้เกียจ", "น่าเบื่อ", "ใจดี / มีเมตตา", "ฉลาดมาก"], correctIndex: 2, example: "อาจารย์เซคนี้ใจดี อู้ม่วนแต๊", id: "l03", term: "อู้ม่วน" },
+  { category: "lanna", choices: ["พูดเสียงดัง", "พูดจาไพเราะ / คุยสนุก", "พูดเร็วมาก", "ไม่ค่อยพูด"], correctIndex: 1, example: "อาจารย์เซคนี้ใจดี อู้ม่วนแต๊ ๆ", id: "l03", term: "อู้ม่วน" },
   { category: "lanna", choices: ["เหนื่อยมาก", "คิดถึงมาก", "ดีใจมาก", "ตกใจมาก"], correctIndex: 1, example: "กึ๊ดเติงหาเพื่อนที่มอแต๊ ๆ", id: "l04", term: "กึ๊ดเติงหา" },
-  { category: "lanna", choices: ["ไปไหนมา", "กินข้าวหรือยัง", "สบายดีไหม", "เรียนคณะอะไร"], correctIndex: 0, example: "สวัสดีเจ้า ไปไหนมา?", id: "l05", term: "ไปไหนมา" },
+  { category: "lanna", choices: ["ทำอะไร", "กินข้าวหรือยัง", "ไปไหนมา", "เรียนคณะอะไร"], correctIndex: 0, example: "เย็นนี้จะยะหยังดี ไปกินหมูกระทะกั๋นก่อ?", id: "l05", term: "ยะหยัง" },
   { category: "lanna", choices: ["เมื่อคืนนี้", "พรุ่งนี้", "ตอนนี้เลย", "อาทิตย์หน้า"], correctIndex: 1, example: "วันพูกมีสอบมิดเทอม อย่าลืมอ่านชีท", id: "l06", term: "วันพูก" },
   { category: "lanna", choices: ["เล็กน้อย / นิดเดียว", "ใหญ่โต", "ราคาแพง", "สีม่วง"], correctIndex: 0, example: "ขอน้ำแข็งหน้อยเดียวพอเน้อ", id: "l07", term: "หน้อยเดียว" },
-  { category: "lanna", choices: ["หล่อ / สวย / ดูดี", "เศร้าใจ", "โมโห", "หิวข้าว"], correctIndex: 0, example: "วันนี้แต่งชุดนักศึกษาหล่อขนาด", id: "l08", term: "หล่อขนาด" },
+  { category: "lanna", choices: ["เหนื่อย / ล้า", "หิวข้าว", "ตื่นเต้น", "ดีใจ"], correctIndex: 0, example: "เดินขึ้นตึก 4 ชั้น อิดแต๊ ๆ", id: "l08", term: "อิด" },
   { category: "lanna", choices: ["จริง ๆ / แท้ ๆ", "หลอกลวง", "บางครั้ง", "เมื่อก่อน"], correctIndex: 0, example: "ดอยสุเทพหนาวแต๊ ๆ เจ้า", id: "l09", term: "แต๊ ๆ" },
   { category: "lanna", choices: ["ร้องเพลง", "พูดคุยกัน", "เดินเล่น", "วิ่งออกกำลัง"], correctIndex: 1, example: "มานั่งอู้กั๋นที่อ่างแก้วตอนเย็นไหม", id: "l10", term: "อู้กั๋น" },
   { category: "lanna", choices: ["ตลาด", "โรงเรียน", "โรงพยาบาล", "หอพัก"], correctIndex: 0, example: "แวะซื้อของกินที่กาดฝายหินก่อนกลับ", id: "l11", term: "กาด" },
-  { category: "lanna", choices: ["สับปะรด", "มะม่วง", "ฝรั่ง", "แตงโม"], correctIndex: 0, example: "น้ำบ่าขนัดปั่นหลังมอสดชื่นมาก!", id: "l12", term: "บ่าขนัด" }
+  { category: "lanna", choices: ["สับปะรด", "มะม่วง", "ฝรั่ง", "แตงโม"], correctIndex: 0, example: "น้ำบ่าขนัดปั่นหลังมอสดชื่นมาก!", id: "l12", term: "บ่าขนัด" },
+
+  // ภาษาอีสาน / Isan (12)
+  { category: "isan", choices: ["อร่อยมาก", "เผ็ดมาก", "แพงมาก", "เย็นมาก"], correctIndex: 0, example: "ส้มตำหลังมอมื้อนี้ แซ่บอีหลี!", id: "i01", term: "แซ่บอีหลี" },
+  { category: "isan", choices: ["ไปไหนมา", "สบายดีไหม", "กินอะไรหรือยัง", "อยู่หอไหน"], correctIndex: 1, example: "ซำบายดีบ่ ไม่เจอกันตั้งนาน", id: "i02", term: "ซำบายดีบ่" },
+  { category: "isan", choices: ["ทำอะไรอยู่", "อยู่ที่ไหน", "นอนหรือยัง", "สอบเสร็จยัง"], correctIndex: 0, example: "ทักไปถามเพื่อนว่าเฮ็ดหยังอยู่", id: "i03", term: "เฮ็ดหยังอยู่" },
+  { category: "isan", choices: ["ดีใจ", "คิดถึง", "เป็นห่วง", "โกรธ"], correctIndex: 1, example: "ปิดเทอมกลับบ้าน คึดฮอดเพื่อนที่ มช.", id: "i04", term: "คึดฮอด" },
+  { category: "isan", choices: ["เมื่อวาน", "วันนี้", "พรุ่งนี้", "สัปดาห์หน้า"], correctIndex: 2, example: "มื้ออื่นมีควิซแปดโมง อย่าลืมตั้งปลุก", id: "i05", term: "มื้ออื่น" },
+  { category: "isan", choices: ["สนุกมาก", "ง่วงมาก", "ยากมาก", "ไกลมาก"], correctIndex: 0, example: "งานรับน้องขึ้นดอยปีนี้ม่วนหลาย!", id: "i06", term: "ม่วนหลาย" },
+  { category: "isan", choices: ["ขยันมาก", "ขี้เกียจ", "ใจร้อน", "รีบร้อน"], correctIndex: 1, example: "ฝนตกแบบนี้ขี้คร้านลุกไปเรียนเช้าเลย", id: "i07", term: "ขี้คร้าน" },
+  { category: "isan", choices: ["มะพร้าว", "สับปะรด", "กล้วย", "มะละกอ"], correctIndex: 1, example: "ซื้อบักนัดหวาน ๆ จากกาดหน้ามอมากิน", id: "i08", term: "บักนัด" },
+  { category: "isan", choices: ["พูด / คุย", "เดิน", "วิ่ง", "เขียน"], correctIndex: 0, example: "มานั่งเว้าเรื่องโปรเจกต์กันก่อน", id: "i09", term: "เว้า" },
+  { category: "isan", choices: ["นอน", "เดิน", "กิน", "นั่ง"], correctIndex: 1, example: "ย่างจากหอในไปหอสมุดแค่ 5 นาที", id: "i10", term: "ย่าง" },
+  { category: "isan", choices: ["ฟัง", "ดู / มอง", "จับ", "ถาม"], correctIndex: 1, example: "เบิ่งตารางสอบดี ๆ เน้อ เดี๋ยวเข้าผิดห้อง", id: "i11", term: "เบิ่ง" },
+  { category: "isan", choices: ["เหนื่อย", "หนาว", "อิ่ม", "สดชื่น"], correctIndex: 0, example: "ปั่นรายงานทั้งคืน เมื่อยคัก ๆ", id: "i12", term: "เมื่อย" },
+
+  // ภาษาใต้ / Southern Thai (12)
+  { category: "south", choices: ["อร่อยมาก", "เปรี้ยวมาก", "ร้อนมาก", "หวานมาก"], correctIndex: 0, example: "แกงส้มร้านนี้ หรอยจังฮู้!", id: "s01", term: "หรอยจังฮู้" },
+  { category: "south", choices: ["เป็นอย่างไรบ้าง", "ไปที่ไหน", "ราคาเท่าไหร่", "กี่โมงแล้ว"], correctIndex: 0, example: "สอบมิดเทอมรอบนี้พรือมั่งเพื่อน?", id: "s02", term: "พรือมั่ง" },
+  { category: "south", choices: ["พูด / คุย", "หัวเราะ", "ร้องเพลง", "กระซิบ"], correctIndex: 0, example: "ลองแหลงใต้ให้เพื่อนในเซคฟังหน่อย", id: "s03", term: "แหลง" },
+  { category: "south", choices: ["หิวไหม", "สบายดีไหม", "ว่างไหม", "พร้อมไหม"], correctIndex: 1, example: "ช่วงนี้งานเยอะ บายดีหม้าย?", id: "s04", term: "บายดีหม้าย" },
+  { category: "south", choices: ["เมื่อก่อน", "ช่วงนี้ / ตอนนี้", "ปีหน้า", "ตอนดึก"], correctIndex: 1, example: "หวางนี้ค่าฝุ่นเบาลงแล้ว น่าไปเดินอ่างแก้ว", id: "s05", term: "หวางนี้" },
+  { category: "south", choices: ["เมื่อวาน", "วันนี้", "พรุ่งนี้", "มะรืนนี้"], correctIndex: 2, example: "ตอเช้าเจอกันหน้าตึกเรียนนะ", id: "s06", term: "ตอเช้า" },
+  { category: "south", choices: ["ดู / มอง", "เดิน", "วิ่ง", "หยิบ"], correctIndex: 0, example: "ช่วยแลชีทข้อนี้ให้หน่อย งงมาก", id: "s07", term: "แล" },
+  { category: "south", choices: ["วิ่งไล่ตาม", "หยุดรอ", "กระโดด", "หลบซ่อน"], correctIndex: 0, example: "รีบวิ่งยิกรถม่วงแทบไม่ทัน!", id: "s08", term: "ยิก" },
+  { category: "south", choices: ["นิดหน่อย", "มาก / สุด ๆ", "ช้ามาก", "ใกล้มาก"], correctIndex: 1, example: "วิวพระอาทิตย์ตกที่อ่างแก้วสวยจังหู้", id: "s09", term: "จังหู้" },
+  { category: "south", choices: ["เสียใจ", "ถูกใจ", "ตกใจ", "แปลกใจ"], correctIndex: 1, example: "ชีทสรุปชุดนี้อ่านง่าย โถกใจมาก!", id: "s10", term: "โถกใจ" },
+  { category: "south", choices: ["มะม่วง", "สับปะรด", "เงาะ", "ทุเรียน"], correctIndex: 1, example: "กินยานัดภูเก็ตหวานกรอบมาก", id: "s11", term: "ยานัด" },
+  { category: "south", choices: ["โกรธ / หงุดหงิด", "ง่วงนอน", "ดีใจ", "เขินอาย"], correctIndex: 0, example: "เน็ตหลุดตอนส่งงานพอดี หวิบเลย!", id: "s12", term: "หวิบ" }
 ];
 
 export function normalizeVocabCategory(raw: string | null | undefined): VocabCategory {
   const val = (raw ?? "").trim().toLowerCase();
-  if (val === "epro" || val === "toeic" || val === "lanna") {
+  if (val === "lanna" || val === "isan" || val === "south") {
     return val;
   }
   return "all";

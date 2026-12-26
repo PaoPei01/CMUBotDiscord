@@ -35,8 +35,8 @@ export default async function PartnersPage({
           </h1>
           <p className="muted">
             {isTh
-              ? "จัดการประกาศตลาดชีท (PaoLearn), หอพัก/รูมเมท (PaoTown), รีวิววิชา GE และดูคู่มือเชื่อม Webhook Auto-Feed"
-              : "Manage PaoLearn sheets, PaoTown dorm listings, anonymous CMU course reviews, and webhook auto-feed docs."}
+              ? "จัดการประกาศตลาดชีท (PaoLearn), กระทู้หาหอ/รูมเมท (Hello CMU), รีวิววิชา GE และคู่มือเชื่อม Webhook Auto-Feed"
+              : "Manage PaoLearn sheets, Hello CMU dorm/roommate listings, anonymous CMU course reviews, and webhook auto-feed docs."}
           </p>
         </div>
       </div>
@@ -192,8 +192,8 @@ export default async function PartnersPage({
         <h2>{isTh ? "🔌 คู่มือเชื่อมต่อ Webhook Auto-Feed (สำหรับทีม Salapao Studio)" : "🔌 Webhook Auto-Feed Integration"}</h2>
         <p className="muted" style={{ marginBottom: 10 }}>
           {isTh
-            ? "เมื่อมีชีทใหม่บน PaoLearn หรือหอพักว่างใหม่บน PaoTown ให้ยิง POST มาที่ Endpoint นี้เพื่อสร้างกระทู้อัตโนมัติใน Discord:"
-            : "POST new PaoLearn sheets or PaoTown vacant dorms to automatically publish Discord forum threads:"}
+            ? "เมื่อมีชีทใหม่บน PaoLearn (หรือหอพักที่ใช้ระบบ PaoTown แจ้งห้องว่าง) ให้ยิง POST มาที่ Endpoint นี้เพื่อสร้างกระทู้อัตโนมัติใน Discord:"
+            : "POST new PaoLearn sheets (or vacant rooms from PaoTown property owners) to automatically publish Discord forum threads:"}
         </p>
         <div className="sub-meta" style={{ marginBottom: 8 }}>
           <strong>Endpoint:</strong> <code>POST {WEBHOOK_URL}</code>

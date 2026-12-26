@@ -1,7 +1,7 @@
 import { jsonResponse } from "../discord/respond.js";
 import type { DiscordEmbed, DiscordInteraction } from "../discord/types.js";
 
-const PAOLEKHA_URL = "https://paolekha.salapaostudio.com?ref=hellocmu_discord";
+const PAOJOD_URL = "https://paojod.salapaostudio.com?ref=hellocmu_split";
 
 export type SplitBillResult = {
   grandTotal: number;
@@ -101,8 +101,8 @@ export function handleSplitCommand(
         value: `\`\`\`\n${copyLines.join("\n")}\n\`\`\``
       }
     ],
-    footer: { text: "จดรายรับ-รายจ่ายและคุมงบรายเดือนต่อได้ที่ PaoLekha × Hello CMU" },
-    title: "💸 คำนวณหารบิล (PaoLekha Split)"
+    footer: { text: "จดรายรับ-รายจ่ายและคุมงบรายวัน Safe-to-Spend ต่อได้ที่ PaoJod × Hello CMU" },
+    title: "💸 คำนวณหารบิล (PaoJod Split)"
   };
 
   return jsonResponse({
@@ -113,10 +113,10 @@ export function handleSplitCommand(
         {
           components: [
             {
-              label: "💰 บันทึกรายรับ-รายจ่ายใน PaoLekha",
+              label: "💰 จดรายรับ-รายจ่ายใน PaoJod",
               style: 5,
               type: 2,
-              url: PAOLEKHA_URL
+              url: PAOJOD_URL
             }
           ],
           type: 1

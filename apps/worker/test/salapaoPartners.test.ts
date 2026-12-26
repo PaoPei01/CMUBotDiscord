@@ -10,17 +10,19 @@ import {
 } from "../src/handlers/vocabHandler.js";
 
 describe("SALAPAO STUDIO × Hello CMU Phase 1", () => {
-  it("contains 36 vocab words (12 epro, 12 toeic, 12 lanna) and builds quiz payload", () => {
+  it("contains 36 Thai dialect vocab words (12 lanna, 12 isan, 12 south) and builds quiz payload", () => {
     expect(VOCAB_BANK).toHaveLength(36);
-    expect(VOCAB_BANK.filter((w) => w.category === "epro")).toHaveLength(12);
-    expect(VOCAB_BANK.filter((w) => w.category === "toeic")).toHaveLength(12);
     expect(VOCAB_BANK.filter((w) => w.category === "lanna")).toHaveLength(12);
+    expect(VOCAB_BANK.filter((w) => w.category === "isan")).toHaveLength(12);
+    expect(VOCAB_BANK.filter((w) => w.category === "south")).toHaveLength(12);
 
     expect(normalizeVocabCategory("lanna")).toBe("lanna");
+    expect(normalizeVocabCategory("isan")).toBe("isan");
+    expect(normalizeVocabCategory("south")).toBe("south");
     expect(normalizeVocabCategory("unknown")).toBe("all");
 
-    const word = pickVocabWord("epro", () => 0);
-    const payload = buildVocabQuestionPayload(word, "epro");
+    const word = pickVocabWord("isan", () => 0);
+    const payload = buildVocabQuestionPayload(word, "isan");
     expect(payload.components[0]?.components).toHaveLength(4);
     expect(payload.components[1]?.components[0]).toMatchObject({
       style: 5,

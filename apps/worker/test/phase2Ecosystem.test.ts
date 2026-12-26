@@ -37,7 +37,7 @@ describe("Phase 2 Deep Ecosystem Integration", () => {
     expect(normalizeDormSubType("ปล่อยสัญญา").subType).toBe("transfer");
 
     const payload = buildDormSearchPayload([], "langmor", 4500);
-    expect(payload.embeds[0]?.title).toContain("PaoTown");
+    expect(payload.embeds[0]?.title).toContain("Hello CMU");
   });
 
   it("computes average rating in anonymous course review summaries", () => {

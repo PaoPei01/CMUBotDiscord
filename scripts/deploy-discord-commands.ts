@@ -207,17 +207,17 @@ const commands: DiscordCommand[] = [
     type: 1
   },
   {
-    description: "มินิเกมทายคำศัพท์ PaoVocab × Hello CMU (CMU-ePro / TOEIC / คำเมือง)",
+    description: "มินิเกมทายคำศัพท์ภาษาถิ่น 3 ภาค PaoVocab × Hello CMU (คำเมือง / อีสาน / ใต้)",
     name: "vocab",
     options: [
       {
         choices: [
-          { name: "🎲 สุ่มทุกหมวด", value: "all" },
-          { name: "🎓 CMU-ePro / Academic", value: "epro" },
-          { name: "💼 TOEIC / การทำงาน", value: "toeic" },
-          { name: "🐘 คำเมืองล้านนา", value: "lanna" }
+          { name: "🎲 สุ่มทุกภาค (3 ภาษาถิ่น)", value: "all" },
+          { name: "🐘 คำเมือง (ภาคเหนือ)", value: "lanna" },
+          { name: "🌾 ภาษาอีสาน", value: "isan" },
+          { name: "🌴 ภาษาใต้", value: "south" }
         ],
-        description: "เลือกหมวดคำศัพท์",
+        description: "เลือกภาษาถิ่นที่อยากเล่น",
         name: "category",
         required: false,
         type: 3
@@ -236,7 +236,7 @@ const commands: DiscordCommand[] = [
     type: 1
   },
   {
-    description: "คำนวณหารบิลค่ากิน/ค่าหอ/ค่าทริปกับเพื่อน (PaoLekha Split)",
+    description: "คำนวณหารบิลค่ากิน/ค่าหอ/ค่าทริปกับเพื่อน (PaoJod Split)",
     name: "split",
     options: [
       {
@@ -286,10 +286,10 @@ const commands: DiscordCommand[] = [
         choices: [
           { name: "🥟 ภาพรวมทั้งหมด + PaoID", value: "all" },
           { name: "📚 PaoLearn (ชีทสรุป/ขายชีท)", value: "paolearn" },
-          { name: "🏠 PaoTown (หาหอพัก/รูมเมท)", value: "paotown" },
-          { name: "🧠 PaoVocab (ฝึกคำศัพท์)", value: "paovocab" },
-          { name: "📝 PaoJod (จดบันทึก/ช่วยจำ)", value: "paojod" },
-          { name: "💰 PaoLekha (การเงิน/หารบิล)", value: "paolekha" }
+          { name: "🧠 PaoVocab (ภาษาถิ่น 3 ภาค)", value: "paovocab" },
+          { name: "💰 PaoJod (รายรับรายจ่าย/หารบิล)", value: "paojod" },
+          { name: "📅 PaoLekha (เลขา AI/ปฏิทิน)", value: "paolekha" },
+          { name: "🏢 PaoTown (ระบบจัดการหอพัก)", value: "paotown" }
         ],
         description: "เลือกดูแอปในเครือ SALAPAO STUDIO",
         name: "app",
@@ -341,7 +341,7 @@ const commands: DiscordCommand[] = [
     type: 1
   },
   {
-    description: "ค้นหาหรือโพสต์หาหอพัก/หารูมเมท/ปล่อยสัญญาหอรอบ มช. (PaoTown × Hello CMU)",
+    description: "ค้นหาหรือโพสต์หาหอพัก/หารูมเมท/ปล่อยสัญญาหอรอบ มช. (Hello CMU)",
     name: "dorm",
     options: [
       {

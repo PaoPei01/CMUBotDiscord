@@ -34,10 +34,10 @@ export async function handleCalendarCommandAsync(
             {
               components: [
                 {
-                  label: "📝 จดเตือนลง PaoJod",
+                  label: "📅 จัดตารางเตือนด้วย PaoLekha",
                   style: 5,
                   type: 2,
-                  url: "https://paojod.salapaostudio.com?ref=hellocmu_calendar"
+                  url: "https://paolekha.salapaostudio.com?ref=hellocmu_calendar"
                 },
                 {
                   label: "📚 หาชีทเตรียมสอบที่ PaoLearn",

@@ -7,7 +7,6 @@ import { createSupabaseClient } from "../services/supabaseClient.js";
 import { getGuildSettings, getVerificationByUser } from "../services/verificationService.js";
 
 const DEFAULT_DORM_FORUM_ID = "1586231126907822261";
-const PAOTOWN_URL = "https://paotown.salapaostudio.com?ref=hellocmu_dorm";
 
 type PartnerListingRow = {
   category: string;
@@ -183,8 +182,8 @@ export function buildDormSearchPayload(
           (maxBudget ? ` • งบไม่เกิน **${maxBudget} ฿**)` : ")")
         : "ยังไม่มีโพสต์หาหอ/หารูมเมทที่ตรงกับตัวกรองนี้ครับ — กดปุ่มด้านล่างเพื่อโพสต์ประกาศแรกได้เลย!",
     fields,
-    footer: { text: "PaoTown × Hello CMU • ตรวจสอบสถานะ Dek CMU ก่อนโอนมัดจำทุกครั้ง" },
-    title: "🏠 ค้นหาหอพัก & รูมเมทรอบ มช. (PaoTown)"
+    footer: { text: "Hello CMU Community • ตรวจสอบสถานะ Dek CMU ก่อนโอนมัดจำทุกครั้ง" },
+    title: "🏠 ค้นหาหอพัก & รูมเมทรอบ มช. (Hello CMU)"
   };
 
   return {
@@ -196,12 +195,6 @@ export function buildDormSearchPayload(
             label: "📝 โพสต์หาหอ / หารูมเมท",
             style: 1,
             type: 2
-          },
-          {
-            label: "🏠 เปิดดู PaoTown",
-            style: 5,
-            type: 2,
-            url: PAOTOWN_URL
           }
         ],
         type: 1
@@ -313,7 +306,7 @@ export async function handleDormModalSubmitAsync(
             value: `<@${userId}>${isVerifiedCmu ? " • ✅ ยืนยันตัวตน Dek CMU" : ""}`
           }
         ],
-        footer: { text: "PaoTown × Hello CMU • ตรวจสอบก่อนโอนมัดจำทุกครั้ง" },
+        footer: { text: "Hello CMU Community • ตรวจสอบก่อนโอนมัดจำทุกครั้ง" },
         title
       };
       const thread = await createForumThread({
@@ -321,12 +314,6 @@ export async function handleDormModalSubmitAsync(
         channelId: forumId,
         name: `${typeLabel.split(" ")[0]} ${title}`.slice(0, 95),
         payload: {
-          components: [
-            {
-              components: [{ label: "🏠 ระบบหอพัก PaoTown", style: 5, type: 2, url: PAOTOWN_URL }],
-              type: 1
-            }
-          ],
           embeds: [embed]
         },
         tagName

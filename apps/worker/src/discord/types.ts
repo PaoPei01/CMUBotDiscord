@@ -20,7 +20,7 @@ export type DiscordInteraction = {
     options?: Array<{
       name: string;
       type: number;
-      value?: string;
+      value?: string | number | boolean;
     }>;
     values?: string[];
   };
@@ -71,6 +71,7 @@ export type DiscordButtonComponent = {
 export type DiscordSelectOption = {
   default?: boolean;
   description?: string;
+  emoji?: { name: string };
   label: string;
   value: string;
 };

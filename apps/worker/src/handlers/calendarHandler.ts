@@ -27,6 +27,25 @@ export async function handleCalendarCommandAsync(
     await editOriginalInteractionResponse({
       applicationId: interaction.application_id,
       payload: {
+        components: [
+          {
+            components: [
+              {
+                label: "📝 จดเตือนลง PaoJod",
+                style: 5,
+                type: 2,
+                url: "https://paojod.salapaostudio.com?ref=hellocmu_calendar"
+              },
+              {
+                label: "📚 หาชีทเตรียมสอบที่ PaoLearn",
+                style: 5,
+                type: 2,
+                url: "https://paolearn.salapaostudio.com?ref=hellocmu_calendar"
+              }
+            ],
+            type: 1
+          }
+        ],
         embeds: [buildCalendarEmbed(events)]
       },
       token: interaction.token

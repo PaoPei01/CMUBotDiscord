@@ -205,6 +205,99 @@ const commands: DiscordCommand[] = [
       }
     ],
     type: 1
+  },
+  {
+    description: "มินิเกมทายคำศัพท์ PaoVocab × Hello CMU (CMU-ePro / TOEIC / คำเมือง)",
+    name: "vocab",
+    options: [
+      {
+        choices: [
+          { name: "🎲 สุ่มทุกหมวด", value: "all" },
+          { name: "🎓 CMU-ePro / Academic", value: "epro" },
+          { name: "💼 TOEIC / การทำงาน", value: "toeic" },
+          { name: "🐘 คำเมืองล้านนา", value: "lanna" }
+        ],
+        description: "เลือกหมวดคำศัพท์",
+        name: "category",
+        required: false,
+        type: 3
+      },
+      {
+        choices: [
+          { name: "🎮 เล่นเกมทายคำศัพท์", value: "play" },
+          { name: "🏆 ดูอันดับ Top 10", value: "rank" }
+        ],
+        description: "โหมดการเล่นหรือดูอันดับ",
+        name: "mode",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
+  },
+  {
+    description: "คำนวณหารบิลค่ากิน/ค่าหอ/ค่าทริปกับเพื่อน (PaoLekha Split)",
+    name: "split",
+    options: [
+      {
+        description: "ยอดรวมก่อนบวก Service/VAT (บาท)",
+        name: "total",
+        required: true,
+        type: 10
+      },
+      {
+        description: "จำนวนคนที่หารด้วยกัน",
+        name: "people",
+        required: true,
+        type: 4
+      },
+      {
+        description: "ชื่อมื้อหรือรายการ (เช่น หมูกระทะหลังมอ)",
+        name: "title",
+        required: false,
+        type: 3
+      },
+      {
+        description: "Service Charge (%) เช่น 10",
+        name: "service_pct",
+        required: false,
+        type: 10
+      },
+      {
+        description: "บวก VAT 7% เพิ่มไหม",
+        name: "vat",
+        required: false,
+        type: 5
+      },
+      {
+        description: "เบอร์พร้อมเพย์สำหรับใส่ข้อความให้เพื่อนโอน",
+        name: "promptpay",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
+  },
+  {
+    description: "ศูนย์รวมสิทธิพิเศษและแอปพาร์ทเนอร์ SALAPAO STUDIO × Hello CMU",
+    name: "salapao",
+    options: [
+      {
+        choices: [
+          { name: "🥟 ภาพรวมทั้งหมด + PaoID", value: "all" },
+          { name: "📚 PaoLearn (ชีทสรุป/ขายชีท)", value: "paolearn" },
+          { name: "🏠 PaoTown (หาหอพัก/รูมเมท)", value: "paotown" },
+          { name: "🧠 PaoVocab (ฝึกคำศัพท์)", value: "paovocab" },
+          { name: "📝 PaoJod (จดบันทึก/ช่วยจำ)", value: "paojod" },
+          { name: "💰 PaoLekha (การเงิน/หารบิล)", value: "paolekha" }
+        ],
+        description: "เลือกดูแอปในเครือ SALAPAO STUDIO",
+        name: "app",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
   }
 ];
 

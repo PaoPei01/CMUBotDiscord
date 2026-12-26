@@ -146,7 +146,18 @@ export function formatFaqCategory(category: string, lang: AdminLang): string {
     ห้องสมุด: "Library",
     หลักสูตร: "Curriculum",
     เอกสารนักศึกษา: "Student Documents",
-    ไอทีและอีเมล: "IT & CMU Mail"
+    ไอทีและอีเมล: "IT & CMU Mail",
+    ตรวจสอบ: "Verification & Checks",
+    บริการมหาวิทยาลัย: "University Services",
+    ปฏิทินการศึกษา: "Academic Calendar",
+    พิมพ์เอกสาร: "Printing & Documents",
+    ยืนยันตัวตน: "Identity Verification",
+    ระเบียบการศึกษา: "Academic Regulations",
+    รูปถ่าย: "ID Photos",
+    สร้างบัญชี: "Account Setup",
+    สันทนาการ: "Recreation",
+    เอกสาร: "Documents",
+    ไอทีบัญชี: "IT & Accounts"
   };
   return en[category] ?? category;
 }

@@ -10,6 +10,13 @@ import { handleEatCommand, handleEatComponent } from "./handlers/eatHandler.js";
 import { handleFeedbackInteraction } from "./handlers/feedbackHandler.js";
 import { handleGpaCommand } from "./handlers/gpaHandler.js";
 import { handlePm25Interaction } from "./handlers/pm25Handler.js";
+import { handleSalapaoCommand, handleSalapaoComponent } from "./handlers/salapaoHandler.js";
+import { handleSplitCommand } from "./handlers/splitHandler.js";
+import {
+  handleVocabCommandAsync,
+  handleVocabComponentAsync,
+  handleVocabNextComponent
+} from "./handlers/vocabHandler.js";
 import {
   handleRolePanelCommandAsync,
   handleRolePanelOpenAsync,
@@ -124,6 +131,19 @@ export default {
       return handleGpaCommand(interaction);
     }
 
+    if (interaction.type === 2 && interaction.data?.name === "vocab") {
+      ctx.waitUntil(handleVocabCommandAsync(interaction, env));
+      return deferredDiscordResponse();
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "split") {
+      return handleSplitCommand(interaction);
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "salapao") {
+      return handleSalapaoCommand(interaction);
+    }
+
     if (interaction.type === 2 && interaction.data?.name === "role-panel") {
       ctx.waitUntil(handleRolePanelCommandAsync(interaction, env));
       return deferredDiscordResponse();
@@ -178,6 +198,19 @@ export default {
 
       if (customId.startsWith("campus:")) {
         return handleCampusComponent(interaction);
+      }
+
+      if (customId.startsWith("salapao:")) {
+        return handleSalapaoComponent(interaction);
+      }
+
+      if (customId.startsWith("vocab:next:")) {
+        return handleVocabNextComponent(interaction);
+      }
+
+      if (customId.startsWith("vocab:")) {
+        ctx.waitUntil(handleVocabComponentAsync(interaction, env));
+        return deferredDiscordResponse();
       }
 
       return handleFeedbackInteraction(interaction, env);

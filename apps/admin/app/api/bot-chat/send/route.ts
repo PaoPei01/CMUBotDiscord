@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
         const chData = (await chRes.json()) as { available_tags?: Array<{ id: string }> };
         const firstTagId = chData.available_tags?.[0]?.id;
         if (firstTagId) {
-          const retryPayload = { ...(requestBodyPayload as Record<string, unknown>), applied_tags: [firstTagId] };
+          const retryPayload = { ...requestBodyPayload, applied_tags: [firstTagId] };
           if (uploadedFiles.length > 0) {
             const retryOutbound = new FormData();
             retryOutbound.append("payload_json", JSON.stringify(retryPayload));

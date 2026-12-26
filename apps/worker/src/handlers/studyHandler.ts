@@ -29,6 +29,14 @@ export type StudySessionRow = {
   topic: string | null;
 };
 
+export type StudyStatRow = {
+  completed_rounds: number;
+  discord_user_id: string;
+  guild_id: string;
+  last_studied_at?: string;
+  total_minutes: number;
+};
+
 export const STUDY_MAX_ROUNDS = 4;
 
 const ADMINISTRATOR_BIT = 0x8n;
@@ -65,6 +73,78 @@ function getUserId(interaction: DiscordInteraction): string | null {
 
 function getOption(interaction: DiscordInteraction, name: string): string | number | boolean | undefined {
   return interaction.data?.options?.find((opt) => opt.name === name)?.value;
+}
+
+export function formatStudyDuration(totalMinutes: number): string {
+  const safe = Math.max(0, Math.floor(totalMinutes));
+  const hours = Math.floor(safe / 60);
+  const mins = safe % 60;
+  if (hours > 0 && mins > 0) {
+    return `${hours} ชม. ${mins} นาที`;
+  }
+  if (hours > 0) {
+    return `${hours} ชม.`;
+  }
+  return `${mins} นาที`;
+}
+
+export function buildStudyRankEmbed(rows: StudyStatRow[]): DiscordEmbed {
+  const medals = ["🥇", "🥈", "🥉"];
+  const description =
+    rows.length === 0
+      ? "ยังไม่มีสถิติการอ่านหนังสือในเซิร์ฟเวอร์นี้ครับ\nใช้ `/study` เพื่อเริ่มจับเวลาโฟกัส — เมื่อครบแต่ละรอบระบบจะสะสมเวลาให้อัตโนมัติ!"
+      : rows
+          .map((row, idx) => {
+            const prefix = medals[idx] ?? `**${idx + 1}.**`;
+            return `${prefix} <@${row.discord_user_id}> — **${formatStudyDuration(row.total_minutes)}** (${row.completed_rounds} รอบ)`;
+          })
+          .join("\n");
+
+  return {
+    color: 0xf59e0b,
+    description,
+    fields: [],
+    footer: {
+      text: "Hello CMU • นับเฉพาะรอบโฟกัสที่ครบเวลาอัตโนมัติ (กันปั๊มแต้ม)"
+    },
+    title: "🏆 อันดับนักอ่านยอดเยี่ยม (Study Leaderboard Top 10)"
+  };
+}
+
+export async function handleStudyRankAsync(
+  interaction: DiscordInteraction,
+  env: WorkerEnv
+): Promise<void> {
+  const guildId = interaction.guild_id;
+  if (!guildId) {
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "ดูอันดับได้เฉพาะภายในเซิร์ฟเวอร์เท่านั้นครับ" },
+      token: interaction.token
+    });
+    return;
+  }
+
+  const supabase = createSupabaseClient(env);
+  try {
+    const rows = await supabase.request<StudyStatRow[]>(
+      `study_stats?guild_id=eq.${encodeURIComponent(guildId)}&order=total_minutes.desc,completed_rounds.desc&limit=10`
+    );
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { embeds: [buildStudyRankEmbed(rows)] },
+      token: interaction.token
+    });
+  } catch (error) {
+    console.error("Study rank query failed", {
+      error: error instanceof Error ? error.message : String(error)
+    });
+    await editOriginalInteractionResponse({
+      applicationId: interaction.application_id,
+      payload: { content: "❌ โหลดอันดับการอ่านหนังสือไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ" },
+      token: interaction.token
+    });
+  }
 }
 
 export function buildStudyMessagePayload(session: StudySessionRow): DiscordWebhookPayload {
@@ -135,6 +215,13 @@ export function buildStudyMessagePayload(session: StudySessionRow): DiscordWebho
           label: "🛑 จบเซสชัน",
           style: 4,
           type: 2
+        },
+        {
+          custom_id: "study:rank",
+          disabled: false,
+          label: "🏆 อันดับอ่านหนังสือ",
+          style: 2,
+          type: 2
         }
       ],
       type: 1
@@ -159,6 +246,11 @@ export async function handleStudyCommandAsync(
       payload: { content: "คำสั่ง `/study` ต้องใช้งานภายในเซิร์ฟเวอร์เท่านั้นครับ" },
       token: interaction.token
     });
+    return;
+  }
+
+  if (getOption(interaction, "mode") === "rank") {
+    await handleStudyRankAsync(interaction, env);
     return;
   }
 
@@ -242,6 +334,11 @@ export async function handleStudyComponentAsync(
   const parts = customId.split(":");
   const action = parts[1];
   const sessionId = parts[2];
+
+  if (action === "rank") {
+    await handleStudyRankAsync(interaction, env);
+    return;
+  }
 
   if (!userId || !sessionId || (action !== "join" && action !== "next" && action !== "stop")) {
     await editOriginalInteractionResponse({

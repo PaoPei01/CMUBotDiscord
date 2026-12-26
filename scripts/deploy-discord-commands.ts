@@ -408,9 +408,19 @@ const commands: DiscordCommand[] = [
     type: 1
   },
   {
-    description: "เริ่มจับเวลาอ่านหนังสือ Pomodoro (25/5 หรือ 50/10) พร้อมแจ้งเตือนในห้อง",
+    description: "จับเวลาอ่านหนังสือ Pomodoro (25/5, 50/10) หรือดูอันดับนักอ่าน Top 10",
     name: "study",
     options: [
+      {
+        choices: [
+          { name: "🍅 เริ่มจับเวลาอ่านหนังสือ", value: "start" },
+          { name: "🏆 ดูอันดับชั่วโมงอ่านหนังสือ Top 10", value: "rank" }
+        ],
+        description: "เริ่มจับเวลาหรือดูอันดับ Top 10",
+        name: "mode",
+        required: false,
+        type: 3
+      },
       {
         choices: [
           { name: "🍅 25 / 5 นาที (มาตรฐาน)", value: "25_5" },

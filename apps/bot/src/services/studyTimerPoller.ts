@@ -42,6 +42,11 @@ export type StudyTimerStore = {
     transition: StudyTransitionResult
   ) => Promise<boolean>;
   listDueSessions: (nowIso: string) => Promise<StudySessionRow[]>;
+  recordCompletedFocusRound?: (
+    guildId: string,
+    participantIds: string[],
+    focusMinutes: number
+  ) => Promise<void>;
 };
 
 export function computeNextStudyTransition(
@@ -113,6 +118,13 @@ function buildUpdatedEmbedPayload(session: StudySessionRow, transition: StudyTra
             label: "🛑 จบเซสชัน",
             style: 4,
             type: 2
+          },
+          {
+            custom_id: "study:rank",
+            disabled: false,
+            label: "🏆 อันดับอ่านหนังสือ",
+            style: 2,
+            type: 2
           }
         ],
         type: 1
@@ -172,6 +184,27 @@ export async function pollDueStudySessions({
     const claimed = await store.claimAndTransition(session, transition);
     if (!claimed) {
       continue;
+    }
+
+    if (session.phase === "focus" && store.recordCompletedFocusRound) {
+      const participants =
+        session.participant_ids.length > 0 ? session.participant_ids : [session.host_user_id];
+      try {
+        await store.recordCompletedFocusRound(
+          session.guild_id,
+          participants,
+          session.focus_minutes
+        );
+      } catch (statsError) {
+        logger.warn(
+          {
+            error: statsError instanceof Error ? statsError.message : String(statsError),
+            guildId: session.guild_id,
+            sessionId: session.id
+          },
+          "Failed to record study stats"
+        );
+      }
     }
 
     try {
@@ -254,6 +287,61 @@ export function createSupabaseStudyTimerStore({
       }
       const rows = (await res.json()) as Array<{ id: string }>;
       return rows.length > 0;
+    },
+
+    async recordCompletedFocusRound(
+      guildId: string,
+      participantIds: string[],
+      focusMinutes: number
+    ): Promise<void> {
+      const uniqueIds = Array.from(new Set(participantIds.filter((id) => id.trim().length > 0)));
+      if (uniqueIds.length === 0 || focusMinutes <= 0) {
+        return;
+      }
+
+      const idList = uniqueIds.map((id) => encodeURIComponent(id)).join(",");
+      const existingRes = await fetch(
+        `${baseUrl}/rest/v1/study_stats?guild_id=eq.${encodeURIComponent(guildId)}&discord_user_id=in.(${idList})&select=discord_user_id,total_minutes,completed_rounds`,
+        { headers, method: "GET" }
+      );
+      if (!existingRes.ok) {
+        throw new Error(`Failed to fetch existing study stats (${existingRes.status})`);
+      }
+
+      const existingRows = (await existingRes.json()) as Array<{
+        completed_rounds: number;
+        discord_user_id: string;
+        total_minutes: number;
+      }>;
+      const existingMap = new Map(existingRows.map((row) => [row.discord_user_id, row]));
+      const nowIso = new Date().toISOString();
+
+      const upsertPayload = uniqueIds.map((userId) => {
+        const prev = existingMap.get(userId);
+        return {
+          completed_rounds: (prev?.completed_rounds ?? 0) + 1,
+          discord_user_id: userId,
+          guild_id: guildId,
+          last_studied_at: nowIso,
+          total_minutes: (prev?.total_minutes ?? 0) + focusMinutes,
+          updated_at: nowIso
+        };
+      });
+
+      const upsertRes = await fetch(
+        `${baseUrl}/rest/v1/study_stats?on_conflict=guild_id,discord_user_id`,
+        {
+          body: JSON.stringify(upsertPayload),
+          headers: {
+            ...headers,
+            Prefer: "resolution=merge-duplicates,return=minimal"
+          },
+          method: "POST"
+        }
+      );
+      if (!upsertRes.ok) {
+        throw new Error(`Failed to upsert study stats (${upsertRes.status})`);
+      }
     }
   };
 }

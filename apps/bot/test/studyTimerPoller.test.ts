@@ -78,16 +78,37 @@ describe("studyTimerPoller", () => {
         })
       }
     } as unknown as Client;
+    const recordCompletedFocusRound = vi.fn().mockResolvedValue(undefined);
     const store: StudyTimerStore = {
       claimAndTransition: vi.fn().mockResolvedValue(true),
-      listDueSessions: vi.fn().mockResolvedValue([baseSession])
+      listDueSessions: vi.fn().mockResolvedValue([baseSession]),
+      recordCompletedFocusRound
     };
     const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
 
     const res = await pollDueStudySessions({ client: mockClient, logger, nowMs, store });
     expect(res).toEqual({ notifiedCount: 1 });
+    expect(recordCompletedFocusRound).toHaveBeenCalledWith("guild-1", ["host-1", "user-2"], 25);
     expect(edit).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]?.[0]?.content).toContain("พักสายตา");
+  });
+
+  it("does not award study stats when a break phase finishes", async () => {
+    const send = vi.fn().mockResolvedValue({ id: "alert-2" });
+    const mockClient = {
+      channels: { fetch: vi.fn().mockResolvedValue({ isTextBased: () => true, send }) }
+    } as unknown as Client;
+    const recordCompletedFocusRound = vi.fn().mockResolvedValue(undefined);
+    const store: StudyTimerStore = {
+      claimAndTransition: vi.fn().mockResolvedValue(true),
+      listDueSessions: vi.fn().mockResolvedValue([{ ...baseSession, message_id: null, phase: "break" }]),
+      recordCompletedFocusRound
+    };
+    const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
+
+    const res = await pollDueStudySessions({ client: mockClient, logger, nowMs, store });
+    expect(res).toEqual({ notifiedCount: 1 });
+    expect(recordCompletedFocusRound).not.toHaveBeenCalled();
   });
 });

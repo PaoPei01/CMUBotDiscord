@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkerEnv } from "../src/env.js";
 import {
   buildStudyMessagePayload,
+  buildStudyRankEmbed,
+  formatStudyDuration,
   handleStudyCommandAsync,
   handleStudyComponentAsync,
   parseStudyPreset,
@@ -123,5 +125,73 @@ describe("studyHandler", () => {
 
     expect(patchedBodies[0]).toContain('"phase":"break"');
     expect(patchedBodies[0]).toContain('"round_number":1');
+  });
+
+  it("formats study durations and builds leaderboard embed", () => {
+    expect(formatStudyDuration(25)).toBe("25 นาที");
+    expect(formatStudyDuration(60)).toBe("1 ชม.");
+    expect(formatStudyDuration(135)).toBe("2 ชม. 15 นาที");
+
+    const emptyEmbed = buildStudyRankEmbed([]);
+    expect(emptyEmbed.description).toContain("ยังไม่มีสถิติ");
+
+    const rankedEmbed = buildStudyRankEmbed([
+      { completed_rounds: 5, discord_user_id: "u-1", guild_id: "guild-1", total_minutes: 125 }
+    ]);
+    expect(rankedEmbed.description).toContain("🥇 <@u-1>");
+    expect(rankedEmbed.description).toContain("2 ชม. 5 นาที");
+  });
+
+  it("returns Top 10 leaderboard for /study mode:rank and study:rank button", async () => {
+    const replies: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/study_stats?guild_id=eq.guild-1")) {
+        return new Response(
+          JSON.stringify([
+            { completed_rounds: 3, discord_user_id: "u-top", guild_id: "guild-1", total_minutes: 90 }
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/webhooks/app-1/")) {
+        replies.push(String(init?.body ?? ""));
+        return new Response(JSON.stringify({ id: "msg-rank" }), { status: 200 });
+      }
+      return new Response("unexpected", { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handleStudyCommandAsync(
+      {
+        application_id: "app-1",
+        channel_id: "vc-study-1",
+        data: { name: "study", options: [{ name: "mode", type: 3, value: "rank" }] },
+        guild_id: "guild-1",
+        id: "int-3",
+        member: { user: { id: "user-1" } },
+        token: "tok-3",
+        type: 2
+      },
+      baseEnv
+    );
+
+    await handleStudyComponentAsync(
+      {
+        application_id: "app-1",
+        data: { custom_id: "study:rank" },
+        guild_id: "guild-1",
+        id: "int-4",
+        member: { user: { id: "user-1" } },
+        token: "tok-4",
+        type: 3
+      },
+      baseEnv
+    );
+
+    expect(replies).toHaveLength(2);
+    expect(replies[0]).toContain("u-top");
+    expect(replies[0]).toContain("1 ชม. 30 นาที");
+    expect(replies[1]).toContain("u-top");
   });
 });

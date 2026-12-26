@@ -320,3 +320,68 @@ export async function editChannelMessage({
   }
   return true;
 }
+
+export async function createForumThread({
+  botToken,
+  channelId,
+  name,
+  payload,
+  tagName
+}: {
+  botToken: string;
+  channelId: string;
+  name: string;
+  payload: DiscordWebhookPayload;
+  tagName?: string;
+}): Promise<{ id: string }> {
+  let appliedTags: string[] | undefined;
+
+  if (tagName) {
+    try {
+      const chRes = await fetch(`${DISCORD_API_BASE}/channels/${channelId}`, {
+        headers: { Authorization: `Bot ${botToken}` }
+      });
+      if (chRes.ok) {
+        const chData: {
+          available_tags?: Array<{ id: string; name: string }>;
+        } = await chRes.json();
+        const needle = tagName.trim().toLowerCase();
+        const match = chData.available_tags?.find(
+          (tag) => tag.name.trim().toLowerCase() === needle || tag.name.toLowerCase().includes(needle)
+        );
+        if (match) {
+          appliedTags = [match.id];
+        }
+      }
+    } catch {
+      // Optional tag lookup failure should not block thread creation
+    }
+  }
+
+  const body: Record<string, unknown> = {
+    message: payload,
+    name: name.slice(0, 100)
+  };
+  if (appliedTags && appliedTags.length > 0) {
+    body.applied_tags = appliedTags;
+  }
+
+  const response = await fetch(`${DISCORD_API_BASE}/channels/${channelId}/threads`, {
+    body: JSON.stringify(body),
+    headers: {
+      Authorization: `Bot ${botToken}`,
+      "Content-Type": "application/json"
+    },
+    method: "POST"
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(
+      `Failed to create forum thread in ${channelId} (status ${response.status}): ${text.slice(0, 200)}`
+    );
+  }
+
+  const created: { id: string } = await response.json();
+  return { id: created.id };
+}

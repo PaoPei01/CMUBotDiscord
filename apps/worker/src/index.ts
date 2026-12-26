@@ -6,11 +6,27 @@ import { handleAskInteraction } from "./handlers/askHandler.js";
 import { handleBusCommand, handleBusComponent } from "./handlers/busHandler.js";
 import { handleCalendarCommandAsync } from "./handlers/calendarHandler.js";
 import { handleCampusCommand, handleCampusComponent } from "./handlers/campusHandler.js";
+import {
+  buildReviewModalResponse,
+  handleReviewModalSubmitAsync,
+  handleReviewSearchAsync
+} from "./handlers/courseReviewHandler.js";
+import {
+  buildDormModalResponse,
+  handleDormModalSubmitAsync,
+  handleDormSearchAsync
+} from "./handlers/dormHandler.js";
 import { handleEatCommand, handleEatComponent } from "./handlers/eatHandler.js";
 import { handleFeedbackInteraction } from "./handlers/feedbackHandler.js";
 import { handleGpaCommand } from "./handlers/gpaHandler.js";
 import { handlePm25Interaction } from "./handlers/pm25Handler.js";
 import { handleSalapaoCommand, handleSalapaoComponent } from "./handlers/salapaoHandler.js";
+import { handleSalapaoWebhook } from "./handlers/salapaoWebhookHandler.js";
+import {
+  buildSheetModalResponse,
+  handleSheetModalSubmitAsync,
+  handleSheetSearchAsync
+} from "./handlers/sheetHandler.js";
 import { handleSplitCommand } from "./handlers/splitHandler.js";
 import {
   handleVocabCommandAsync,
@@ -54,6 +70,10 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/health") {
       return new Response("OK");
+    }
+
+    if (request.method === "POST" && url.pathname === "/webhooks/salapao") {
+      return handleSalapaoWebhook(request, env);
     }
 
     if (request.method !== "POST" || url.pathname !== "/discord") {
@@ -144,6 +164,34 @@ export default {
       return handleSalapaoCommand(interaction);
     }
 
+    if (interaction.type === 2 && interaction.data?.name === "sheet") {
+      const modeOpt = interaction.data.options?.find((opt) => opt.name === "mode")?.value;
+      if (modeOpt === "post") {
+        return buildSheetModalResponse();
+      }
+      ctx.waitUntil(handleSheetSearchAsync(interaction, env));
+      return deferredDiscordResponse();
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "dorm") {
+      const modeOpt = interaction.data.options?.find((opt) => opt.name === "mode")?.value;
+      if (modeOpt === "post") {
+        return buildDormModalResponse();
+      }
+      ctx.waitUntil(handleDormSearchAsync(interaction, env));
+      return deferredDiscordResponse();
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "review") {
+      const modeOpt = interaction.data.options?.find((opt) => opt.name === "mode")?.value;
+      if (modeOpt === "write") {
+        const courseOpt = interaction.data.options?.find((opt) => opt.name === "course")?.value;
+        return buildReviewModalResponse(typeof courseOpt === "string" ? courseOpt : undefined);
+      }
+      ctx.waitUntil(handleReviewSearchAsync(interaction, env));
+      return deferredDiscordResponse();
+    }
+
     if (interaction.type === 2 && interaction.data?.name === "role-panel") {
       ctx.waitUntil(handleRolePanelCommandAsync(interaction, env));
       return deferredDiscordResponse();
@@ -213,6 +261,19 @@ export default {
         return deferredDiscordResponse();
       }
 
+      if (customId === "sheet:open_modal") {
+        return buildSheetModalResponse();
+      }
+
+      if (customId === "dorm:open_modal") {
+        return buildDormModalResponse();
+      }
+
+      if (customId.startsWith("review:open_modal")) {
+        const code = customId.split(":")[2];
+        return buildReviewModalResponse(code || undefined);
+      }
+
       return handleFeedbackInteraction(interaction, env);
     }
 
@@ -230,6 +291,21 @@ export default {
 
       if (customId.startsWith("voice:")) {
         ctx.waitUntil(handleVoiceModalAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
+      if (customId.startsWith("sheet:")) {
+        ctx.waitUntil(handleSheetModalSubmitAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
+      if (customId.startsWith("dorm:")) {
+        ctx.waitUntil(handleDormModalSubmitAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
+      if (customId.startsWith("review:")) {
+        ctx.waitUntil(handleReviewModalSubmitAsync(interaction, env));
         return deferredDiscordResponse(true);
       }
     }

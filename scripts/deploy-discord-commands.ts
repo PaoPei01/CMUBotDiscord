@@ -298,6 +298,107 @@ const commands: DiscordCommand[] = [
       }
     ],
     type: 1
+  },
+  {
+    description: "ค้นหาหรือลงประกาศขาย/ตามหา/แจกฟรีชีทสรุป มช. (PaoLearn × Hello CMU)",
+    name: "sheet",
+    options: [
+      {
+        description: "รหัสวิชา หรือคำค้นชื่อชีท (เช่น 001101 หรือ แคลคูลัส)",
+        name: "query",
+        required: false,
+        type: 3
+      },
+      {
+        choices: [
+          { name: "ภาษาต่างประเทศ (Languages)", value: "languages" },
+          { name: "คณิตศาสตร์ (Math)", value: "mathematics" },
+          { name: "วิทยาศาสตร์ (Science)", value: "science" },
+          { name: "วิทยาศาสตร์สุขภาพ (Health)", value: "health-science" },
+          { name: "วิศวกรรมศาสตร์ (Engineering)", value: "engineering" },
+          { name: "คอมพิวเตอร์ / ไอที (Computer)", value: "computer" },
+          { name: "บริหาร / การเงิน (Business)", value: "business-finance" },
+          { name: "นิติศาสตร์ / สังคมฯ", value: "law-social" },
+          { name: "มนุษยศาสตร์ / ศิลปะ", value: "humanities-arts" },
+          { name: "เตรียมสอบทั่วไป / GE", value: "general-exam-prep" }
+        ],
+        description: "หมวดวิชาตรงกับ PaoLearn",
+        name: "subject",
+        required: false,
+        type: 3
+      },
+      {
+        choices: [
+          { name: "🔎 ค้นหาชีท", value: "search" },
+          { name: "📝 ลงประกาศขาย / ตามหาชีท", value: "post" }
+        ],
+        description: "ค้นหาหรือโพสต์ลงฟอรั่ม",
+        name: "mode",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
+  },
+  {
+    description: "ค้นหาหรือโพสต์หาหอพัก/หารูมเมท/ปล่อยสัญญาหอรอบ มช. (PaoTown × Hello CMU)",
+    name: "dorm",
+    options: [
+      {
+        choices: [
+          { name: "ทุกโซนรอบ มช.", value: "all" },
+          { name: "หลังมอ (สุเทพ / วัดอุโมงค์)", value: "langmor" },
+          { name: "หน้ามอ / เจ็ดยอด", value: "namor" },
+          { name: "สวนดอก / หายยา", value: "suandok" },
+          { name: "แม่เหียะ", value: "maehia" },
+          { name: "นิมมาน / ศิริมังฯ", value: "nimman" }
+        ],
+        description: "โซนที่ต้องการ",
+        name: "zone",
+        required: false,
+        type: 3
+      },
+      {
+        description: "งบสูงสุดต่อเดือน (บาท)",
+        name: "max_budget",
+        required: false,
+        type: 4
+      },
+      {
+        choices: [
+          { name: "🔎 ค้นหาโพสต์หอ/เมท", value: "search" },
+          { name: "📝 โพสต์หาหอ / หารูมเมท", value: "post" }
+        ],
+        description: "ค้นหาหรือโพสต์ลงฟอรั่ม",
+        name: "mode",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
+  },
+  {
+    description: "ค้นหาและเขียนรีวิววิชา GE / วิชาเลือกเสรี มช. (ไม่ระบุตัวตน เฉพาะ Dek CMU)",
+    name: "review",
+    options: [
+      {
+        description: "รหัสวิชา 6 หลัก หรือคำค้นชื่อวิชา (เช่น 001101)",
+        name: "course",
+        required: false,
+        type: 3
+      },
+      {
+        choices: [
+          { name: "🔎 ค้นหารีวิววิชา", value: "search" },
+          { name: "✍️ เขียนรีวิว (เฉพาะ Dek CMU)", value: "write" }
+        ],
+        description: "ดูรีวิวหรือเขียนรีวิวใหม่",
+        name: "mode",
+        required: false,
+        type: 3
+      }
+    ],
+    type: 1
   }
 ];
 

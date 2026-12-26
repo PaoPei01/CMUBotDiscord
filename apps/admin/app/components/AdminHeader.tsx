@@ -96,6 +96,7 @@ export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
         { href: "/bot-chat", label: lang === "th" ? "แชทในนามบอท" : "Bot Chat" },
         { href: "/verifications", label: t.nav.verifications },
         { href: "/role-panels", label: lang === "th" ? "แผงรับยศ" : "Role Panels" },
+        { href: "/partners", label: lang === "th" ? "พาร์ทเนอร์ & รีวิว" : "Partners & Reviews" },
         { href: "/calendar", label: lang === "th" ? "ปฏิทิน มช." : "Calendar" },
         { href: "/tickets", label: t.nav.tickets }
       ],

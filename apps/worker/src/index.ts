@@ -32,6 +32,7 @@ import {
   handleVoicePanelCommand
 } from "./handlers/voicePanelHandler.js";
 import { runDailyCalendarReminderCron } from "./services/calendarService.js";
+import { runGatewayKeepAliveCron } from "./services/gatewayKeepAliveService.js";
 import { runDailyPm25Cron } from "./services/pm25Service.js";
 import { runWeeklyDigestCron } from "./services/weeklyDigestService.js";
 import { runAnnualYearPromotionCron } from "./services/yearLevelService.js";
@@ -175,9 +176,15 @@ export default {
     });
   },
 
-  scheduled(_controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): void {
+  scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): void {
+    if (controller.cron === "*/10 * * * *") {
+      ctx.waitUntil(runGatewayKeepAliveCron(env));
+      return;
+    }
+
     ctx.waitUntil(
       Promise.allSettled([
+        runGatewayKeepAliveCron(env),
         runDailyPm25Cron(env),
         runAnnualYearPromotionCron(env),
         runDailyCalendarReminderCron(env),

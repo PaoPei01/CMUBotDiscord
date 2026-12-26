@@ -37,20 +37,6 @@ const aiProvider = createAIProviderFromEnv({
   GROQ_API_KEY: config.GROQ_API_KEY
 });
 
-const port = Number(config.PORT) || 8080;
-const healthServer = createServer((req, res) => {
-  if (req.url === "/health" || req.url === "/") {
-    res.writeHead(200, { "Content-Type": "text/plain" });
-    res.end("OK");
-    return;
-  }
-  res.writeHead(404);
-  res.end("Not found");
-});
-healthServer.listen(port, "0.0.0.0", () => {
-  logger.info({ port }, "Bot health check server listening");
-});
-
 const client = createDiscordClient(
   { aiProvider, database, knowledge, logger },
   naturalQa,
@@ -73,6 +59,27 @@ const client = createDiscordClient(
     store: guildOpsStore
   }
 );
+
+const port = Number(config.PORT) || 8080;
+const healthServer = createServer((req, res) => {
+  if (req.url === "/health" || req.url === "/") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(
+      JSON.stringify({
+        botReady: client.isReady(),
+        memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+        ok: true,
+        uptimeSeconds: Math.floor(process.uptime())
+      })
+    );
+    return;
+  }
+  res.writeHead(404);
+  res.end("Not found");
+});
+healthServer.listen(port, "0.0.0.0", () => {
+  logger.info({ port }, "Bot health check server listening");
+});
 
 try {
   logger.info(

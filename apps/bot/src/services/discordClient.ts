@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits } from "discord.js";
+import { Client, Events, GatewayIntentBits, Options } from "discord.js";
 
 import { handleInteractionCreate } from "../events/interactionCreate.js";
 import { handleMessageCreate } from "../events/messageCreate.js";
@@ -33,7 +33,38 @@ export function createDiscordClient(
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.GuildVoiceStates,
       GatewayIntentBits.MessageContent
-    ]
+    ],
+    makeCache: Options.cacheWithLimits({
+      ...Options.DefaultMakeCacheSettings,
+      AutoModerationRuleManager: 0,
+      GuildBanManager: 0,
+      GuildEmojiManager: 0,
+      GuildInviteManager: 0,
+      GuildMemberManager: {
+        keepOverLimit: (member) => member.id === member.client.user?.id,
+        maxSize: 200
+      },
+      GuildScheduledEventManager: 0,
+      GuildStickerManager: 0,
+      MessageManager: 50,
+      PresenceManager: 0,
+      ReactionManager: 0,
+      ReactionUserManager: 0,
+      StageInstanceManager: 0,
+      ThreadManager: 0,
+      ThreadMemberManager: 0,
+      UserManager: {
+        keepOverLimit: (user) => user.id === user.client.user?.id,
+        maxSize: 200
+      }
+    }),
+    sweepers: {
+      ...Options.DefaultSweeperSettings,
+      messages: {
+        interval: 600,
+        lifetime: 1800
+      }
+    }
   });
 
   client.once(Events.ClientReady, () => {

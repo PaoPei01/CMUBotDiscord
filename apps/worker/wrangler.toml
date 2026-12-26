@@ -5,7 +5,9 @@ compatibility_date = "2026-06-02"
 [vars]
 AI_PROVIDER = "gemini"
 GEMINI_MODEL = "gemini-2.5-flash"
+GATEWAY_HEALTH_URL = "https://cmu-bot-gateway.onrender.com/health"
 
 [triggers]
-# 01:00 UTC = 08:00 Asia/Bangkok (Daily CMU PM2.5 Morning Report)
-crons = ["0 1 * * *"]
+# */10 * * * * = Keep-alive ping for Render Free Gateway (/health)
+# 0 1 * * *    = 08:00 Asia/Bangkok (Daily CMU PM2.5, Calendar, Weekly Digest, Annual Year Promotion)
+crons = ["*/10 * * * *", "0 1 * * *"]

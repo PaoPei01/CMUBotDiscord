@@ -63,8 +63,52 @@ export async function listRolePanels(): Promise<{
   }
 }
 
+function buildDiscordRolePanelPayload(panel: RolePanelRow) {
+  const validOptions = (panel.options ?? []).filter((opt) => opt.role_id && opt.label).slice(0, 25);
+  const isSingleSelect = (panel.max_values || validOptions.length || 1) === 1;
+
+  return {
+    components:
+      validOptions.length > 0
+        ? [
+            {
+              components: [
+                {
+                  custom_id: `rolepanel:open:${panel.id}`,
+                  label: isSingleSelect
+                    ? "🎛️ เลือกยศของฉัน (เลือกได้ 1 ยศ)"
+                    : "🎛️ เลือก / จัดการยศของฉัน",
+                  style: 1,
+                  type: 2
+                }
+              ],
+              type: 1
+            }
+          ]
+        : [],
+    embeds: [
+      {
+        color: panel.color || 0x7c3aed,
+        description:
+          panel.description?.trim() ||
+          "กดปุ่มด้านล่างเพื่อเปิดเมนูจัดการยศส่วนตัว (ยศเดิมที่คุณมีอยู่แล้วจะถูกติ๊กไว้ให้อัตโนมัติครับ)",
+        fields: validOptions.map((opt) => ({
+          inline: true,
+          name: opt.emoji ? `${opt.emoji} ${opt.label}` : opt.label,
+          value: opt.description?.trim() || `<@&${opt.role_id}>`
+        })),
+        footer: {
+          text: isSingleSelect
+            ? "กดปุ่มด้านล่าง • ระบบจะแสดงยศเดิมที่คุณถืออยู่ให้เลือกเปลี่ยนได้ทันที"
+            : "กดปุ่มด้านล่าง • ระบบจะติ๊กยศเดิมที่คุณมีอยู่แล้วให้โดยอัตโนมัติ (ไม่เผลอถอดยศเก่า)"
+        },
+        title: panel.title
+      }
+    ]
+  };
+}
+
 function parseOptionsText(raw: string): RolePanelOption[] {
-  // Each line: RoleID | Label | Emoji (optional) | Description (optional)
   return raw
     .split(/\r?\n/u)
     .map((line) => line.trim())
@@ -82,6 +126,34 @@ function parseOptionsText(raw: string): RolePanelOption[] {
     })
     .filter((opt) => /^\d{10,25}$/u.test(opt.role_id) && opt.label.length > 0)
     .slice(0, 25);
+}
+
+function parseOptionsJson(raw: string): RolePanelOption[] {
+  if (!raw.trim()) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed
+      .map((item) => {
+        const rec = item as Partial<RolePanelOption>;
+        return {
+          description: typeof rec.description === "string" && rec.description.trim()
+            ? rec.description.trim()
+            : undefined,
+          emoji: typeof rec.emoji === "string" && rec.emoji.trim() ? rec.emoji.trim() : undefined,
+          label: typeof rec.label === "string" ? rec.label.trim() : "",
+          role_id: typeof rec.role_id === "string" ? rec.role_id.trim() : ""
+        };
+      })
+      .filter((opt) => /^\d{10,25}$/u.test(opt.role_id) && opt.label.length > 0)
+      .slice(0, 25);
+  } catch {
+    return [];
+  }
 }
 
 function readFormString(formData: FormData, key: string, fallback = ""): string {
@@ -104,7 +176,10 @@ export async function saveRolePanelAction(formData: FormData) {
     1,
     Math.min(25, Number.parseInt(readFormString(formData, "max_values", "5"), 10) || 5)
   );
-  const options = parseOptionsText(readFormString(formData, "options_text"));
+  const optionsJson = readFormString(formData, "options_json");
+  const options = optionsJson
+    ? parseOptionsJson(optionsJson)
+    : parseOptionsText(readFormString(formData, "options_text"));
 
   if (!slug || !title || options.length === 0) {
     redirect("/role-panels?error=invalid");
@@ -165,45 +240,7 @@ export async function publishRolePanelAction(formData: FormData) {
     redirect("/role-panels?error=not-found");
   }
 
-  const validOptions = panel.options.filter((opt) => opt.role_id && opt.label).slice(0, 25);
-  const maxValues = Math.max(1, Math.min(panel.max_values || 1, validOptions.length));
-
-  const payload = {
-    components: [
-      {
-        components: [
-          {
-            custom_id: `rolepanel:select:${panel.id}`,
-            max_values: maxValues,
-            min_values: 0,
-            options: validOptions.map((opt) => ({
-              description: opt.description?.slice(0, 100),
-              label: (opt.emoji ? `${opt.emoji} ${opt.label}` : opt.label).slice(0, 100),
-              value: opt.role_id
-            })),
-            placeholder: "เลือกยศที่ต้องการรับ / ถอด (เลือกได้หลายรายการ)...",
-            type: 3
-          }
-        ],
-        type: 1
-      }
-    ],
-    embeds: [
-      {
-        color: panel.color || 0x7c3aed,
-        description:
-          panel.description?.trim() ||
-          "เลือกยศจากเมนูด้านล่างได้เลยครับ (เลือกซ้ำหรือเอาออกเพื่อถอดยศได้ทุกเมื่อ)",
-        fields: validOptions.map((opt) => ({
-          inline: true,
-          name: opt.emoji ? `${opt.emoji} ${opt.label}` : opt.label,
-          value: opt.description?.trim() || `<@&${opt.role_id}>`
-        })),
-        title: panel.title
-      }
-    ]
-  };
-
+  const payload = buildDiscordRolePanelPayload(panel);
   const discordRes = await fetch(
     `${DISCORD_API_BASE}/channels/${encodeURIComponent(channelId)}/messages`,
     {
@@ -232,4 +269,39 @@ export async function publishRolePanelAction(formData: FormData) {
 
   revalidatePath("/role-panels");
   redirect("/role-panels?success=published");
+}
+
+export async function updateDiscordRolePanelAction(formData: FormData) {
+  requireAdmin();
+  const id = readFormString(formData, "id").trim();
+  const botToken = process.env.DISCORD_BOT_TOKEN?.trim();
+
+  if (!id || !botToken) {
+    redirect("/role-panels?error=publish-missing");
+  }
+
+  const rows = await supabaseRest<RolePanelRow[]>(`role_panels?id=eq.${encodeURIComponent(id)}&limit=1`);
+  const panel = rows[0];
+  if (!panel || !panel.channel_id || !panel.message_id) {
+    redirect("/role-panels?error=not-posted");
+  }
+
+  const payload = buildDiscordRolePanelPayload(panel);
+  const discordRes = await fetch(
+    `${DISCORD_API_BASE}/channels/${encodeURIComponent(panel.channel_id)}/messages/${encodeURIComponent(panel.message_id)}`,
+    {
+      body: JSON.stringify(payload),
+      headers: {
+        Authorization: `Bot ${botToken}`,
+        "Content-Type": "application/json"
+      },
+      method: "PATCH"
+    }
+  );
+  if (!discordRes.ok) {
+    redirect(`/role-panels?error=discord-${discordRes.status}`);
+  }
+
+  revalidatePath("/role-panels");
+  redirect("/role-panels?success=updated");
 }

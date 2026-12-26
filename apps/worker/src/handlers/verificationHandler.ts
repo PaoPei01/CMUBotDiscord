@@ -6,7 +6,12 @@ import {
   modalDiscordResponse
 } from "../discord/respond.js";
 import type { DiscordActionRowComponent, DiscordInteraction } from "../discord/types.js";
-import { addGuildMemberRole, removeGuildMemberRole, sendChannelMessage } from "../services/discordRest.js";
+import {
+  addGuildMemberRole,
+  editChannelMessage,
+  removeGuildMemberRole,
+  sendChannelMessage
+} from "../services/discordRest.js";
 import { createSupabaseClient } from "../services/supabaseClient.js";
 import {
   createOtpRecord,
@@ -540,6 +545,241 @@ export async function handleVerificationSelectAsync(
   const userId = getInteractionUserId(interaction);
   const selectedValue = interaction.data?.values?.[0] ?? "";
 
+  const supabase = createSupabaseClient(env);
+
+  if (
+    guildId &&
+    userId &&
+    (customId.startsWith("verify:admin_approve:") || customId.startsWith("verify:admin_reject:"))
+  ) {
+    const isApprove = customId.startsWith("verify:admin_approve:");
+    const targetUserId = customId
+      .replace("verify:admin_approve:", "")
+      .replace("verify:admin_reject:", "")
+      .trim();
+
+    if (!/^\d{10,25}$/u.test(targetUserId)) {
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: { content: "❌ Discord User ID ไม่ถูกต้องครับ" },
+        token: interaction.token
+      });
+      return;
+    }
+
+    try {
+      const settings = await getGuildSettings(supabase, guildId);
+      const isStaffRole =
+        Boolean(settings?.staff_role_id) &&
+        (interaction.member?.roles ?? []).includes(settings!.staff_role_id!);
+      if (!hasAdministratorPermission(interaction) && !isStaffRole) {
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: { content: "⛔ ปุ่มนี้ใช้ได้เฉพาะผู้ดูแลระบบหรือทีมงานเท่านั้นครับ" },
+          token: interaction.token
+        });
+        return;
+      }
+
+      const existing = await getVerificationByUser(supabase, guildId, targetUserId);
+      const nickname = existing?.nickname?.trim() || `User ${targetUserId.slice(-4)}`;
+
+      if (isApprove) {
+        await upsertVerification(supabase, {
+          discordUserId: targetUserId,
+          facultyCode: existing?.faculty_code ?? null,
+          guildId,
+          method: "manual_admin",
+          nickname,
+          status: "approved",
+          userType: "dek_cmu",
+          verifiedAt: new Date().toISOString(),
+          yearLevel: existing?.year_level ?? null
+        });
+
+        let roleSyncNote = "ไม่ได้ตั้งค่า Role ID";
+        if (env.DISCORD_BOT_TOKEN && settings?.dek_cmu_role_id) {
+          await addGuildMemberRole({
+            botToken: env.DISCORD_BOT_TOKEN,
+            guildId,
+            roleId: settings.dek_cmu_role_id,
+            userId: targetUserId
+          });
+          if (settings.unverified_role_id) {
+            await removeGuildMemberRole({
+              botToken: env.DISCORD_BOT_TOKEN,
+              guildId,
+              roleId: settings.unverified_role_id,
+              userId: targetUserId
+            });
+          }
+          roleSyncNote = "แจกยศ Dek CMU และถอดยศรอการยืนยันแล้ว";
+        }
+
+        await logVerificationEvent(supabase, {
+          actorId: userId,
+          discordUserId: targetUserId,
+          eventType: "admin_approved",
+          facultyCode: existing?.faculty_code ?? null,
+          guildId,
+          method: "manual_admin",
+          nickname,
+          note: "อนุมัติผ่านปุ่มในห้อง #ตรวจสอบการยืนยันตัวตน",
+          userType: "dek_cmu",
+          yearLevel: existing?.year_level ?? null
+        });
+
+        await sendVerificationLogEmbed({
+          botToken: env.DISCORD_BOT_TOKEN,
+          channelId: settings?.verify_log_channel_id,
+          color: 0x22c55e,
+          fields: [
+            { inline: true, name: "สมาชิก", value: `<@${targetUserId}> (\`${targetUserId}\`)` },
+            { inline: true, name: "ชื่อเล่น", value: nickname },
+            { inline: true, name: "ผู้อนุมัติ", value: `<@${userId}>` },
+            { name: "ผลการดำเนินการ", value: `✅ อนุมัติเคสพิเศษ (Dek CMU) — ${roleSyncNote}` }
+          ],
+          title: "✅ อนุมัติเคสพิเศษโดยแอดมิน (Discord)"
+        });
+
+        if (env.DISCORD_BOT_TOKEN && interaction.channel_id && interaction.message?.id) {
+          await editChannelMessage({
+            botToken: env.DISCORD_BOT_TOKEN,
+            channelId: interaction.channel_id,
+            messageId: interaction.message.id,
+            payload: {
+              components: [
+                {
+                  components: [
+                    {
+                      label: "🌐 ดูประวัติใน Admin Web",
+                      style: 5,
+                      type: 2,
+                      url: "https://cmu-bot-discord-admin.vercel.app/verifications"
+                    }
+                  ],
+                  type: 1
+                }
+              ],
+              embeds: [
+                {
+                  color: 0x22c55e,
+                  fields: [
+                    { inline: true, name: "ผู้ใช้", value: `<@${targetUserId}> (\`${targetUserId}\`)` },
+                    { inline: true, name: "ชื่อเล่น", value: nickname },
+                    { name: "สถานะ", value: `✅ **อนุมัติแล้ว** โดย <@${userId}> (${roleSyncNote})` }
+                  ],
+                  timestamp: new Date().toISOString(),
+                  title: "✅ เคสพิเศษได้รับการอนุมัติแล้ว (Dek CMU)"
+                }
+              ]
+            }
+          }).catch(() => undefined);
+        }
+
+        await editOriginalInteractionResponse({
+          applicationId: interaction.application_id,
+          payload: {
+            content: `✅ อนุมัติ <@${targetUserId}> เป็น **Dek CMU** เรียบร้อยแล้ว (${roleSyncNote})`
+          },
+          token: interaction.token
+        });
+        return;
+      }
+
+      // Reject branch
+      await upsertVerification(supabase, {
+        discordUserId: targetUserId,
+        facultyCode: existing?.faculty_code ?? null,
+        guildId,
+        method: "manual_admin",
+        nickname,
+        status: "rejected",
+        userType: existing?.user_type ?? "dek_cmu",
+        verifiedAt: null,
+        yearLevel: existing?.year_level ?? null
+      });
+
+      await logVerificationEvent(supabase, {
+        actorId: userId,
+        discordUserId: targetUserId,
+        eventType: "admin_rejected",
+        guildId,
+        method: "manual_admin",
+        nickname,
+        note: "ปฏิเสธผ่านปุ่มในห้อง #ตรวจสอบการยืนยันตัวตน",
+        userType: existing?.user_type ?? "dek_cmu"
+      });
+
+      await sendVerificationLogEmbed({
+        botToken: env.DISCORD_BOT_TOKEN,
+        channelId: settings?.verify_log_channel_id,
+        color: 0xef4444,
+        fields: [
+          { inline: true, name: "สมาชิก", value: `<@${targetUserId}> (\`${targetUserId}\`)` },
+          { inline: true, name: "ชื่อเล่น", value: nickname },
+          { inline: true, name: "ผู้ดำเนินการ", value: `<@${userId}>` },
+          { name: "ผลการดำเนินการ", value: "❌ ปฏิเสธคำขอเคสพิเศษ" }
+        ],
+        title: "❌ ปฏิเสธเคสพิเศษโดยแอดมิน (Discord)"
+      });
+
+      if (env.DISCORD_BOT_TOKEN && interaction.channel_id && interaction.message?.id) {
+        await editChannelMessage({
+          botToken: env.DISCORD_BOT_TOKEN,
+          channelId: interaction.channel_id,
+          messageId: interaction.message.id,
+          payload: {
+            components: [
+              {
+                components: [
+                  {
+                    label: "🌐 ดูประวัติใน Admin Web",
+                    style: 5,
+                    type: 2,
+                    url: "https://cmu-bot-discord-admin.vercel.app/verifications"
+                  }
+                ],
+                type: 1
+              }
+            ],
+            embeds: [
+              {
+                color: 0xef4444,
+                fields: [
+                  { inline: true, name: "ผู้ใช้", value: `<@${targetUserId}> (\`${targetUserId}\`)` },
+                  { inline: true, name: "ชื่อเล่น", value: nickname },
+                  { name: "สถานะ", value: `❌ **ปฏิเสธแล้ว** โดย <@${userId}>` }
+                ],
+                timestamp: new Date().toISOString(),
+                title: "❌ คำขอเคสพิเศษถูกปฏิเสธ"
+              }
+            ]
+          }
+        }).catch(() => undefined);
+      }
+
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: {
+          content: `❌ ปฏิเสธคำขอของ <@${targetUserId}> เรียบร้อยแล้ว`
+        },
+        token: interaction.token
+      });
+    } catch (error) {
+      console.error("Verification admin button error", {
+        customId,
+        error: error instanceof Error ? error.message : String(error)
+      });
+      await editOriginalInteractionResponse({
+        applicationId: interaction.application_id,
+        payload: { content: "เกิดข้อผิดพลาดระหว่างดำเนินการ กรุณาลองผ่านหน้า Admin Web ครับ" },
+        token: interaction.token
+      });
+    }
+    return;
+  }
+
   if (!guildId || !userId || !selectedValue) {
     await editOriginalInteractionResponse({
       applicationId: interaction.application_id,
@@ -548,8 +788,6 @@ export async function handleVerificationSelectAsync(
     });
     return;
   }
-
-  const supabase = createSupabaseClient(env);
 
   try {
     if (customId === "verify:select_cluster") {
@@ -1349,6 +1587,18 @@ export async function handleVerificationModalAsync(
             components: [
               {
                 components: [
+                  {
+                    custom_id: `verify:admin_approve:${userId}`,
+                    label: "✅ อนุมัติ (Dek CMU)",
+                    style: 3,
+                    type: 2
+                  },
+                  {
+                    custom_id: `verify:admin_reject:${userId}`,
+                    label: "❌ ปฏิเสธ",
+                    style: 4,
+                    type: 2
+                  },
                   {
                     label: "🌐 เปิดหน้าอนุมัติ (Admin Web)",
                     style: 5,

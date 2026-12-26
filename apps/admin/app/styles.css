@@ -1429,6 +1429,118 @@ tbody tr:last-child td {
   }
 }
 
+/* Sprint 2 UX Upgrades: Desktop Defaults */
+.mobile-menu-toggle,
+.sidebar-backdrop,
+.mobile-only-cards,
+.botchat-mobile-channel-toggle {
+  display: none;
+}
+
+.desktop-footer-controls {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.role-builder-row {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(180px, 1.6fr) minmax(140px, 1.2fr) 72px minmax(140px, 1fr) auto;
+}
+
+.role-preview-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.role-panel-actions-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.faculty-accordion-summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  list-style: none;
+}
+
+.faculty-accordion-summary::-webkit-details-marker {
+  display: none;
+}
+
+.discord-mention {
+  background: rgba(88, 101, 242, 0.22);
+  border-radius: 4px;
+  color: #a5b4fc;
+  font-weight: 500;
+  padding: 1px 5px;
+}
+
+[data-theme="light"] .discord-mention {
+  background: rgba(88, 101, 242, 0.14);
+  color: #4338ca;
+}
+
+.discord-inline-code {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  padding: 1px 5px;
+}
+
+.botchat-file-hidden {
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.botchat-upload-btn {
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.botchat-upload-btn:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--accent);
+}
+
+.botchat-forum-hint {
+  background: var(--bg-elevated);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  margin: auto 0;
+  padding: 24px;
+  text-align: center;
+}
+
 /* Responsive Tablet & Mobile */
 @media (max-width: 1023px) {
   .app-shell {
@@ -1441,25 +1553,48 @@ tbody tr:last-child td {
   .app-sidebar {
     border-bottom: 1px solid var(--border-hairline);
     border-right: 0;
-    gap: 8px;
+    gap: 0;
     height: auto;
     max-width: 100vw;
-    overflow-y: visible;
-    padding: 10px 12px;
+    overflow: visible;
+    padding: 8px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
   }
 
   .sidebar-top {
+    align-items: center;
+    display: flex;
     gap: 8px;
+    justify-content: space-between;
     padding: 0;
   }
 
-  .brand {
-    font-size: 14px;
-    gap: 7px;
-    min-width: 0;
+  .mobile-menu-toggle {
+    align-items: center;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 18px;
+    height: 44px;
+    justify-content: center;
+    width: 44px;
   }
 
-  .brand span:last-child {
+  .brand {
+    flex: 1;
+    font-size: 15px;
+    gap: 7px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .brand-text {
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -1470,46 +1605,84 @@ tbody tr:last-child td {
     gap: 6px;
   }
 
-  .logout-button-compact {
-    font-size: 12px;
-    min-height: 36px;
-    padding: 6px 10px;
+  .seg-btn {
+    min-height: 40px;
+    min-width: 40px;
+    padding: 6px 9px;
   }
 
-  .sidebar-nav {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
+  .icon-pill-btn {
+    height: 44px;
+    width: 44px;
   }
 
-  .sidebar-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .nav-group {
-    flex-direction: row;
-    flex-shrink: 0;
-    gap: 4px;
-  }
-
-  .nav-group-label {
-    display: none;
-  }
-
-  .nav-link {
-    align-items: center;
-    border-radius: var(--radius-pill);
-    display: inline-flex;
-    font-size: 13px;
-    min-height: 38px;
-    padding: 7px 13px;
-  }
-
+  .sidebar-nav,
   .sidebar-footer {
     display: none;
+  }
+
+  .app-sidebar-open .sidebar-nav,
+  .app-sidebar-open .sidebar-footer {
+    display: flex;
+  }
+
+  .app-sidebar-open {
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    left: 0;
+    max-width: min(320px, 86vw);
+    overflow-y: auto;
+    padding: 14px;
+    position: fixed;
+    top: 0;
+    width: min(320px, 86vw);
+    z-index: 60;
+    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.4);
+  }
+
+  .app-sidebar-open .sidebar-nav {
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 14px;
+    overflow-y: auto;
+  }
+
+  .app-sidebar-open .nav-group {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .app-sidebar-open .nav-group-label {
+    display: block;
+  }
+
+  .app-sidebar-open .nav-link {
+    align-items: center;
+    display: flex;
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+
+  .app-sidebar-open .sidebar-footer {
+    border-top: 1px solid var(--border-hairline);
+    flex-direction: column;
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+
+  .desktop-footer-controls {
+    display: none;
+  }
+
+  .sidebar-backdrop {
+    backdrop-filter: blur(2px);
+    background: rgba(0, 0, 0, 0.48);
+    display: block;
+    inset: 0;
+    position: fixed;
+    z-index: 50;
   }
 
   .page {
@@ -1527,26 +1700,51 @@ tbody tr:last-child td {
   .login-topbar {
     padding: 10px 14px;
   }
+
+  .role-builder-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .botchat-mobile-channel-toggle {
+    display: flex;
+    justify-content: space-between;
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .botchat-channels {
+    display: none;
+  }
+
+  .botchat-channels-open {
+    display: block;
+  }
+}
+
+@media (max-width: 767px) {
+  .desktop-only-table {
+    display: none;
+  }
+
+  .mobile-only-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 }
 
 @media (max-width: 480px) {
-  .brand span:last-child {
-    max-width: 112px;
+  .brand {
+    font-size: 14px;
   }
 
-  .seg-btn {
-    min-height: 32px;
-    min-width: 34px;
-    padding: 4px 7px;
+  .button,
+  .button-sm {
+    min-height: 44px;
   }
 
-  .icon-pill-btn {
-    height: 36px;
-    width: 36px;
-  }
-
-  .button {
-    min-height: 42px;
+  .role-builder-row {
+    grid-template-columns: 1fr;
   }
 
   .note-cell {

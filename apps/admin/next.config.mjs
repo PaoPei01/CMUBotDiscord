@@ -1,5 +1,12 @@
 /** @type {import("next").NextConfig} */
 const nextConfig = {
+  async redirects() {
+    return [
+      { destination: "/faq", permanent: false, source: "/faqs" },
+      { destination: "/logs", permanent: false, source: "/questions" },
+      { destination: "/insights", permanent: false, source: "/analytics" }
+    ];
+  },
   transpilePackages: [
     "@campus-qa/ai",
     "@campus-qa/database",

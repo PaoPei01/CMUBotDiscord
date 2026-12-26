@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ConfirmSubmitButton } from "../components/ConfirmSubmitButton";
 import { requireAdmin } from "../lib/auth";
+import { formatFacultyCluster } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
 import {
   type AdminEmailDomainRule,
@@ -24,7 +25,14 @@ type SettingsTab = "guild" | "domains" | "years" | "faculties";
 export default async function SettingsPage({
   searchParams
 }: {
-  searchParams?: { count?: string; error?: string; q?: string; success?: string; tab?: string };
+  searchParams?: {
+    cluster?: string;
+    count?: string;
+    error?: string;
+    q?: string;
+    success?: string;
+    tab?: string;
+  };
 }) {
   requireAdmin();
   const { lang, t } = getServerPrefs();
@@ -64,15 +72,26 @@ export default async function SettingsPage({
         ];
 
   const facultyQuery = (searchParams?.q ?? "").trim().toLowerCase();
-  const filteredFaculties = facultyQuery
-    ? faculties.filter(
-        (faculty) =>
-          faculty.code.toLowerCase().includes(facultyQuery) ||
-          faculty.name_th.toLowerCase().includes(facultyQuery) ||
-          faculty.name_en.toLowerCase().includes(facultyQuery) ||
-          faculty.cluster.toLowerCase().includes(facultyQuery)
-      )
-    : faculties;
+  const activeCluster =
+    searchParams?.cluster === "health" ||
+    searchParams?.cluster === "sci_tech" ||
+    searchParams?.cluster === "hum_soc"
+      ? searchParams.cluster
+      : "all";
+  const filteredFaculties = faculties.filter((faculty) => {
+    if (activeCluster !== "all" && faculty.cluster !== activeCluster) {
+      return false;
+    }
+    if (!facultyQuery) {
+      return true;
+    }
+    return (
+      faculty.code.toLowerCase().includes(facultyQuery) ||
+      faculty.name_th.toLowerCase().includes(facultyQuery) ||
+      faculty.name_en.toLowerCase().includes(facultyQuery) ||
+      faculty.cluster.toLowerCase().includes(facultyQuery)
+    );
+  });
 
   const tabs: Array<{ id: SettingsTab; label: string }> = [
     { id: "guild", label: isTh ? "เซิร์ฟเวอร์และช่อง" : "Guild & Channels" },
@@ -521,8 +540,35 @@ export default async function SettingsPage({
               {t.settings.facultyTitle} ({filteredFaculties.length} / {faculties.length})
             </h2>
           </div>
+          <div className="tabs-bar" style={{ marginBottom: 14 }}>
+            {[
+              { id: "all", label: isTh ? `ทั้งหมด (${faculties.length})` : `All (${faculties.length})` },
+              {
+                id: "health",
+                label: `${formatFacultyCluster("health", lang)} (${faculties.filter((f) => f.cluster === "health").length})`
+              },
+              {
+                id: "sci_tech",
+                label: `${formatFacultyCluster("sci_tech", lang)} (${faculties.filter((f) => f.cluster === "sci_tech").length})`
+              },
+              {
+                id: "hum_soc",
+                label: `${formatFacultyCluster("hum_soc", lang)} (${faculties.filter((f) => f.cluster === "hum_soc").length})`
+              }
+            ].map((clusterTab) => (
+              <Link
+                className={`tab-link${activeCluster === clusterTab.id ? " tab-link-active" : ""}`}
+                href={`/settings?tab=faculties&cluster=${clusterTab.id}${searchParams?.q ? `&q=${encodeURIComponent(searchParams.q)}` : ""}`}
+                key={clusterTab.id}
+              >
+                {clusterTab.label}
+              </Link>
+            ))}
+          </div>
+
           <form className="filters" style={{ marginBottom: 18 }}>
             <input name="tab" type="hidden" value="faculties" />
+            <input name="cluster" type="hidden" value={activeCluster} />
             <label className="field">
               {t.common.search}
               <input
@@ -542,53 +588,67 @@ export default async function SettingsPage({
           </form>
 
           <div className="card-list">
-            {filteredFaculties.map((faculty) => (
-              <div className="domain-card" key={faculty.code}>
-                <div className="domain-card-header">
-                  <div>
-                    <code>{faculty.code}</code>{" "}
-                    <strong>{isTh ? faculty.name_th : faculty.name_en}</strong>
-                    <div className="sub-meta">{isTh ? faculty.name_en : faculty.name_th}</div>
-                  </div>
-                  <span className="header-chip">{faculty.cluster}</span>
-                </div>
-                <form action={saveFacultyMappingAction} className="form-grid">
-                  <input name="code" type="hidden" value={faculty.code} />
-                  <label className="field">
-                    Discord Role ID
-                    <input
-                      defaultValue={faculty.discord_role_id ?? ""}
-                      name="discord_role_id"
-                      placeholder="Role ID"
-                      type="text"
-                    />
-                  </label>
-                  <label className="field">
-                    Discord Channel ID
-                    <input
-                      defaultValue={faculty.discord_channel_id ?? ""}
-                      name="discord_channel_id"
-                      placeholder="Channel ID"
-                      type="text"
-                    />
-                  </label>
-                  <label className="field">
-                    {isTh ? "เว็บไซต์ทางการ" : "Official URL"}
-                    <input
-                      defaultValue={faculty.official_url ?? ""}
-                      name="official_url"
-                      placeholder="https://..."
-                      type="url"
-                    />
-                  </label>
-                  <div>
-                    <button className="button button-secondary" type="submit">
-                      {t.common.save}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            ))}
+            {filteredFaculties.map((faculty) => {
+              const isConfigured = Boolean(faculty.discord_role_id && faculty.discord_channel_id);
+              return (
+                <details className="domain-card faculty-accordion" key={faculty.code}>
+                  <summary className="faculty-accordion-summary">
+                    <div>
+                      <code>{faculty.code}</code>{" "}
+                      <strong>{isTh ? faculty.name_th : faculty.name_en}</strong>
+                      <div className="sub-meta">
+                        {isTh ? faculty.name_en : faculty.name_th} ·{" "}
+                        {isConfigured
+                          ? isTh
+                            ? "✅ ผูก Role/Channel แล้ว"
+                            : "✅ Role & Channel linked"
+                          : isTh
+                            ? "⚠️ ยังไม่ครบ"
+                            : "⚠️ Incomplete"}
+                      </div>
+                    </div>
+                    <span className="header-chip">
+                      {formatFacultyCluster(faculty.cluster, lang)}
+                    </span>
+                  </summary>
+                  <form action={saveFacultyMappingAction} className="form-grid" style={{ marginTop: 14 }}>
+                    <input name="code" type="hidden" value={faculty.code} />
+                    <label className="field">
+                      Discord Role ID
+                      <input
+                        defaultValue={faculty.discord_role_id ?? ""}
+                        name="discord_role_id"
+                        placeholder="Role ID"
+                        type="text"
+                      />
+                    </label>
+                    <label className="field">
+                      Discord Channel ID
+                      <input
+                        defaultValue={faculty.discord_channel_id ?? ""}
+                        name="discord_channel_id"
+                        placeholder="Channel ID"
+                        type="text"
+                      />
+                    </label>
+                    <label className="field">
+                      {isTh ? "เว็บไซต์ทางการ" : "Official URL"}
+                      <input
+                        defaultValue={faculty.official_url ?? ""}
+                        name="official_url"
+                        placeholder="https://..."
+                        type="url"
+                      />
+                    </label>
+                    <div>
+                      <button className="button button-secondary" type="submit">
+                        {t.common.save}
+                      </button>
+                    </div>
+                  </form>
+                </details>
+              );
+            })}
           </div>
         </section>
       ) : null}

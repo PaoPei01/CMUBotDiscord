@@ -31,6 +31,38 @@ function splitLines(value: string | null): string[] {
     .filter(Boolean);
 }
 
+export function normalizeExternalUrl(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (/^(javascript|data|vbscript):/iu.test(trimmed)) {
+    return null;
+  }
+  let normalized = trimmed
+    .replace(/^https\/\//iu, "https://")
+    .replace(/^http\/\//iu, "http://");
+  if (!/^https?:\/\//iu.test(normalized)) {
+    if (/^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/iu.test(normalized)) {
+      normalized = `https://${normalized}`;
+    } else {
+      return null;
+    }
+  }
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function parseFaqForm(formData: FormData): AdminFAQInput {
   const status = requiredString(formData, "status");
 
@@ -46,7 +78,7 @@ export function parseFaqForm(formData: FormData): AdminFAQInput {
     lastVerifiedAt: optionalString(formData, "lastVerifiedAt"),
     question: requiredString(formData, "question"),
     sourceName: requiredString(formData, "sourceName"),
-    sourceUrl: optionalString(formData, "sourceUrl"),
+    sourceUrl: normalizeExternalUrl(optionalString(formData, "sourceUrl")),
     status
   };
 }

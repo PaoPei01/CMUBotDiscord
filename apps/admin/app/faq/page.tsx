@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Pagination } from "../components/Pagination";
 import { requireAdmin } from "../lib/auth";
 import { getAdminDatabase } from "../lib/database";
-import { formatFaqStatus } from "../lib/labels";
+import { normalizeExternalUrl } from "../lib/forms";
+import { formatFaqCategory, formatFaqStatus } from "../lib/labels";
 import { getServerPrefs } from "../lib/prefs";
 import { SyncEmbeddingsButton } from "./SyncEmbeddingsButton";
 
@@ -66,7 +67,7 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
             <option value="">{t.common.allCategories}</option>
             {categories.map((category) => (
               <option key={category} value={category}>
-                {category}
+                {formatFaqCategory(category, lang)}
               </option>
             ))}
           </select>
@@ -106,9 +107,11 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
                 </tr>
               </thead>
               <tbody>
-                {pageFaqs.map((faq) => (
+                {pageFaqs.map((faq) => {
+                  const safeUrl = normalizeExternalUrl(faq.source?.url);
+                  return (
                   <tr key={faq.id}>
-                    <td>{faq.category}</td>
+                    <td>{formatFaqCategory(faq.category, lang)}</td>
                     <td>{faq.question}</td>
                     <td>
                       <span className={`status status-${faq.status}`}>
@@ -116,9 +119,9 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
                       </span>
                     </td>
                     <td>
-                      {faq.source?.url ? (
-                        <a href={faq.source.url} rel="noreferrer" target="_blank">
-                          {faq.source.name}
+                      {safeUrl ? (
+                        <a href={safeUrl} rel="noreferrer" target="_blank">
+                          {faq.source?.name ?? safeUrl}
                         </a>
                       ) : (
                         faq.source?.name ?? t.common.noSource
@@ -133,7 +136,8 @@ export default async function FAQPage({ searchParams }: FAQPageProps) {
                       </Link>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

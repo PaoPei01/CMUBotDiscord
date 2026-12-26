@@ -44,14 +44,15 @@ export async function GET() {
 
   const categoryNameById = new Map(categories.map((cat) => [cat.id, cat.name]));
 
-  // Include Text (0) and Announcement (5) channels
+  // Include Text (0), Announcement (5), and Forum (15) channels
   const textChannels = raw
-    .filter((ch) => ch.type === 0 || ch.type === 5)
+    .filter((ch) => ch.type === 0 || ch.type === 5 || ch.type === 15)
     .sort((a, b) => a.position - b.position)
     .map((ch) => ({
       categoryId: ch.parent_id,
       categoryName: ch.parent_id ? categoryNameById.get(ch.parent_id) ?? "Other" : "Uncategorized",
       id: ch.id,
+      isForum: ch.type === 15,
       name: ch.name,
       type: ch.type
     }));

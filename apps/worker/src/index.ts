@@ -5,7 +5,7 @@ import type { DiscordInteraction } from "./discord/types.js";
 import { handleAskInteraction } from "./handlers/askHandler.js";
 import { handleBusCommand, handleBusComponent } from "./handlers/busHandler.js";
 import { handleCalendarCommandAsync } from "./handlers/calendarHandler.js";
-import { handleCampusCommand } from "./handlers/campusHandler.js";
+import { handleCampusCommand, handleCampusComponent } from "./handlers/campusHandler.js";
 import { handleEatCommand, handleEatComponent } from "./handlers/eatHandler.js";
 import { handleFeedbackInteraction } from "./handlers/feedbackHandler.js";
 import { handleGpaCommand } from "./handlers/gpaHandler.js";
@@ -174,6 +174,10 @@ export default {
 
       if (customId.startsWith("eat:")) {
         return handleEatComponent(interaction);
+      }
+
+      if (customId.startsWith("campus:")) {
+        return handleCampusComponent(interaction);
       }
 
       return handleFeedbackInteraction(interaction, env);

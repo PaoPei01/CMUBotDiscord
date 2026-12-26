@@ -240,7 +240,8 @@ export default async function VerificationsPage({
         {pageRows.length === 0 ? (
           <p className="muted">{t.verifications.empty}</p>
         ) : (
-          <div className="table-wrap">
+          <>
+          <div className="table-wrap desktop-only-table">
             <table>
               <thead>
                 <tr>
@@ -392,6 +393,111 @@ export default async function VerificationsPage({
               </tbody>
             </table>
           </div>
+
+          <div className="mobile-only-cards card-list">
+            {pageRows.map((row) => {
+              const profile = profileMap.get(row.discord_user_id);
+              const faculty = row.faculty_code ? facultyByCode.get(row.faculty_code) : undefined;
+              return (
+                <article className="domain-card" key={`m-${row.id}`}>
+                  <div className="domain-card-header">
+                    <div>
+                      <strong>
+                        {profile?.displayName ?? row.nickname}
+                      </strong>
+                      <div className="sub-meta">
+                        {profile?.username ? `@${profile.username} · ` : ""}
+                        {t.verifications.colNickname}: {row.nickname}
+                      </div>
+                      <code className="user-id-code">{row.discord_user_id}</code>
+                    </div>
+                    <span className={`status status-${row.status}`}>
+                      {formatVerificationStatus(row.status, lang)}
+                    </span>
+                  </div>
+                  <div className="sub-meta" style={{ marginTop: 8, display: "grid", gap: 4 }}>
+                    <div>
+                      <strong>{t.verifications.colType}:</strong>{" "}
+                      {formatUserType(row.user_type, lang)} ({formatVerifyMethod(row.method, lang)})
+                    </div>
+                    <div>
+                      <strong>{t.verifications.colFaculty}:</strong>{" "}
+                      {faculty
+                        ? isTh
+                          ? faculty.name_th
+                          : faculty.name_en
+                        : row.faculty_code ?? "-"}
+                      {row.year_level ? ` · ${getYearLevelLabel(row.year_level, lang)}` : ""}
+                    </div>
+                    {row.source_note || row.review_note ? (
+                      <div>
+                        <strong>{t.verifications.colNotes}:</strong>{" "}
+                        {row.source_note ?? row.review_note}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div style={{ marginTop: 12 }}>
+                    {row.status === "pending" ? (
+                      <div className="review-actions">
+                        <form action={decideVerificationAction} className="form-grid" style={{ gap: 8 }}>
+                          <input name="id" type="hidden" value={row.id} />
+                          <input name="decision" type="hidden" value="approved" />
+                          <select defaultValue={row.faculty_code ?? ""} name="facultyCode">
+                            <option value="">{t.verifications.noFaculty}</option>
+                            {faculties.map((item) => (
+                              <option key={item.code} value={item.code}>
+                                {isTh ? item.name_th : item.name_en} ({item.code})
+                              </option>
+                            ))}
+                          </select>
+                          <select defaultValue={row.year_level ?? ""} name="yearLevel">
+                            <option value="">{t.verifications.noYear}</option>
+                            {YEAR_LEVEL_OPTIONS.map((option) => (
+                              <option key={option.code} value={option.code}>
+                                {isTh ? option.label : option.labelEn}
+                              </option>
+                            ))}
+                          </select>
+                          <button className="button button-sm" type="submit">
+                            {t.verifications.approve}
+                          </button>
+                        </form>
+                        <form action={decideVerificationAction} style={{ marginTop: 8 }}>
+                          <input name="id" type="hidden" value={row.id} />
+                          <input name="decision" type="hidden" value="rejected" />
+                          <ConfirmSubmitButton
+                            className="button button-danger button-sm"
+                            confirmMessage={
+                              isTh
+                                ? `ยืนยันปฏิเสธคำขอของ ${row.nickname}?`
+                                : `Reject verification request for ${row.nickname}?`
+                            }
+                          >
+                            {t.verifications.reject}
+                          </ConfirmSubmitButton>
+                        </form>
+                      </div>
+                    ) : row.status === "approved" ? (
+                      <form action={revokeVerificationAction}>
+                        <input name="id" type="hidden" value={row.id} />
+                        <ConfirmSubmitButton
+                          className="button button-danger button-sm"
+                          confirmMessage={
+                            isTh
+                              ? `ยืนยันเพิกถอนการยืนยันตัวตนของ ${row.nickname}?`
+                              : `Revoke verification for ${row.nickname}?`
+                          }
+                        >
+                          {t.verifications.revoke}
+                        </ConfirmSubmitButton>
+                      </form>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          </>
         )}
 
         <Pagination

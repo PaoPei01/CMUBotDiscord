@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   getDictionary,
@@ -27,9 +27,9 @@ type AdminHeaderProps = {
 export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const activeNavRef = useRef<HTMLAnchorElement | null>(null);
   const [lang, setLang] = useState<AdminLang>(initialLang);
   const [theme, setTheme] = useState<AdminTheme>(initialTheme);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     setLang(initialLang);
@@ -40,10 +40,21 @@ export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
   }, [initialTheme]);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      activeNavRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
-    }
+    setDrawerOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen) {
+      return;
+    }
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [drawerOpen]);
 
   const t = getDictionary(lang);
   const isLogin = pathname === "/login";
@@ -146,55 +157,67 @@ export function AdminHeader({ initialLang, initialTheme }: AdminHeaderProps) {
   }
 
   return (
-    <aside className="app-sidebar">
-      <div className="sidebar-top">
-        <Link className="brand" href="/">
-          <span aria-hidden="true" className="brand-dot" />
-          <span>{t.nav.brand}</span>
-        </Link>
-        <div className="mobile-header-actions">
-          {controls}
-          <form action={logoutAction}>
-            <button className="button button-secondary logout-button-compact" type="submit">
+    <>
+      <aside className={`app-sidebar${drawerOpen ? " app-sidebar-open" : ""}`}>
+        <div className="sidebar-top">
+          <button
+            aria-expanded={drawerOpen}
+            aria-label={lang === "th" ? "เปิดเมนู" : "Open menu"}
+            className="mobile-menu-toggle"
+            onClick={() => setDrawerOpen((prev) => !prev)}
+            type="button"
+          >
+            <span aria-hidden="true">{drawerOpen ? "✕" : "☰"}</span>
+          </button>
+          <Link className="brand" href="/">
+            <span aria-hidden="true" className="brand-dot" />
+            <span className="brand-text">{t.nav.brand}</span>
+          </Link>
+          <div className="mobile-header-actions">{controls}</div>
+        </div>
+
+        <nav aria-label="Admin navigation" className="sidebar-nav">
+          {navGroups.map((group) => (
+            <div className="nav-group" key={group.label}>
+              <div className="nav-group-label">{group.label}</div>
+              {group.items.map((item) => {
+                const isActive =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    aria-current={isActive ? "page" : undefined}
+                    className={`nav-link${isActive ? " nav-link-active" : ""}`}
+                    href={item.href}
+                    key={item.href}
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="desktop-footer-controls">{controls}</div>
+          <form action={logoutAction} className="logout-form">
+            <button className="button button-secondary logout-button" type="submit">
               {t.nav.logout}
             </button>
           </form>
         </div>
-      </div>
+      </aside>
 
-      <nav aria-label="Admin navigation" className="sidebar-nav">
-        {navGroups.map((group) => (
-          <div className="nav-group" key={group.label}>
-            <div className="nav-group-label">{group.label}</div>
-            {group.items.map((item) => {
-              const isActive =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  aria-current={isActive ? "page" : undefined}
-                  className={`nav-link${isActive ? " nav-link-active" : ""}`}
-                  href={item.href}
-                  key={item.href}
-                  ref={isActive ? activeNavRef : undefined}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-
-      <div className="sidebar-footer">
-        {controls}
-        <form action={logoutAction} className="logout-form">
-          <button className="button button-secondary logout-button" type="submit">
-            {t.nav.logout}
-          </button>
-        </form>
-      </div>
-    </aside>
+      {drawerOpen ? (
+        <div
+          aria-hidden="true"
+          className="sidebar-backdrop"
+          onClick={() => setDrawerOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }

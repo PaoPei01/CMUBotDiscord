@@ -109,6 +109,59 @@ const CAMPUS_EMBEDS: Record<Exclude<CampusTopic, "all">, DiscordEmbed> = {
   }
 };
 
+export function buildCampusComponents(selected: Exclude<CampusTopic, "all">) {
+  return [
+    {
+      components: [
+        {
+          custom_id: "campus:topic",
+          options: [
+            {
+              default: selected === "emergency",
+              description: "191, 1669, รพ.สวนดอก, รปภ. มช., CMU Mind",
+              emoji: { name: "🆘" },
+              label: "เบอร์ฉุกเฉินและสายด่วน มช.",
+              value: "emergency"
+            },
+            {
+              default: selected === "bus",
+              description: "เส้นทางรถม่วง มช. และแอปติดตามรถสด",
+              emoji: { name: "🚌" },
+              label: "รถม่วง มช. (CMU Transit)",
+              value: "bus"
+            },
+            {
+              default: selected === "map",
+              description: "อ่างแก้ว, หอสมุด, หอประชุม, REG, สวนดอก, กาดหน้า/หลังมอ",
+              emoji: { name: "🗺️" },
+              label: "แผนที่และจุดสำคัญ มช.",
+              value: "map"
+            },
+            {
+              default: selected === "life",
+              description: "REG, CMU IT, หอพักนักศึกษา, สำนักหอสมุด",
+              emoji: { name: "🎒" },
+              label: "คู่มือชีวิตและลิงก์สำคัญ มช.",
+              value: "life"
+            }
+          ],
+          placeholder: "เลือกหัวข้อข้อมูลภายใน มช. ที่ต้องการดู...",
+          type: 3
+        }
+      ],
+      type: 1
+    }
+  ];
+}
+
+function normalizeCampusTopic(raw: string | null | undefined): Exclude<CampusTopic, "all"> {
+  const key = (raw ?? "").trim().toLowerCase();
+  if (key === "emergency" || key === "bus" || key === "map" || key === "life") {
+    return key;
+  }
+  return "emergency";
+}
+
 export function getCampusEmbeds(topic: string | null | undefined): DiscordEmbed[] {
   const key = (topic ?? "all").trim().toLowerCase() as CampusTopic;
   if (key === "emergency" || key === "bus" || key === "map" || key === "life") {
@@ -123,11 +176,24 @@ export function getCampusEmbeds(topic: string | null | undefined): DiscordEmbed[
 }
 
 export function handleCampusCommand(interaction: DiscordInteraction): Response {
-  const topic = interaction.data?.options?.find((opt) => opt.name === "topic")?.value;
+  const rawTopic = interaction.data?.options?.find((opt) => opt.name === "topic")?.value;
+  const topic = normalizeCampusTopic(typeof rawTopic === "string" ? rawTopic : "emergency");
   return jsonResponse({
     data: {
-      embeds: getCampusEmbeds(typeof topic === "string" ? topic : "all")
+      components: buildCampusComponents(topic),
+      embeds: [CAMPUS_EMBEDS[topic]]
     },
     type: 4
+  });
+}
+
+export function handleCampusComponent(interaction: DiscordInteraction): Response {
+  const topic = normalizeCampusTopic(interaction.data?.values?.[0]);
+  return jsonResponse({
+    data: {
+      components: buildCampusComponents(topic),
+      embeds: [CAMPUS_EMBEDS[topic]]
+    },
+    type: 7
   });
 }

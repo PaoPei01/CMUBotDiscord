@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { AdminLang } from "../lib/i18n";
 
@@ -8,6 +8,7 @@ type ChannelItem = {
   categoryId: string | null;
   categoryName: string;
   id: string;
+  isForum?: boolean;
   name: string;
   type: number;
 };
@@ -61,6 +62,36 @@ function intToHex(color: number | undefined): string {
   return `#${color.toString(16).padStart(6, "0")}`;
 }
 
+function renderDiscordMarkdown(text: string, channelNameMap: Map<string, string>): ReactNode[] {
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`\n]+`|<#\d{10,25}>)/gu;
+  const parts = text.split(tokenRegex);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code className="discord-inline-code" key={idx}>
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    const chMatch = part.match(/^<#(\d{10,25})>$/u);
+    if (chMatch) {
+      const chName = channelNameMap.get(chMatch[1]!) ?? chMatch[1]!;
+      return (
+        <span className="discord-mention" key={idx}>
+          #{chName}
+        </span>
+      );
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
+}
+
 export function BotChatClient({ lang }: { lang: AdminLang }) {
   const isTh = lang === "th";
   const [channels, setChannels] = useState<ChannelItem[]>([]);
@@ -78,6 +109,8 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
   const [files, setFiles] = useState<File[]>([]);
   const [autoPin, setAutoPin] = useState(false);
   const [sending, setSending] = useState(false);
+  const [threadName, setThreadName] = useState("");
+  const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
 
   // Embed Builder fields
   const [embedTitle, setEmbedTitle] = useState("");
@@ -137,20 +170,6 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
     void loadChannels();
   }, [loadChannels]);
 
-  useEffect(() => {
-    if (!selectedChannelId) {
-      return;
-    }
-    void loadMessages(selectedChannelId);
-    if (!autoRefresh) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      void loadMessages(selectedChannelId, true);
-    }, 8000);
-    return () => window.clearInterval(timer);
-  }, [selectedChannelId, autoRefresh, loadMessages]);
-
   const filteredChannels = useMemo(() => {
     const q = channelQuery.trim().toLowerCase();
     if (!q) {
@@ -173,6 +192,30 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
   }, [filteredChannels]);
 
   const selectedChannel = channels.find((ch) => ch.id === selectedChannelId);
+  const isSelectedForum = Boolean(selectedChannel?.isForum);
+
+  const channelNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ch of channels) {
+      map.set(ch.id, ch.name);
+    }
+    return map;
+  }, [channels]);
+
+  useEffect(() => {
+    if (!selectedChannelId || isSelectedForum) {
+      setMessages([]);
+      return;
+    }
+    void loadMessages(selectedChannelId);
+    if (!autoRefresh) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void loadMessages(selectedChannelId, true);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [selectedChannelId, isSelectedForum, autoRefresh, loadMessages]);
 
   async function handleSend() {
     if (!selectedChannelId) {
@@ -210,13 +253,21 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
         return;
       }
 
+      if (isSelectedForum && !threadName.trim()) {
+        throw new Error(isTh ? "กรุณาระบุชื่อกระทู้ฟอรั่ม" : "Please enter a forum thread title");
+      }
+
       const form = new FormData();
       form.append("channelId", selectedChannelId);
       form.append("content", content);
-      if (replyTo) {
+      if (isSelectedForum) {
+        form.append("isForumThread", "true");
+        form.append("threadName", threadName.trim());
+      }
+      if (replyTo && !isSelectedForum) {
         form.append("replyToId", replyTo.id);
       }
-      form.append("autoPin", autoPin ? "true" : "false");
+      form.append("autoPin", autoPin && !isSelectedForum ? "true" : "false");
 
       if (mode === "embed") {
         form.append("embedTitle", embedTitle);
@@ -241,6 +292,7 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
       }
 
       setContent("");
+      setThreadName("");
       setReplyTo(null);
       setFiles([]);
       setAutoPin(false);
@@ -254,10 +306,18 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
         setButtons([]);
       }
       setStatusBanner({
-        text: isTh ? "ส่งข้อความในนาม ช้างน้อย CMU เรียบร้อยแล้ว!" : "Sent as ช้างน้อย CMU!",
+        text: isSelectedForum
+          ? isTh
+            ? "สร้างกระทู้ใหม่ในนาม ช้างน้อย CMU เรียบร้อยแล้ว!"
+            : "Forum thread created as ช้างน้อย CMU!"
+          : isTh
+            ? "ส่งข้อความในนาม ช้างน้อย CMU เรียบร้อยแล้ว!"
+            : "Sent as ช้างน้อย CMU!",
         type: "success"
       });
-      await loadMessages(selectedChannelId, true);
+      if (!isSelectedForum) {
+        await loadMessages(selectedChannelId, true);
+      }
     } catch (error) {
       setStatusBanner({
         text: error instanceof Error ? error.message : "Error",
@@ -309,11 +369,23 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
 
   return (
     <div className="botchat-grid">
+      <button
+        className="botchat-mobile-channel-toggle button button-secondary"
+        onClick={() => setMobileChannelsOpen((prev) => !prev)}
+        type="button"
+      >
+        <span>
+          {selectedChannel?.isForum ? "🗂" : "#"}{" "}
+          {selectedChannel?.name ?? (isTh ? "เลือกห้องแชท" : "Select a channel")}
+        </span>
+        <span>{mobileChannelsOpen ? "▲" : "▾"}</span>
+      </button>
+
       {/* Left: Channel Selector */}
-      <aside className="panel botchat-channels">
+      <aside className={`panel botchat-channels${mobileChannelsOpen ? " botchat-channels-open" : ""}`}>
         <input
           onChange={(e) => setChannelQuery(e.target.value)}
-          placeholder={isTh ? "ค้นหาห้องแชท..." : "Search channels..."}
+          placeholder={isTh ? "ค้นหาห้องแชท / ฟอรั่ม..." : "Search channels / forums..."}
           type="search"
           value={channelQuery}
         />
@@ -331,10 +403,11 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                     setSelectedChannelId(ch.id);
                     setReplyTo(null);
                     setEditingMsg(null);
+                    setMobileChannelsOpen(false);
                   }}
                   type="button"
                 >
-                  <span>#</span>
+                  <span>{ch.isForum ? "🗂" : "#"}</span>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{ch.name}</span>
                 </button>
               ))}
@@ -381,7 +454,20 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
         ) : null}
 
         <div className="botchat-feed">
-          {loadingMessages ? (
+          {isSelectedForum ? (
+            <div className="botchat-forum-hint">
+              <strong>
+                {isTh
+                  ? "🗂 ห้องนี้เป็นฟอรั่ม (Forum Channel)"
+                  : "🗂 This is a Forum Channel"}
+              </strong>
+              <p className="muted" style={{ marginTop: 6 }}>
+                {isTh
+                  ? "กรอกชื่อกระทู้และเนื้อหาด้านล่าง เพื่อสร้างกระทู้ใหม่ในนาม ช้างน้อย CMU ได้ทันทีครับ"
+                  : "Enter a thread title and message below to start a new forum thread as ช้างน้อย CMU."}
+              </p>
+            </div>
+          ) : loadingMessages ? (
             <p className="muted">{isTh ? "กำลังโหลดข้อความ..." : "Loading messages..."}</p>
           ) : messages.length === 0 ? (
             <p className="muted">{isTh ? "ยังไม่มีข้อความในห้องนี้" : "No messages yet."}</p>
@@ -405,7 +491,9 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                     </span>
                   </div>
                   {msg.content ? (
-                    <div className="botchat-msg-text">{msg.content}</div>
+                    <div className="botchat-msg-text">
+                      {renderDiscordMarkdown(msg.content, channelNameMap)}
+                    </div>
                   ) : null}
                   {msg.embeds.map((embed, idx) => (
                     <div
@@ -415,7 +503,9 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                     >
                       {embed.title ? <div className="discord-embed-title">{embed.title}</div> : null}
                       {embed.description ? (
-                        <div className="discord-embed-desc">{embed.description}</div>
+                        <div className="discord-embed-desc">
+                          {renderDiscordMarkdown(embed.description, channelNameMap)}
+                        </div>
                       ) : null}
                       {embed.image?.url ? (
                         <img
@@ -536,6 +626,18 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
             </div>
           ) : null}
 
+          {isSelectedForum ? (
+            <label className="field" style={{ marginBottom: 10 }}>
+              {isTh ? "ชื่อกระทู้ใหม่ (Forum Thread Title)" : "New Forum Thread Title"}
+              <input
+                maxLength={100}
+                onChange={(e) => setThreadName(e.target.value)}
+                placeholder={isTh ? "เช่น 🛡️ นโยบายชุมชน & การยืนยันตัวตน" : "Thread title..."}
+                value={threadName}
+              />
+            </label>
+          ) : null}
+
           <textarea
             onChange={(e) => setContent(e.target.value)}
             placeholder={
@@ -589,7 +691,19 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                 </label>
                 <label className="field field-full">
                   {isTh ? "เนื้อหา Embed (Description)" : "Embed Description"}
-                  <textarea
+                  {isSelectedForum ? (
+            <label className="field" style={{ marginBottom: 10 }}>
+              {isTh ? "ชื่อกระทู้ใหม่ (Forum Thread Title)" : "New Forum Thread Title"}
+              <input
+                maxLength={100}
+                onChange={(e) => setThreadName(e.target.value)}
+                placeholder={isTh ? "เช่น 🛡️ นโยบายชุมชน & การยืนยันตัวตน" : "Thread title..."}
+                value={threadName}
+              />
+            </label>
+          ) : null}
+
+          <textarea
                     onChange={(e) => setEmbedDescription(e.target.value)}
                     placeholder={isTh ? "รายละเอียดประกาศ..." : "Details..."}
                     rows={3}
@@ -672,7 +786,9 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                   <div className="discord-embed-preview" style={{ borderLeftColor: embedColor }}>
                     {embedTitle ? <div className="discord-embed-title">{embedTitle}</div> : null}
                     {embedDescription ? (
-                      <div className="discord-embed-desc">{embedDescription}</div>
+                      <div className="discord-embed-desc">
+                        {renderDiscordMarkdown(embedDescription, channelNameMap)}
+                      </div>
                     ) : null}
                     {embedImageUrl ? (
                       <img alt="preview" className="discord-embed-img" src={embedImageUrl} />
@@ -691,26 +807,53 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
               {!editingMsg ? (
                 <>
                   <input
+                    className="botchat-file-hidden"
+                    id="botchat-file-input"
                     multiple
                     onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
                     ref={fileInputRef}
-                    style={{ maxWidth: 220, padding: "6px 8px" }}
                     type="file"
                   />
-                  <label className="checkbox-row" style={{ fontSize: 12.5 }}>
-                    <input
-                      checked={autoPin}
-                      onChange={(e) => setAutoPin(e.target.checked)}
-                      type="checkbox"
-                    />
-                    <span>{isTh ? "ปักหมุดอัตโนมัติ" : "Auto-pin"}</span>
+                  <label className="botchat-upload-btn" htmlFor="botchat-file-input">
+                    📎{" "}
+                    {files.length > 0
+                      ? isTh
+                        ? `แนบแล้ว ${files.length} ไฟล์`
+                        : `${files.length} file(s) selected`
+                      : isTh
+                        ? "แนบรูปภาพ / ไฟล์"
+                        : "Attach files"}
                   </label>
+                  {files.length > 0 ? (
+                    <button
+                      className="button button-secondary button-sm"
+                      onClick={() => {
+                        setFiles([]);
+                        if (fileInputRef.current) {
+                          fileInputRef.current.value = "";
+                        }
+                      }}
+                      type="button"
+                    >
+                      ✕
+                    </button>
+                  ) : null}
+                  {!isSelectedForum ? (
+                    <label className="checkbox-row" style={{ fontSize: 12.5 }}>
+                      <input
+                        checked={autoPin}
+                        onChange={(e) => setAutoPin(e.target.checked)}
+                        type="checkbox"
+                      />
+                      <span>{isTh ? "ปักหมุดอัตโนมัติ" : "Auto-pin"}</span>
+                    </label>
+                  ) : null}
                 </>
               ) : null}
             </div>
             <button
               className="button"
-              disabled={sending || !selectedChannelId}
+              disabled={sending || !selectedChannelId || (isSelectedForum && !threadName.trim())}
               onClick={() => void handleSend()}
               type="button"
             >
@@ -722,9 +865,13 @@ export function BotChatClient({ lang }: { lang: AdminLang }) {
                   ? isTh
                     ? "บันทึกการแก้ไข"
                     : "Save edit"
-                  : isTh
-                    ? "🚀 ส่งในนามบอท"
-                    : "🚀 Send as Bot"}
+                  : isSelectedForum
+                    ? isTh
+                      ? "🗂 สร้างกระทู้ในนามบอท"
+                      : "🗂 Create Forum Thread"
+                    : isTh
+                      ? "🚀 ส่งในนามบอท"
+                      : "🚀 Send as Bot"}
             </button>
           </div>
         </div>

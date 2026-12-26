@@ -31,6 +31,12 @@ export async function POST(request: NextRequest) {
   const content = readFormString(formData, "content");
   const replyToId = readFormString(formData, "replyToId").trim();
   const autoPin = formData.get("autoPin") === "true";
+  const isForumThread = formData.get("isForumThread") === "true";
+  const threadName = readFormString(formData, "threadName").trim();
+
+  if (isForumThread && !threadName) {
+    return NextResponse.json({ error: "Thread title is required for forum channels" }, { status: 400 });
+  }
 
   const embedTitle = readFormString(formData, "embedTitle").trim();
   const embedDescription = readFormString(formData, "embedDescription").trim();
@@ -123,21 +129,31 @@ export async function POST(request: NextRequest) {
     // ignore malformed button json
   }
 
+  const targetEndpoint = isForumThread
+    ? `${DISCORD_API_BASE}/channels/${encodeURIComponent(channelId)}/threads`
+    : `${DISCORD_API_BASE}/channels/${encodeURIComponent(channelId)}/messages`;
+  const requestBodyPayload = isForumThread
+    ? {
+        message: payload,
+        name: threadName.slice(0, 100)
+      }
+    : payload;
+
   let response: Response;
   if (uploadedFiles.length > 0) {
     const outbound = new FormData();
-    outbound.append("payload_json", JSON.stringify(payload));
+    outbound.append("payload_json", JSON.stringify(requestBodyPayload));
     uploadedFiles.forEach((file, index) => {
       outbound.append(`files[${index}]`, file, file.name);
     });
-    response = await fetch(`${DISCORD_API_BASE}/channels/${encodeURIComponent(channelId)}/messages`, {
+    response = await fetch(targetEndpoint, {
       body: outbound,
       headers: { Authorization: `Bot ${botToken}` },
       method: "POST"
     });
   } else {
-    response = await fetch(`${DISCORD_API_BASE}/channels/${encodeURIComponent(channelId)}/messages`, {
-      body: JSON.stringify(payload),
+    response = await fetch(targetEndpoint, {
+      body: JSON.stringify(requestBodyPayload),
       headers: {
         Authorization: `Bot ${botToken}`,
         "Content-Type": "application/json"
@@ -156,7 +172,7 @@ export async function POST(request: NextRequest) {
 
   const created = (await response.json()) as { id: string };
 
-  if (autoPin && created.id) {
+  if (autoPin && created.id && !isForumThread) {
     await fetch(
       `${DISCORD_API_BASE}/channels/${encodeURIComponent(channelId)}/pins/${encodeURIComponent(created.id)}`,
       {

@@ -99,3 +99,54 @@ export function formatPriority(priority: string | number, lang: AdminLang): stri
   };
   return (lang === "th" ? th : en)[key] ?? String(priority);
 }
+
+export function formatFacultyCluster(cluster: string, lang: AdminLang): string {
+  const th: Record<string, string> = {
+    health: "🩺 สายวิทยาศาสตร์สุขภาพ",
+    hum_soc: "📚 สายมนุษย์-สังคมฯ & สหวิทยาการ",
+    sci_tech: "🔬 สายวิทย์-เทคโนโลยี & เกษตร"
+  };
+  const en: Record<string, string> = {
+    health: "🩺 Health Sciences",
+    hum_soc: "📚 Humanities & Social",
+    sci_tech: "🔬 Sci-Tech & Agri"
+  };
+  return (lang === "th" ? th : en)[cluster] ?? cluster;
+}
+
+export function formatFaqCategory(category: string, lang: AdminLang): string {
+  if (lang === "th") {
+    return category;
+  }
+  const en: Record<string, string> = {
+    การใช้งานดิสคอร์ด: "Discord Usage",
+    การเดินทาง: "Campus Transit",
+    การลงทะเบียน: "Course Registration",
+    การลงทะเบียนเรียน: "Course Registration",
+    การสอบ: "Exams & Grading",
+    การเงิน: "Finance & Payments",
+    กิจกรรมนักศึกษา: "Student Activities",
+    กำหนดการ: "Academic Calendar",
+    ข้อมูลคณะ: "Faculties & Units",
+    ค่าธรรมเนียม: "Fees",
+    ค่าเทอม: "Tuition & Fees",
+    ชีวิตในมช: "Campus Life",
+    ทั่วไป: "General",
+    ทุนการศึกษา: "Scholarships",
+    ติดต่อฉุกเฉิน: "Emergency Contacts",
+    บัณฑิตศึกษา: "Graduate School",
+    ประกันสุขภาพ: "Health Insurance",
+    รับน้อง: "Freshmen Orientation",
+    ลงทะเบียนเรียน: "Course Registration",
+    วิทยบริการ: "Library & Services",
+    สวัสดิการ: "Student Welfare",
+    สุขภาพ: "Health & Wellness",
+    หอพัก: "Dormitories",
+    หอพักนักศึกษา: "Dormitories",
+    ห้องสมุด: "Library",
+    หลักสูตร: "Curriculum",
+    เอกสารนักศึกษา: "Student Documents",
+    ไอทีและอีเมล: "IT & CMU Mail"
+  };
+  return en[category] ?? category;
+}

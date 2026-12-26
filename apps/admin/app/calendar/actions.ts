@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "../lib/auth";
+import { normalizeExternalUrl } from "../lib/forms";
 
 const DEFAULT_GUILD_ID = process.env.DISCORD_GUILD_ID ?? "1347892298624794727";
 
@@ -69,7 +70,7 @@ export async function createAcademicEventAction(formData: FormData) {
   const eventDate = readFormString(formData, "event_date").trim();
   const endDate = readFormString(formData, "end_date").trim() || null;
   const description = readFormString(formData, "description").trim() || null;
-  const sourceUrl = readFormString(formData, "source_url").trim() || null;
+  const sourceUrl = normalizeExternalUrl(readFormString(formData, "source_url").trim());
 
   if (!title || !eventDate) {
     redirect("/calendar?error=invalid");

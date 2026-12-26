@@ -1,4 +1,5 @@
 type DiscordCommandOption = {
+  choices?: Array<{ name: string; value: string }>;
   description: string;
   name: string;
   required: boolean;
@@ -63,6 +64,20 @@ const commands: DiscordCommand[] = [
     type: 1
   },
   {
+    default_member_permissions: "8",
+    description: "โพสต์แผงเลือกรับยศด้วยตัวเอง (เฉพาะแอดมิน)",
+    name: "role-panel",
+    options: [
+      {
+        description: "slug ของแผงยศจากหน้าเว็บ Admin /role-panels",
+        name: "slug",
+        required: true,
+        type: 3
+      }
+    ],
+    type: 1
+  },
+  {
     description: "เช็กค่าฝุ่น PM2.5 ล่าสุดที่มหาวิทยาลัยเชียงใหม่",
     name: "pm25",
     options: [],
@@ -78,6 +93,32 @@ const commands: DiscordCommand[] = [
     description: "เปลี่ยนชั้นปีของคุณ (สำหรับ Dek CMU ที่ยืนยันตัวตนแล้ว)",
     name: "year",
     options: [],
+    type: 1
+  },
+  {
+    description: "ดูกำหนดการสำคัญและปฏิทินการศึกษา มช. ที่กำลังจะมาถึง",
+    name: "calendar",
+    options: [],
+    type: 1
+  },
+  {
+    description: "คู่มือชีวิตใน มช. (เบอร์ฉุกเฉิน, รถม่วง, แผนที่, ลิงก์สำคัญ)",
+    name: "campus",
+    options: [
+      {
+        choices: [
+          { name: "ทั้งหมด (All)", value: "all" },
+          { name: "เบอร์ฉุกเฉิน มช.", value: "emergency" },
+          { name: "รถม่วง CMU Transit", value: "bus" },
+          { name: "แผนที่จุดสำคัญ", value: "map" },
+          { name: "ลิงก์บริการนักศึกษา", value: "life" }
+        ],
+        description: "หัวข้อที่ต้องการดู",
+        name: "topic",
+        required: false,
+        type: 3
+      }
+    ],
     type: 1
   }
 ];
@@ -99,4 +140,4 @@ if (!response.ok) {
   throw new Error(`Discord command registration failed: ${response.status} ${message}`);
 }
 
-console.log(`Registered ${commands.length} worker slash command.`);
+console.log(`Registered ${commands.length} worker slash command(s).`);

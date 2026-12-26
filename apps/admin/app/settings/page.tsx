@@ -236,6 +236,24 @@ export default async function SettingsPage({
               />
             </label>
             <label className="field">
+              {isTh ? "ห้องแจ้งเตือนปฏิทิน มช. (Calendar Channel ID)" : "Calendar Reminder Channel ID"}
+              <input
+                defaultValue={guildSettings?.calendar_channel_id ?? ""}
+                name="calendar_channel_id"
+                placeholder="Announcement / Calendar Channel ID"
+                type="text"
+              />
+            </label>
+            <label className="field">
+              {isTh ? "ห้องสรุปสุขภาพเซิร์ฟเวอร์วันจันทร์ (Weekly Digest ID)" : "Weekly Digest Channel ID"}
+              <input
+                defaultValue={guildSettings?.weekly_digest_channel_id ?? ""}
+                name="weekly_digest_channel_id"
+                placeholder="Admin Channel ID for Monday digest"
+                type="text"
+              />
+            </label>
+            <label className="field">
               {t.settings.tempVoiceCategoryId}
               <input
                 defaultValue={guildSettings?.temp_voice_category_id ?? ""}

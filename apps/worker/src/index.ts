@@ -3,8 +3,14 @@ import { verifyDiscordRequest } from "./discord/verifyDiscordRequest.js";
 import { deferredDiscordResponse, jsonResponse } from "./discord/respond.js";
 import type { DiscordInteraction } from "./discord/types.js";
 import { handleAskInteraction } from "./handlers/askHandler.js";
+import { handleCalendarCommandAsync } from "./handlers/calendarHandler.js";
+import { handleCampusCommand } from "./handlers/campusHandler.js";
 import { handleFeedbackInteraction } from "./handlers/feedbackHandler.js";
 import { handlePm25Interaction } from "./handlers/pm25Handler.js";
+import {
+  handleRolePanelCommandAsync,
+  handleRolePanelSelectAsync
+} from "./handlers/rolePanelHandler.js";
 import {
   handleTicketActionAsync,
   handleTicketComponentSync,
@@ -25,7 +31,9 @@ import {
   handleVoiceModalAsync,
   handleVoicePanelCommand
 } from "./handlers/voicePanelHandler.js";
+import { runDailyCalendarReminderCron } from "./services/calendarService.js";
 import { runDailyPm25Cron } from "./services/pm25Service.js";
+import { runWeeklyDigestCron } from "./services/weeklyDigestService.js";
 import { runAnnualYearPromotionCron } from "./services/yearLevelService.js";
 
 export default {
@@ -90,6 +98,20 @@ export default {
       return deferredDiscordResponse();
     }
 
+    if (interaction.type === 2 && interaction.data?.name === "calendar") {
+      ctx.waitUntil(handleCalendarCommandAsync(interaction, env));
+      return deferredDiscordResponse();
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "campus") {
+      return handleCampusCommand(interaction);
+    }
+
+    if (interaction.type === 2 && interaction.data?.name === "role-panel") {
+      ctx.waitUntil(handleRolePanelCommandAsync(interaction, env));
+      return deferredDiscordResponse();
+    }
+
     if (interaction.type === 3) {
       const customId = interaction.data?.custom_id ?? "";
       if (customId.startsWith("verify:")) {
@@ -116,6 +138,11 @@ export default {
           return syncResponse;
         }
         ctx.waitUntil(handleVoiceActionAsync(interaction, env));
+        return deferredDiscordResponse(true);
+      }
+
+      if (customId.startsWith("rolepanel:")) {
+        ctx.waitUntil(handleRolePanelSelectAsync(interaction, env));
         return deferredDiscordResponse(true);
       }
 
@@ -149,6 +176,13 @@ export default {
   },
 
   scheduled(_controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): void {
-    ctx.waitUntil(Promise.allSettled([runDailyPm25Cron(env), runAnnualYearPromotionCron(env)]));
+    ctx.waitUntil(
+      Promise.allSettled([
+        runDailyPm25Cron(env),
+        runAnnualYearPromotionCron(env),
+        runDailyCalendarReminderCron(env),
+        runWeeklyDigestCron(env)
+      ])
+    );
   }
 };

@@ -38,9 +38,11 @@ export type AdminFacultyRow = {
 
 export type AdminGuildSettingsRow = {
   allowed_email_domains: string[];
+  calendar_channel_id?: string | null;
   dek_cmu_role_id: string | null;
   email_domain_rules?: AdminEmailDomainRule[] | null;
   guild_id: string;
+  last_weekly_digest_week?: string | null;
   last_year_promoted_academic_year?: number | null;
   outsider_auto_approve: boolean;
   outsider_role_id: string | null;
@@ -56,6 +58,7 @@ export type AdminGuildSettingsRow = {
   verify_channel_id: string | null;
   verify_log_channel_id?: string | null;
   verify_review_channel_id: string | null;
+  weekly_digest_channel_id?: string | null;
   year_auto_promote_enabled?: boolean;
   year_auto_promote_month?: number;
   year_role_ids?: Record<string, string> | null;

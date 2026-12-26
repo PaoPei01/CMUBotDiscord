@@ -47,9 +47,16 @@ export async function saveGuildSettingsAction(formData: FormData) {
 
   const existing = await getGuildSettingsById(guildId);
   const supportsLogChannel = Boolean(existing && "verify_log_channel_id" in existing);
+  const supportsSuperBotChannels = Boolean(existing && "calendar_channel_id" in existing);
 
   await upsertGuildSettings({
     allowed_email_domains: allowedEmailDomains.length > 0 ? allowedEmailDomains : ["cmu.ac.th"],
+    ...(supportsSuperBotChannels
+      ? {
+          calendar_channel_id: optionalField(formData, "calendar_channel_id"),
+          weekly_digest_channel_id: optionalField(formData, "weekly_digest_channel_id")
+        }
+      : {}),
     dek_cmu_role_id: optionalField(formData, "dek_cmu_role_id"),
     guild_id: guildId,
     outsider_auto_approve: readField(formData, "outsider_auto_approve") === "on",

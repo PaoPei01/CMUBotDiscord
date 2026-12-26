@@ -12,9 +12,11 @@ export type EmailDomainRule = {
 
 export type GuildVerificationSettings = {
   allowed_email_domains: string[];
+  calendar_channel_id?: string | null;
   dek_cmu_role_id: string | null;
   email_domain_rules?: EmailDomainRule[] | null;
   guild_id: string;
+  last_weekly_digest_week?: string | null;
   last_year_promoted_academic_year?: number | null;
   outsider_auto_approve: boolean;
   outsider_role_id: string | null;
@@ -27,6 +29,7 @@ export type GuildVerificationSettings = {
   verify_channel_id: string | null;
   verify_log_channel_id?: string | null;
   verify_review_channel_id: string | null;
+  weekly_digest_channel_id?: string | null;
   year_auto_promote_enabled?: boolean | null;
   year_auto_promote_month?: number | null;
   year_role_ids?: Record<string, string> | null;
